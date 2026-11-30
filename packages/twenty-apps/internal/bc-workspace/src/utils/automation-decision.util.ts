@@ -1,3 +1,7 @@
+import {
+  CRISP_PRODUCT_DESCRIPTIONS,
+  SHARED_CRISP_PRODUCT_GROUPS,
+} from '../constants/crisp-products';
 import { type ClassificationAction } from './automation-classification.util';
 
 export type DecisionQuestion =
@@ -28,16 +32,24 @@ export const OTHER_OPTION = 'other';
 const LAST_MESSAGE_SCOPE =
   'The input is a support chat transcript, oldest first. Judge only the LAST Customer message, using earlier lines as context.';
 
-const toOptionId = (value: string): string => value.trim();
-
 // One Decisions API call answers every question; the transcript is the
 // shared input, so each question only carries its own instructions.
+// The products a chat may be about when its website serves more than one;
+// empty when the Crisp session already settles it.
+export const readAppCandidates = (conversationAppName: string | null): string[] =>
+  conversationAppName === null
+    ? []
+    : [...(SHARED_CRISP_PRODUCT_GROUPS.find((group) => group.includes(conversationAppName)) ?? [])];
+
+export const describeApp = (appName: string): string =>
+  CRISP_PRODUCT_DESCRIPTIONS[appName] ?? `The ${appName} app`;
+
 export const buildDecisionQuestions = ({
   openIssues,
-  appNames,
+  appCandidates = [],
 }: {
   openIssues: DecisionOpenIssue[];
-  appNames: string[];
+  appCandidates?: string[];
 }): Record<string, DecisionQuestion> => {
   const questions: Record<string, DecisionQuestion> = {
     needs_bc: {
@@ -73,17 +85,11 @@ export const buildDecisionQuestions = ({
     };
   }
 
-  const appOptions = [...new Set(appNames.map(toOptionId).filter((name) => name.length > 0))]
-    .filter((name) => name !== OTHER_OPTION);
-
-  if (appOptions.length > 0) {
+  if (appCandidates.length >= 2) {
     questions.app = {
       type: 'choice',
-      instructions: `${LAST_MESSAGE_SCOPE} Which product is it about?`,
-      criteria: {
-        ...Object.fromEntries(appOptions.map((name) => [name, `The ${name} app`])),
-        [OTHER_OPTION]: 'Another product, or unclear.',
-      },
+      instructions: `${LAST_MESSAGE_SCOPE} Which product is the customer writing about?`,
+      criteria: Object.fromEntries(appCandidates.map((appName) => [appName, describeApp(appName)])),
     };
   }
 
@@ -94,7 +100,7 @@ export type DecisionOutcome = {
   action: ClassificationAction;
   matchesIssueId: string | null;
   issueProbability: number;
-  appNames: string[];
+  appName: string | null;
 };
 
 const readProbability = (value: unknown): number =>
@@ -125,17 +131,16 @@ export const decideFromDecisionAnswers = ({
   const issueProbability = readProbability(answers?.needs_bc?.noul);
   const howToProbability = readProbability(answers?.is_how_to?.noul);
   const sameIssue = readChoice(answers?.same_issue, threshold);
-  const app = readChoice(answers?.app, 0.5);
-  const appNames = app === null ? [] : [app];
+  const appName = readChoice(answers?.app, threshold);
 
   if (sameIssue !== null && knownIssueIds.includes(sameIssue)) {
-    return { action: 'APPEND', matchesIssueId: sameIssue, issueProbability, appNames };
+    return { action: 'APPEND', matchesIssueId: sameIssue, issueProbability, appName };
   }
 
   const action: ClassificationAction =
     issueProbability >= threshold && howToProbability < 0.5 ? 'OPEN' : 'IGNORE';
 
-  return { action, matchesIssueId: null, issueProbability, appNames };
+  return { action, matchesIssueId: null, issueProbability, appName };
 };
 
 export const isDecisionModel = (model: string): boolean =>

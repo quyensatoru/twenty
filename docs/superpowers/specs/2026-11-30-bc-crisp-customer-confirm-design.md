@@ -91,7 +91,11 @@ shows whether the Gemini key and Crisp credentials are set (same style as
      talk?
    - `same_issue` (choice): one option per open issue (id -> title +
      classification), plus `other`. Skipped when there are no open issues.
-   - `app` (choice): the client's app names plus `other`.
+   - `app` (choice), only when the chat's website serves two products
+     (MIDA/FRAUD, BLOY/EU): picks between those two, each with a one-line
+     product description. The session app (`crispConversation.appName`) is
+     kept unless the pick reaches the threshold; single-product websites are
+     never asked.
 3. Decision:
    - `same_issue` != `other` with probability >= threshold -> APPEND (as today, no
      prompt).

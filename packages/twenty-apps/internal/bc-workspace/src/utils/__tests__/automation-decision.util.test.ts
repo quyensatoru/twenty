@@ -5,6 +5,7 @@ import {
   decideFromDecisionAnswers,
   isDecisionModel,
   OTHER_OPTION,
+  readAppCandidates,
 } from '../automation-decision.util';
 
 const openIssue = {
@@ -16,24 +17,35 @@ const openIssue = {
 
 describe('buildDecisionQuestions', () => {
   it('asks only the two yes/no questions when there is nothing to match', () => {
-    expect(Object.keys(buildDecisionQuestions({ openIssues: [], appNames: [] }))).toEqual([
+    expect(Object.keys(buildDecisionQuestions({ openIssues: [] }))).toEqual([
       'needs_bc',
       'is_how_to',
     ]);
   });
 
-  it('offers each open issue and each app with an other option', () => {
-    const questions = buildDecisionQuestions({ openIssues: [openIssue], appNames: ['BLOY', ' MIDA '] });
+  it('offers each open issue with an other option', () => {
+    const questions = buildDecisionQuestions({ openIssues: [openIssue] });
 
     expect(questions.same_issue).toMatchObject({
       type: 'choice',
       criteria: { 'issue-1': 'Points not awarded | Points | BLOY', [OTHER_OPTION]: expect.any(String) },
     });
+    expect(questions.app).toBeUndefined();
+  });
+
+  it('asks for the app only between products sharing a Crisp website', () => {
+    const questions = buildDecisionQuestions({
+      openIssues: [],
+      appCandidates: readAppCandidates('MIDA'),
+    });
+
     expect(Object.keys((questions.app as { criteria: Record<string, string> }).criteria)).toEqual([
-      'BLOY',
       'MIDA',
-      OTHER_OPTION,
+      'FRAUD',
     ]);
+    expect(readAppCandidates('EU')).toEqual(['BLOY', 'EU']);
+    expect(readAppCandidates('SHOPIFY')).toEqual([]);
+    expect(readAppCandidates(null)).toEqual([]);
   });
 });
 
@@ -46,9 +58,19 @@ describe('decideFromDecisionAnswers', () => {
       decide({
         needs_bc: { noul: 0.9 },
         is_how_to: { noul: 0.1 },
-        app: { choice: 'BLOY', probabilities: { BLOY: 0.8, other: 0.2 } },
+        app: { choice: 'FRAUD', probabilities: { FRAUD: 0.8, MIDA: 0.2 } },
       }),
-    ).toEqual({ action: 'OPEN', matchesIssueId: null, issueProbability: 0.9, appNames: ['BLOY'] });
+    ).toEqual({ action: 'OPEN', matchesIssueId: null, issueProbability: 0.9, appName: 'FRAUD' });
+  });
+
+  it('keeps the session app when the product pick is not confident', () => {
+    expect(
+      decide({
+        needs_bc: { noul: 0.9 },
+        is_how_to: { noul: 0.1 },
+        app: { choice: 'FRAUD', probabilities: { FRAUD: 0.6, MIDA: 0.4 } },
+      }).appName,
+    ).toBeNull();
   });
 
   it('ignores how-to questions and probabilities under the threshold', () => {
@@ -72,7 +94,7 @@ describe('decideFromDecisionAnswers', () => {
   });
 
   it('treats a missing response as no decision', () => {
-    expect(decide(null)).toEqual({ action: 'IGNORE', matchesIssueId: null, issueProbability: 0, appNames: [] });
+    expect(decide(null)).toEqual({ action: 'IGNORE', matchesIssueId: null, issueProbability: 0, appName: null });
   });
 });
 

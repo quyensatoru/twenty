@@ -10,7 +10,9 @@ import {
 import {
   buildDecisionQuestions,
   decideFromDecisionAnswers,
+  describeApp,
   isDecisionModel,
+  readAppCandidates,
 } from '../../utils/automation-decision.util';
 import { isConfirmPicker } from '../../utils/customer-confirm.util';
 import {
@@ -36,7 +38,7 @@ import { BC_ISSUE_SELECTION } from './record-selections';
 const CONTEXT_MESSAGES = 12;
 const MAX_MESSAGE_LENGTH = 600;
 
-const buildSystemPrompt = (appNames: string[]): string =>
+const buildSystemPrompt = (appNames: string[], appCandidates: string[]): string =>
   [
     'You triage customer messages sent to the Business Consultant of a VIP client of Shopify apps.',
     'Reply with exactly one JSON object and nothing else:',
@@ -45,7 +47,9 @@ const buildSystemPrompt = (appNames: string[]): string =>
     '- isHowTo: true when it is a setup, configuration or how-to question, a feature request, a thank-you or small talk. Those are never issues.',
     '- matchesIssueId: the id of an open issue below when the last message is about the same problem, otherwise null.',
     '- title: at most 8 words naming the problem. classification: a reusable 2 to 5 word topic.',
-    `- appNames: affected products among ${appNames.length > 0 ? appNames.join(', ') : 'the products mentioned'}; empty if unclear.`,
+    appCandidates.length >= 2
+      ? `- appNames: the one product the customer writes about, among: ${appCandidates.map((appName) => `${appName} (${describeApp(appName)})`).join('; ')}. Empty if unclear.`
+      : `- appNames: affected products among ${appNames.length > 0 ? appNames.join(', ') : 'the products mentioned'}; empty if unclear.`,
     '- summary: one sentence of evidence. confidence: 0 to 1.',
     'Write title, classification and summary in English.',
   ].join('\n');
@@ -210,6 +214,7 @@ export const classifyClientMessage = async ({
     transcript,
     openIssues,
     appNames,
+    appCandidates: readAppCandidates(conversationAppName),
   });
 
   if (decision.action === 'IGNORE') {
@@ -231,7 +236,12 @@ export const classifyClientMessage = async ({
       return { outcome: 'ignored' };
     }
 
-    await appendIssueEvidence({ client, issue, evidence, appNames: decision.appNames });
+    await appendIssueEvidence({
+      client,
+      issue,
+      evidence,
+      appNames: readAffectedApps(conversationAppName, decision.appNames),
+    });
 
     return { outcome: 'appended', issueId: issue.id };
   }
@@ -241,12 +251,7 @@ export const classifyClientMessage = async ({
     transcript,
     fallbackExcerpt: evidence.excerpt,
   });
-  const affectedApps =
-    decision.appNames.length > 0
-      ? decision.appNames
-      : conversationAppName === null
-        ? []
-        : [conversationAppName];
+  const affectedApps = readAffectedApps(conversationAppName, decision.appNames);
   const { issue } = await openClientIssue({
     client,
     vipClient,
@@ -265,6 +270,22 @@ export const classifyClientMessage = async ({
   return { outcome: 'opened', issueId: issue.id, prompt };
 };
 
+// The Crisp session names the product; the model only overrides it between
+// products sharing one website, or fills in when the chat has none.
+const readAffectedApps = (
+  conversationAppName: string | null,
+  guessedAppNames: string[],
+): string[] => {
+  if (conversationAppName === null) {
+    return guessedAppNames;
+  }
+
+  const candidates = readAppCandidates(conversationAppName);
+  const guessed = guessedAppNames.find((appName) => candidates.includes(appName));
+
+  return [guessed ?? conversationAppName];
+};
+
 type MessageDecision = {
   action: ClassificationAction;
   matchesIssueId: string | null;
@@ -280,11 +301,13 @@ const decideMessage = async ({
   transcript,
   openIssues,
   appNames,
+  appCandidates,
 }: {
   gemini: GeminiSettings;
   transcript: CrispMessageNode[];
   openIssues: BcIssueRecord[];
   appNames: string[];
+  appCandidates: string[];
 }): Promise<MessageDecision> => {
   const knownIssueIds = openIssues.map((issue) => issue.id);
 
@@ -292,20 +315,22 @@ const decideMessage = async ({
     const answers = await requestDecisions({
       gemini,
       input: transcript.map(formatMessage).join('\n'),
-      questions: buildDecisionQuestions({ openIssues, appNames }),
+      questions: buildDecisionQuestions({ openIssues, appCandidates }),
     });
 
-    return decideFromDecisionAnswers({
+    const { appName, ...outcome } = decideFromDecisionAnswers({
       answers,
       threshold: gemini.issueThreshold,
       knownIssueIds,
     });
+
+    return { ...outcome, appNames: appName === null ? [] : [appName] };
   }
 
   const reply = await generateJson({
     gemini,
     model: gemini.decisionModel,
-    systemPrompt: buildSystemPrompt(appNames),
+    systemPrompt: buildSystemPrompt(appNames, appCandidates),
     userPrompt: buildUserPrompt({ messages: transcript, openIssues }),
   });
   const result = parseMessageClassification(reply, knownIssueIds);
