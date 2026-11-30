@@ -72,6 +72,7 @@ export type ClassificationAction = 'APPEND' | 'OPEN' | 'IGNORE';
 // A how-to question never opens an issue, whatever the model's other flags.
 export const decideClassificationAction = (
   result: MessageClassification | null,
+  threshold = MIN_ISSUE_CONFIDENCE,
 ): ClassificationAction => {
   if (result === null) {
     return 'IGNORE';
@@ -81,7 +82,28 @@ export const decideClassificationAction = (
     return 'APPEND';
   }
 
-  return result.isIssue && !result.isHowTo && result.confidence >= MIN_ISSUE_CONFIDENCE
+  return result.isIssue && !result.isHowTo && result.confidence >= threshold
     ? 'OPEN'
     : 'IGNORE';
+};
+
+export type IssueWriting = {
+  title: string;
+  classification: string | null;
+  summary: string | null;
+};
+
+export const parseIssueWriting = (text: string): IssueWriting | null => {
+  const parsed = readJsonObject(text);
+  const title = readText(parsed?.title);
+
+  if (parsed === null || title === null) {
+    return null;
+  }
+
+  return {
+    title,
+    classification: readText(parsed.classification),
+    summary: readText(parsed.summary),
+  };
 };

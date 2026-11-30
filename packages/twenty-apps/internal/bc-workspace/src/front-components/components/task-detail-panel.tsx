@@ -25,7 +25,7 @@ import { formatTaskDate, formatTaskDateTime } from '../utils/task-date-format.ut
 import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
 import { OPTION_SETS, readOptionLabel } from '../utils/option-labels.util';
 import { BcPanelSection, BcSidePanel } from './bc-side-panel';
-import { OptionTag, PriorityTag, TaskStatusTag } from './bc-tags';
+import { CustomerConfirmationTag, OptionTag, PriorityTag, TaskStatusTag } from './bc-tags';
 import { BC_TOKENS, spacing } from './bc-theme';
 import {
   TaskFields,
@@ -272,6 +272,7 @@ const TaskDetailBody = ({
                   {task.issue.title ?? ''}
                 </span>
                 <OptionTag options={ISSUE_STATUS_OPTIONS} value={task.issue.status} />
+                <CustomerConfirmationTag value={task.issue.customerConfirmation} />
                 {task.vipClient !== null && (
                   <LinkButton
                     label={t('Resolve in client profile')}

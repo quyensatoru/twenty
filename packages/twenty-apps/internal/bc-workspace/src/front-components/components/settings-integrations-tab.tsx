@@ -165,7 +165,31 @@ export const SettingsIntegrationsTab = ({
         />
         <Row
           label={t('AI issue detection')}
-          value={integrations.isAiIssueDetectionEnabled ? t('On') : t('Off')}
+          value={
+            !integrations.isAiIssueDetectionEnabled
+              ? t('Off')
+              : integrations.isGeminiConfigured
+                ? t('On')
+                : t('Off: Gemini gateway URL or key not set')
+          }
+        />
+        <Row
+          label={t('AI models')}
+          value={`${integrations.aiDecisionModel} · ${integrations.aiWriterModel}`}
+        />
+        <Row
+          label={t('AI issue threshold')}
+          value={`${Math.round(integrations.aiIssueThreshold * 100)}%`}
+        />
+        <Row
+          label={t('Client confirmation in Crisp')}
+          value={
+            !integrations.isCustomerConfirmEnabled
+              ? t('Off')
+              : integrations.isCrispConfigured
+                ? t('On')
+                : t('Off: Crisp plugin token not set')
+          }
         />
         <Row label={t('Base currency')} value={integrations.baseCurrency} />
         <Row

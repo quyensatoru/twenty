@@ -62,6 +62,7 @@ const toIssueItem = (
       : (memberNames.get(issue.resolvedByMemberId) ?? null),
   dismissReason: issue.dismissReason,
   confidence: issue.confidence,
+  customerConfirmation: issue.customerConfirmation,
   evidence: Array.isArray(issue.evidence) ? issue.evidence.slice(-5).reverse() : [],
 });
 

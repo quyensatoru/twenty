@@ -6,8 +6,11 @@ import {
   TASK_SOURCE_OPTIONS,
 } from '../constants/select-options';
 import { TASK_LIST_LOGIC_FUNCTION_UID } from '../constants/universal-identifiers';
+import { type ApiClient } from '../types/api-client';
 import {
+  type BcIssueRecord,
   type BcTaskRecord,
+  type CustomerConfirmation,
   type TaskCategory,
   type TaskPriority,
   type TaskSource,
@@ -69,7 +72,7 @@ const readString = (value: unknown): string | null =>
 const readRequest = (
   body: Partial<TaskListRequest> | null | undefined,
 ): TaskListRequest => ({
-  kpi: readOption<TaskKpiFilter>(body?.kpi, ['OPEN', 'AUTOMATIC', 'COMPLETED', 'HIGH_OPEN']),
+  kpi: readOption<TaskKpiFilter>(body?.kpi, ['OPEN', 'AUTOMATIC', 'COMPLETED', 'HIGH_OPEN', 'CLIENT_CONFIRMED']),
   status: readOption<TaskStatus>(body?.status, ['TODO', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   category: readOption<TaskCategory>(body?.category, [
     'CLIENT_ISSUE',
@@ -91,7 +94,10 @@ const readRequest = (
   pageSize: Math.min(Math.max(Number(body?.pageSize) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE),
 });
 
-const matchesKpi = (row: Pick<TaskListRow, 'status' | 'source' | 'priority'>, kpi: TaskKpiFilter | null): boolean => {
+const matchesKpi = (
+  row: Pick<TaskListRow, 'status' | 'source' | 'priority' | 'customerConfirmation'>,
+  kpi: TaskKpiFilter | null,
+): boolean => {
   switch (kpi) {
     case 'OPEN':
       return isOpenTaskStatus(row.status);
@@ -101,6 +107,8 @@ const matchesKpi = (row: Pick<TaskListRow, 'status' | 'source' | 'priority'>, kp
       return row.status === 'COMPLETED';
     case 'HIGH_OPEN':
       return row.priority === 'HIGH' && isOpenTaskStatus(row.status);
+    case 'CLIENT_CONFIRMED':
+      return row.customerConfirmation === 'CONFIRMED' && isOpenTaskStatus(row.status);
     default:
       return true;
   }
@@ -113,14 +121,50 @@ const readOptionPosition = (
   value: string,
 ): number => options.find((option) => option.value === value)?.position ?? options.length;
 
-const countKpis = (tasks: BcTaskRecord[]): TaskListKpis => ({
+const countKpis = (
+  tasks: BcTaskRecord[],
+  confirmations: Map<string, CustomerConfirmation | null>,
+): TaskListKpis => ({
   open: tasks.filter((task) => isOpenTaskStatus(task.status)).length,
   automatic: tasks.filter((task) => task.source === 'AUTO').length,
   completed: tasks.filter((task) => task.status === 'COMPLETED').length,
   highPriorityOpen: tasks.filter(
     (task) => task.priority === 'HIGH' && isOpenTaskStatus(task.status),
   ).length,
+  clientConfirmedOpen: tasks.filter(
+    (task) =>
+      isOpenTaskStatus(task.status) &&
+      readTaskConfirmation(task, confirmations) === 'CONFIRMED',
+  ).length,
 });
+
+const readTaskConfirmation = (
+  task: BcTaskRecord,
+  confirmations: Map<string, CustomerConfirmation | null>,
+): CustomerConfirmation | null =>
+  task.issueId === null ? null : (confirmations.get(task.issueId) ?? null);
+
+const loadIssueConfirmations = async (
+  client: ApiClient,
+  tasks: BcTaskRecord[],
+): Promise<Map<string, CustomerConfirmation | null>> => {
+  const issueIds = [
+    ...new Set(tasks.flatMap((task) => (task.issueId === null ? [] : [task.issueId]))),
+  ];
+
+  if (issueIds.length === 0) {
+    return new Map();
+  }
+
+  const issues = await listAllRecords<Pick<BcIssueRecord, 'id' | 'customerConfirmation'>>({
+    client,
+    pluralName: 'bcIssues',
+    filter: { and: [{ id: { in: issueIds } }, { customerConfirmation: { is: 'NOT_NULL' } }] },
+    selection: { id: true, customerConfirmation: true },
+  });
+
+  return new Map(issues.map((issue) => [issue.id, issue.customerConfirmation]));
+};
 
 const handler = async (event: RoutePayload<Partial<TaskListRequest>>) =>
   runBcRoute(async ({ client, scope }) => {
@@ -155,6 +199,7 @@ const handler = async (event: RoutePayload<Partial<TaskListRequest>>) =>
       listWorkspaceMembers(client),
     ]);
     const memberNames = indexMemberNames(members);
+    const confirmations = await loadIssueConfirmations(client, tasks);
     const clients = await loadClientSummaries(
       client,
       tasks.flatMap((task) => (task.vipClientId === null ? [] : [task.vipClientId])),
@@ -180,6 +225,7 @@ const handler = async (event: RoutePayload<Partial<TaskListRequest>>) =>
       createdAt: task.createdAt,
       completedAt: task.completedAt,
       appName: task.appName,
+      customerConfirmation: readTaskConfirmation(task, confirmations),
       canEdit: canEditTask(scope, task),
     }));
 
@@ -223,7 +269,7 @@ const handler = async (event: RoutePayload<Partial<TaskListRequest>>) =>
 
     const result: TaskListResult = {
       rows: page.items,
-      kpis: countKpis(tasks),
+      kpis: countKpis(tasks, confirmations),
       page: page.page,
       pageCount: page.pageCount,
       total: page.total,

@@ -1,11 +1,18 @@
-import { RestApiClient } from 'twenty-client-sdk/rest';
-
 import { type ApiClient } from '../../types/api-client';
 import { type BcIssueRecord, type IssueEvidence } from '../../types/bc-records';
 import {
+  type ClassificationAction,
   decideClassificationAction,
+  type IssueWriting,
+  parseIssueWriting,
   parseMessageClassification,
 } from '../../utils/automation-classification.util';
+import {
+  buildDecisionQuestions,
+  decideFromDecisionAnswers,
+  isDecisionModel,
+} from '../../utils/automation-decision.util';
+import { isConfirmPicker } from '../../utils/customer-confirm.util';
 import {
   buildCrispConversationUrl,
   CRISP_MESSAGE_SELECTION,
@@ -20,7 +27,10 @@ import {
   openClientIssue,
 } from './issue-lifecycle.util';
 import { listOpenIssues, readVipClient } from './client-store.util';
+import { askClientToConfirm, type ConfirmPromptOutcome } from './customer-confirm-prompt.util';
+import { generateJson, requestDecisions } from './gemini-api.util';
 import { listAllRecords } from './list-all-records.util';
+import { type GeminiSettings, readBcSettings } from './read-bc-settings.util';
 import { BC_ISSUE_SELECTION } from './record-selections';
 
 const CONTEXT_MESSAGES = 12;
@@ -75,6 +85,12 @@ export type ClassificationOutcome =
   | 'opened'
   | 'deferred';
 
+type ClassificationResult = {
+  outcome: ClassificationOutcome;
+  issueId?: string;
+  prompt?: ConfirmPromptOutcome;
+};
+
 const findIssueHoldingMessage = async (
   client: ApiClient,
   vipClientId: string,
@@ -109,7 +125,7 @@ export const classifyClientMessageLocked = async (input: {
   client: ApiClient;
   messageId: string;
   vipClientId: string;
-}): Promise<{ outcome: ClassificationOutcome; issueId?: string }> => {
+}): Promise<ClassificationResult> => {
   const lockName = buildIssueLockName(input.vipClientId);
   const token = await acquireClientLock(lockName, 120_000);
 
@@ -134,7 +150,7 @@ export const classifyClientMessage = async ({
   client: ApiClient;
   messageId: string;
   vipClientId: string;
-}): Promise<{ outcome: ClassificationOutcome; issueId?: string }> => {
+}): Promise<ClassificationResult> => {
   const [message, vipClient] = await Promise.all([
     readCrispMessage(client, messageId),
     readVipClient(client, vipClientId),
@@ -174,7 +190,8 @@ export const classifyClientMessage = async ({
     .filter(
       (item) =>
         (item.text ?? '').trim().length > 0 &&
-        !['note', 'event'].includes((item.messageType ?? '').toLowerCase()),
+        !['note', 'event'].includes((item.messageType ?? '').toLowerCase()) &&
+        !isConfirmPicker(item.messageType, item.content),
     )
     .slice(0, CONTEXT_MESSAGES)
     .reverse();
@@ -187,23 +204,15 @@ export const classifyClientMessage = async ({
     ),
   ];
 
-  // A model outage throws, so the queue retries the job instead of dropping
-  // the message.
-  const response = await new RestApiClient().post<{ text?: string }>(
-    '/rest/ai/generate-text',
-    {
-      systemPrompt: buildSystemPrompt(appNames),
-      userPrompt: buildUserPrompt({ messages: transcript, openIssues }),
-    },
-  );
-  const reply = typeof response?.text === 'string' ? response.text : '';
-  const result = parseMessageClassification(
-    reply,
-    openIssues.map((issue) => issue.id),
-  );
-  const action = decideClassificationAction(result);
+  const settings = readBcSettings();
+  const decision = await decideMessage({
+    gemini: settings.gemini,
+    transcript,
+    openIssues,
+    appNames,
+  });
 
-  if (result === null || action === 'IGNORE') {
+  if (decision.action === 'IGNORE') {
     return { outcome: 'ignored' };
   }
 
@@ -215,36 +224,138 @@ export const classifyClientMessage = async ({
     url: conversation === null ? null : buildCrispConversationUrl(conversation),
   };
 
-  if (action === 'APPEND') {
-    const issue = openIssues.find((candidate) => candidate.id === result.matchesIssueId);
+  if (decision.action === 'APPEND') {
+    const issue = openIssues.find((candidate) => candidate.id === decision.matchesIssueId);
 
     if (issue === undefined) {
       return { outcome: 'ignored' };
     }
 
-    await appendIssueEvidence({ client, issue, evidence, appNames: result.appNames });
+    await appendIssueEvidence({ client, issue, evidence, appNames: decision.appNames });
 
     return { outcome: 'appended', issueId: issue.id };
   }
 
+  const writing = await writeIssue({
+    gemini: settings.gemini,
+    transcript,
+    fallbackExcerpt: evidence.excerpt,
+  });
   const affectedApps =
-    result.appNames.length > 0
-      ? result.appNames
+    decision.appNames.length > 0
+      ? decision.appNames
       : conversationAppName === null
         ? []
         : [conversationAppName];
   const { issue } = await openClientIssue({
     client,
     vipClient,
-    title: result.title,
-    summary: result.summary,
-    classification: result.classification,
+    title: writing.title,
+    summary: writing.summary,
+    classification: writing.classification,
     appNames: affectedApps,
     source: 'AI',
-    confidence: result.confidence,
+    confidence: decision.issueProbability,
     evidence: [evidence],
     detectedAt: message.sentAt ?? undefined,
   });
 
-  return { outcome: 'opened', issueId: issue.id };
+  const prompt = await askClientToConfirm({ client, issue, message, conversation });
+
+  return { outcome: 'opened', issueId: issue.id, prompt };
+};
+
+type MessageDecision = {
+  action: ClassificationAction;
+  matchesIssueId: string | null;
+  issueProbability: number;
+  appNames: string[];
+};
+
+// A gemini-decision-* model answers fixed questions with probabilities; any
+// other model gets the JSON triage prompt, so the gate can be switched by
+// configuration if the decision model handles Vietnamese badly.
+const decideMessage = async ({
+  gemini,
+  transcript,
+  openIssues,
+  appNames,
+}: {
+  gemini: GeminiSettings;
+  transcript: CrispMessageNode[];
+  openIssues: BcIssueRecord[];
+  appNames: string[];
+}): Promise<MessageDecision> => {
+  const knownIssueIds = openIssues.map((issue) => issue.id);
+
+  if (isDecisionModel(gemini.decisionModel)) {
+    const answers = await requestDecisions({
+      gemini,
+      input: transcript.map(formatMessage).join('\n'),
+      questions: buildDecisionQuestions({ openIssues, appNames }),
+    });
+
+    return decideFromDecisionAnswers({
+      answers,
+      threshold: gemini.issueThreshold,
+      knownIssueIds,
+    });
+  }
+
+  const reply = await generateJson({
+    gemini,
+    model: gemini.decisionModel,
+    systemPrompt: buildSystemPrompt(appNames),
+    userPrompt: buildUserPrompt({ messages: transcript, openIssues }),
+  });
+  const result = parseMessageClassification(reply, knownIssueIds);
+
+  return {
+    action: decideClassificationAction(result, gemini.issueThreshold),
+    matchesIssueId: result?.matchesIssueId ?? null,
+    issueProbability: result?.confidence ?? 0,
+    appNames: result?.appNames ?? [],
+  };
+};
+
+const buildWriterPrompt = (): string =>
+  [
+    'You write the record of a problem a customer of Shopify apps reported to their Business Consultant.',
+    'Reply with exactly one JSON object and nothing else:',
+    '{"title": string, "classification": string, "summary": string}',
+    '- title: at most 8 words naming the problem in the LAST customer message.',
+    '- classification: a reusable 2 to 5 word topic.',
+    '- summary: one sentence of evidence.',
+    'Write in English whatever language the customer used.',
+  ].join('\n');
+
+// A writer outage must not lose a detected issue: it opens with a generic
+// title the BC can rename.
+const writeIssue = async ({
+  gemini,
+  transcript,
+  fallbackExcerpt,
+}: {
+  gemini: GeminiSettings;
+  transcript: CrispMessageNode[];
+  fallbackExcerpt: string;
+}): Promise<IssueWriting> => {
+  const fallback: IssueWriting = {
+    title: 'Client issue',
+    classification: null,
+    summary: fallbackExcerpt.length > 0 ? fallbackExcerpt.slice(0, 300) : null,
+  };
+
+  try {
+    const reply = await generateJson({
+      gemini,
+      model: gemini.writerModel,
+      systemPrompt: buildWriterPrompt(),
+      userPrompt: `Conversation, oldest first:\n${transcript.map(formatMessage).join('\n')}`,
+    });
+
+    return parseIssueWriting(reply) ?? fallback;
+  } catch {
+    return fallback;
+  }
 };

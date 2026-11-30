@@ -3,6 +3,7 @@ import { Tag } from 'twenty-ui/primitives/data-display';
 
 import {
   type AppHealth,
+  type CustomerConfirmation,
   type ReviewState,
   type SubscriptionLifecycle,
 } from '../../types/bc-records';
@@ -100,3 +101,14 @@ export const AppBadge = ({ appName }: { appName: string | null }) => (
     {appName ?? '—'}
   </span>
 );
+
+const CONFIRMATION_STYLES: Record<CustomerConfirmation, { color: TagColor; label: string }> = {
+  ASKED: { color: 'yellow' as TagColor, label: 'Waiting for client' },
+  CONFIRMED: { color: 'green' as TagColor, label: 'Client confirmed' },
+  DECLINED: { color: 'gray' as TagColor, label: 'Client declined' },
+};
+
+export const CustomerConfirmationTag = ({ value }: { value: CustomerConfirmation | null }) =>
+  value === null ? null : (
+    <Tag color={CONFIRMATION_STYLES[value].color}>{t(CONFIRMATION_STYLES[value].label)}</Tag>
+  );

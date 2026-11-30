@@ -17,7 +17,13 @@ import {
   readCrispMessage,
 } from './utils/automation-crisp.util';
 import { createAppClient } from './utils/create-app-client.util';
-import { readBcSettings } from './utils/read-bc-settings.util';
+import { isGeminiConfigured, readBcSettings } from './utils/read-bc-settings.util';
+
+const isAiIssueDetectionReady = (): boolean => {
+  const settings = readBcSettings();
+
+  return settings.isAiIssueDetectionEnabled && isGeminiConfigured(settings.gemini);
+};
 
 const handler = async (
   event: DatabaseEventPayload<ObjectRecordCreateEvent<CrispMessageNode>>,
@@ -34,7 +40,7 @@ const handler = async (
   if (
     result.outcome === 'client-message' &&
     result.shouldClassify &&
-    readBcSettings().isAiIssueDetectionEnabled
+    isAiIssueDetectionReady()
   ) {
     // Queued: the model call is slow and its failure must not replay the
     // timeline write above.

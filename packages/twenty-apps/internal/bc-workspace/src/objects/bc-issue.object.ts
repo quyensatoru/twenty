@@ -1,6 +1,7 @@
 import { defineObject } from 'twenty-sdk/define';
 
 import {
+  ISSUE_CUSTOMER_CONFIRMATION_OPTIONS,
   ISSUE_SOURCE_OPTIONS,
   ISSUE_STATUS_OPTIONS,
 } from '../constants/select-options';
@@ -8,6 +9,8 @@ import {
   BC_ISSUE_APP_NAMES_FIELD_UID,
   BC_ISSUE_CLASSIFICATION_FIELD_UID,
   BC_ISSUE_CONFIDENCE_FIELD_UID,
+  BC_ISSUE_CUSTOMER_CONFIRMATION_AT_FIELD_UID,
+  BC_ISSUE_CUSTOMER_CONFIRMATION_FIELD_UID,
   BC_ISSUE_DETECTED_AT_FIELD_UID,
   BC_ISSUE_DISMISS_REASON_FIELD_UID,
   BC_ISSUE_EVIDENCE_FIELD_UID,
@@ -136,6 +139,20 @@ export default defineObject({
       label: 'History',
       description: 'Audit trail: [{ at, actorMemberId, action, from, to, note }]',
       icon: 'IconHistory',
+    }),
+    selectField({
+      universalIdentifier: BC_ISSUE_CUSTOMER_CONFIRMATION_FIELD_UID,
+      name: 'customerConfirmation',
+      label: 'Client confirmation',
+      description: 'Answer to the confirmation prompt sent in Crisp; empty when never asked',
+      icon: 'IconMessageCheck',
+      options: ISSUE_CUSTOMER_CONFIRMATION_OPTIONS,
+    }),
+    dateTimeField({
+      universalIdentifier: BC_ISSUE_CUSTOMER_CONFIRMATION_AT_FIELD_UID,
+      name: 'customerConfirmationAt',
+      label: 'Client confirmation at',
+      icon: 'IconClock',
     }),
   ],
 });

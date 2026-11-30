@@ -18,7 +18,11 @@ import { type SettingsResult } from '../../types/settings';
 import { INGEST_SECRET_HEADER } from './ingest-route.util';
 import { listAllRecords } from './list-all-records.util';
 import { listAppNames } from './list-app-names.util';
-import { readBcSettings } from './read-bc-settings.util';
+import {
+  isCrispPluginConfigured,
+  isGeminiConfigured,
+  readBcSettings,
+} from './read-bc-settings.util';
 import { listAttributionRecords } from './settings-attribution.util';
 import { BC_PLAN_SELECTION, BC_TEAM_SELECTION } from './record-selections';
 import { BC_MEMBER_SELECTION } from './resolve-bc-scope.util';
@@ -149,6 +153,12 @@ export const buildSettingsResult = async (client: ApiClient): Promise<SettingsRe
       secretHeader: INGEST_SECRET_HEADER,
       isSecretSet: settings.ingestSecret.length > 0,
       isAiIssueDetectionEnabled: settings.isAiIssueDetectionEnabled,
+      isGeminiConfigured: isGeminiConfigured(settings.gemini),
+      aiDecisionModel: settings.gemini.decisionModel,
+      aiWriterModel: settings.gemini.writerModel,
+      aiIssueThreshold: settings.gemini.issueThreshold,
+      isCrispConfigured: isCrispPluginConfigured(settings.crisp),
+      isCustomerConfirmEnabled: settings.customerConfirm.isEnabled,
       baseCurrency: settings.baseCurrency,
       noReplyHours: settings.noReplyHours,
     },

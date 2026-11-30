@@ -2,8 +2,10 @@ import { type ApiClient } from '../../types/api-client';
 import {
   type BcIssueRecord,
   type BcTaskRecord,
+  type CustomerConfirmation,
   type IssueEvidence,
   type IssueSource,
+  type TaskPriority,
   type VipClientRecord,
 } from '../../types/bc-records';
 import { appendHistory } from '../../utils/history.util';
@@ -17,6 +19,11 @@ import { BC_ISSUE_SELECTION, BC_TASK_SELECTION } from './record-selections';
 import { createRecord, updateRecord } from './record-store.util';
 
 const MAX_EVIDENCE = 50;
+
+// An AI guess starts at Medium; the client confirming it in Crisp, or a BC
+// logging it by hand, is what makes it High.
+const readIssueTaskPriority = (issue: BcIssueRecord): TaskPriority =>
+  issue.source === 'AI' && issue.customerConfirmation !== 'CONFIRMED' ? 'MEDIUM' : 'HIGH';
 
 export const openClientIssue = async ({
   client,
@@ -96,7 +103,7 @@ export const ensureIssueFollowUps = async ({
     title: `Follow up on issue: ${issue.title ?? ''}`,
     notes: issue.summary,
     category: 'CLIENT_ISSUE',
-    priority: 'HIGH',
+    priority: readIssueTaskPriority(issue),
     appName: appNames[0] ?? null,
     issueId: issue.id,
   });
@@ -344,4 +351,127 @@ export const closeClientIssue = async ({
   }
 
   return updated;
+};
+
+export const markIssueConfirmationAsked = (
+  client: ApiClient,
+  issue: BcIssueRecord,
+  now = new Date().toISOString(),
+): Promise<BcIssueRecord> =>
+  updateRecord<BcIssueRecord>({
+    client,
+    objectNameSingular: 'bcIssue',
+    id: issue.id,
+    data: {
+      customerConfirmation: 'ASKED',
+      customerConfirmationAt: now,
+      history: appendHistory(issue.history, {
+        actorMemberId: null,
+        action: 'CLIENT_CONFIRMATION_ASKED',
+        to: 'ASKED',
+        at: now,
+      }),
+    },
+    selection: BC_ISSUE_SELECTION,
+  });
+
+// The client's answer is always recorded; it only moves the task while the
+// issue is open, and never lowers a priority a BC may have set by hand.
+export const applyCustomerAnswer = async ({
+  client,
+  issue,
+  answer,
+  answeredAt = new Date().toISOString(),
+}: {
+  client: ApiClient;
+  issue: BcIssueRecord;
+  answer: Exclude<CustomerConfirmation, 'ASKED'>;
+  answeredAt?: string;
+}): Promise<{ outcome: 'unchanged' | 'recorded'; issue: BcIssueRecord }> => {
+  if (issue.customerConfirmation === answer) {
+    return { outcome: 'unchanged', issue };
+  }
+
+  const updated = await updateRecord<BcIssueRecord>({
+    client,
+    objectNameSingular: 'bcIssue',
+    id: issue.id,
+    data: {
+      customerConfirmation: answer,
+      customerConfirmationAt: answeredAt,
+      history: appendHistory(issue.history, {
+        actorMemberId: null,
+        action: answer === 'CONFIRMED' ? 'CLIENT_CONFIRMED' : 'CLIENT_DECLINED',
+        from: issue.customerConfirmation,
+        to: answer,
+        at: answeredAt,
+      }),
+    },
+    selection: BC_ISSUE_SELECTION,
+  });
+
+  if (updated.status === 'OPEN' && answer === 'CONFIRMED') {
+    await raiseConfirmedIssueTask(client, updated, answeredAt);
+  }
+
+  if (updated.vipClientId !== null) {
+    await recordActivity(client, {
+      vipClientId: updated.vipClientId,
+      type: 'ISSUE_UPDATED',
+      title:
+        answer === 'CONFIRMED'
+          ? `Client confirmed the issue in Crisp: ${updated.title ?? ''}`
+          : `Client said the issue needs no follow-up: ${updated.title ?? ''}`,
+      direction: 'INBOUND',
+      topic: 'ISSUE',
+      occurredAt: answeredAt,
+      externalId: `issue-confirmation:${updated.id}:${answer}`,
+      metadata: { issueId: updated.id, customerConfirmation: answer },
+    });
+  }
+
+  return { outcome: 'recorded', issue: updated };
+};
+
+const raiseConfirmedIssueTask = async (
+  client: ApiClient,
+  issue: BcIssueRecord,
+  answeredAt: string,
+): Promise<void> => {
+  const task = await readTaskByTriggerKey(client, buildIssueTaskKey(issue.id));
+
+  if (task === null) {
+    const vipClient =
+      issue.vipClientId === null ? null : await readVipClient(client, issue.vipClientId);
+
+    if (vipClient !== null) {
+      await ensureIssueFollowUps({ client, issue, vipClient });
+    }
+
+    return;
+  }
+
+  const isClosed = task.status === 'COMPLETED' || task.status === 'CANCELLED';
+
+  if (!isClosed && task.priority === 'HIGH') {
+    return;
+  }
+
+  await updateRecord({
+    client,
+    objectNameSingular: 'bcTask',
+    id: task.id,
+    data: {
+      priority: 'HIGH',
+      ...(isClosed ? { status: 'TODO', completedAt: null } : {}),
+      history: appendHistory(task.history, {
+        actorMemberId: null,
+        action: isClosed ? 'REOPENED' : 'ESCALATED',
+        from: isClosed ? task.status : task.priority,
+        to: isClosed ? 'TODO' : 'HIGH',
+        note: 'Client confirmed the issue in Crisp',
+        at: answeredAt,
+      }),
+    },
+  });
 };

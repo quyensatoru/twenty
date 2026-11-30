@@ -1,6 +1,7 @@
 import { type ApiClient } from '../../types/api-client';
 import { type VipClientRecord } from '../../types/bc-records';
 import { matchBcOperator } from '../../utils/automation-operator.util';
+import { isConfirmPicker } from '../../utils/customer-confirm.util';
 import { mentionsUpsell } from '../../utils/automation-upsell.util';
 import { recordActivity } from './activity-store.util';
 import { endReplyWait } from './automation-no-reply.util';
@@ -19,6 +20,7 @@ export type CrispMessageNode = {
   sender: 'USER' | 'OPERATOR' | null;
   senderName: string | null;
   messageType: string | null;
+  content: unknown;
   sentAt: string | null;
   conversationId: string | null;
 };
@@ -38,6 +40,7 @@ export const CRISP_MESSAGE_SELECTION = {
   sender: true,
   senderName: true,
   messageType: true,
+  content: true,
   sentAt: true,
   conversationId: true,
 };
@@ -125,7 +128,8 @@ export const handleCrispMessage = async (
   if (
     message.conversationId === null ||
     message.sentAt === null ||
-    IGNORED_MESSAGE_TYPES.has((message.messageType ?? '').toLowerCase())
+    IGNORED_MESSAGE_TYPES.has((message.messageType ?? '').toLowerCase()) ||
+    isConfirmPicker(message.messageType, message.content)
   ) {
     return { outcome: 'ignored', reason: 'not a conversation message' };
   }

@@ -111,11 +111,11 @@ export const buildTaskDetail = async ({
     loadClientSummaries(client, task.vipClientId === null ? [] : [task.vipClientId]),
     task.issueId === null
       ? Promise.resolve(null)
-      : findFirstRecord<Pick<BcIssueRecord, 'id' | 'title' | 'status'>>({
+      : findFirstRecord<Pick<BcIssueRecord, 'id' | 'title' | 'status' | 'customerConfirmation'>>({
           client,
           objectNamePlural: 'bcIssues',
           filter: { id: { eq: task.issueId } },
-          selection: { id: true, title: true, status: true },
+          selection: { id: true, title: true, status: true, customerConfirmation: true },
         }),
     task.opportunityId === null
       ? Promise.resolve(null)

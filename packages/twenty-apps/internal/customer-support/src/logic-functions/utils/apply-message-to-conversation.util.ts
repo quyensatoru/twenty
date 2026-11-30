@@ -25,6 +25,16 @@ const isAtOrAfter = (left: string, right: string | null): boolean =>
 const isConversationMessage = (messageType: string): boolean =>
   messageType !== 'note' && messageType !== 'event';
 
+// BC Workspace asks VIP clients to confirm an issue with this picker; it is
+// automation, not a support answer, so the chat stays in the waiting queue.
+const BC_CONFIRM_PICKER_PREFIX = 'bc-confirm:';
+
+const isBcConfirmPicker = (messageType: string, content: unknown): boolean =>
+  messageType === 'picker' &&
+  typeof content === 'object' &&
+  content !== null &&
+  String((content as Record<string, unknown>).id ?? '').startsWith(BC_CONFIRM_PICKER_PREFIX);
+
 // How one new message moves the conversation summary. Deliveries can arrive
 // out of order, so the summary only moves forward in time.
 export const applyMessageToConversation = (
@@ -36,9 +46,13 @@ export const applyMessageToConversation = (
     text: string;
     fingerprint: string;
     sentAt: string;
+    content?: unknown;
   },
 ): ConversationMessagePatch => {
-  if (!isConversationMessage(message.messageType)) {
+  if (
+    !isConversationMessage(message.messageType) ||
+    isBcConfirmPicker(message.messageType, message.content)
+  ) {
     return {};
   }
 

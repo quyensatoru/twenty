@@ -42,6 +42,12 @@ export type SettingsResult = {
     secretHeader: string;
     isSecretSet: boolean;
     isAiIssueDetectionEnabled: boolean;
+    isGeminiConfigured: boolean;
+    aiDecisionModel: string;
+    aiWriterModel: string;
+    aiIssueThreshold: number;
+    isCrispConfigured: boolean;
+    isCustomerConfirmEnabled: boolean;
     baseCurrency: string;
     noReplyHours: number;
   };

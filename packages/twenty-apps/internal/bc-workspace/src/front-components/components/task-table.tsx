@@ -15,7 +15,7 @@ import {
   SortableHeaderCell,
   TABLE_STYLE,
 } from './bc-table';
-import { OptionTag, PriorityTag, TaskStatusTag } from './bc-tags';
+import { CustomerConfirmationTag, OptionTag, PriorityTag, TaskStatusTag } from './bc-tags';
 import { BC_TOKENS, spacing } from './bc-theme';
 import { displayGeneratedText } from '../utils/display-text.util';
 
@@ -178,7 +178,10 @@ export const TaskTable = ({
           >
             <span style={{ alignItems: 'center', display: 'flex', gap: spacing(2), justifyContent: 'space-between' }}>
               <span style={{ fontWeight: BC_TOKENS.fontWeightMedium }}>{displayGeneratedText(row.title)}</span>
-              <PriorityTag value={row.priority} />
+              <span style={{ alignItems: 'center', display: 'flex', gap: spacing(1) }}>
+                <CustomerConfirmationTag value={row.customerConfirmation} />
+                <PriorityTag value={row.priority} />
+              </span>
             </span>
             <ClientCell row={row} />
             <span style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing(2) }}>
@@ -248,7 +251,10 @@ export const TaskTable = ({
               {row.ownerName ?? t('Unassigned')}
             </td>
             <td style={CELL_STYLE}>
-              <PriorityTag value={row.priority} />
+              <span style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing(1) }}>
+                <PriorityTag value={row.priority} />
+                <CustomerConfirmationTag value={row.customerConfirmation} />
+              </span>
             </td>
             <td style={CELL_STYLE}>
               <StatusControl

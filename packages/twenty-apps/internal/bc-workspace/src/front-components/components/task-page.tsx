@@ -204,6 +204,13 @@ export const TaskPage = () => {
       caption: t('Open tasks marked High'),
       tone: kpis !== null && kpis.highPriorityOpen > 0 ? 'negative' : 'neutral',
     },
+    {
+      kpi: 'CLIENT_CONFIRMED',
+      label: t('Client confirmed'),
+      value: kpis?.clientConfirmedOpen,
+      caption: t('Open tasks the client confirmed in Crisp'),
+      tone: 'neutral',
+    },
   ];
 
   const list = (

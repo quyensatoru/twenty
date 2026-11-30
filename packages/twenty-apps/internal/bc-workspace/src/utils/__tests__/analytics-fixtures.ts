@@ -144,6 +144,8 @@ export const buildIssue = (
   confidence: null,
   evidence: null,
   history: null,
+  customerConfirmation: null,
+  customerConfirmationAt: null,
   vipClientId: 'client-1',
   createdAt: '2026-10-02T00:00:00.000Z',
   ...overrides,

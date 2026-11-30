@@ -4,6 +4,7 @@ import {
   type ActivityType,
   type AppHealth,
   type AppUsageEntry,
+  type CustomerConfirmation,
   type IssueEvidence,
   type IssueSource,
   type IssueStatus,
@@ -106,6 +107,7 @@ export type ClientIssueItem = {
   resolvedByName: string | null;
   dismissReason: string | null;
   confidence: number | null;
+  customerConfirmation: CustomerConfirmation | null;
   evidence: IssueEvidence[];
 };
 

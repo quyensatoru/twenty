@@ -45,6 +45,8 @@ export const BC_ISSUE_SELECTION = {
   confidence: true,
   evidence: true,
   history: true,
+  customerConfirmation: true,
+  customerConfirmationAt: true,
   vipClientId: true,
   createdAt: true,
 };

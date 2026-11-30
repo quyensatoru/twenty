@@ -13,7 +13,7 @@ import { openCrispConversation } from '../utils/client-navigation.util';
 import { formatDate } from '../utils/format.util';
 import { OPTION_SETS } from '../utils/option-labels.util';
 import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
-import { OptionTag, AppBadge } from './bc-tags';
+import { AppBadge, CustomerConfirmationTag, OptionTag } from './bc-tags';
 import { BcTextInput } from './bc-text-input';
 import { BC_TOKENS, readColorScale, spacing } from './bc-theme';
 
@@ -73,6 +73,7 @@ const IssueCard = ({
         ) : (
           <Tag color="gray">{t('Manual')}</Tag>
         )}
+        <CustomerConfirmationTag value={issue.customerConfirmation} />
         {issue.appNames.map((appName) => (
           <AppBadge key={appName} appName={appName} />
         ))}

@@ -1,4 +1,5 @@
 import {
+  type CustomerConfirmation,
   type HistoryEntry,
   type IssueStatus,
   type OpportunityStatus,
@@ -18,7 +19,8 @@ export type TaskClientSummary = {
 };
 
 // KPI cards filter the table: Open = To Do + In Progress, High = open High.
-export type TaskKpiFilter = 'OPEN' | 'AUTOMATIC' | 'COMPLETED' | 'HIGH_OPEN';
+// Client confirmed = open tasks whose issue the client confirmed in Crisp.
+export type TaskKpiFilter = 'OPEN' | 'AUTOMATIC' | 'COMPLETED' | 'HIGH_OPEN' | 'CLIENT_CONFIRMED';
 
 export type TaskListRequest = {
   kpi: TaskKpiFilter | null;
@@ -53,6 +55,7 @@ export type TaskListRow = {
   createdAt: string;
   completedAt: string | null;
   appName: string | null;
+  customerConfirmation: CustomerConfirmation | null;
   canEdit: boolean;
 };
 
@@ -61,6 +64,7 @@ export type TaskListKpis = {
   automatic: number;
   completed: number;
   highPriorityOpen: number;
+  clientConfirmedOpen: number;
 };
 
 export type TaskListResult = {
@@ -106,7 +110,12 @@ export type TaskDetail = {
   ownerId: string | null;
   ownerName: string | null;
   vipClient: TaskClientSummary | null;
-  issue: { id: string; title: string | null; status: IssueStatus } | null;
+  issue: {
+    id: string;
+    title: string | null;
+    status: IssueStatus;
+    customerConfirmation: CustomerConfirmation | null;
+  } | null;
   opportunity: {
     id: string;
     appName: string | null;

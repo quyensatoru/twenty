@@ -25,6 +25,12 @@ export const ISSUE_SOURCE_OPTIONS = [
   { id: '5745826c-d124-47e1-a309-83dafc91b718', value: 'MANUAL', label: 'Manual', position: 1, color: 'gray' },
 ] as const;
 
+export const ISSUE_CUSTOMER_CONFIRMATION_OPTIONS = [
+  { id: '14bea9fa-72b9-4a9b-a901-f1e704d91979', value: 'ASKED', label: 'Asked', position: 0, color: 'yellow' },
+  { id: '52a2bdd4-0db3-436a-971e-a50e286dfc88', value: 'CONFIRMED', label: 'Confirmed', position: 1, color: 'green' },
+  { id: '0b1bef1a-85e5-4add-a88c-95742f21e37f', value: 'DECLINED', label: 'Declined', position: 2, color: 'gray' },
+] as const;
+
 export const TASK_CATEGORY_OPTIONS = [
   { id: '174f0265-4098-4de6-905c-70c85cd1a5e4', value: 'CLIENT_ISSUE', label: 'Client Issue', position: 0, color: 'red' },
   { id: '236d5fcc-b0ba-4857-9c8c-98d71d06e864', value: 'FOLLOW_UP', label: 'Follow-up', position: 1, color: 'orange' },

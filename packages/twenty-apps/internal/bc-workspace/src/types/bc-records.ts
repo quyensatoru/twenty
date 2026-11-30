@@ -20,6 +20,8 @@ export type IssueStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
 
 export type IssueSource = 'AI' | 'MANUAL';
 
+export type CustomerConfirmation = 'ASKED' | 'CONFIRMED' | 'DECLINED';
+
 export type TaskCategory =
   | 'CLIENT_ISSUE'
   | 'FOLLOW_UP'
@@ -167,6 +169,8 @@ export type BcIssueRecord = {
   confidence: number | null;
   evidence: IssueEvidence[] | null;
   history: HistoryEntry[] | null;
+  customerConfirmation: CustomerConfirmation | null;
+  customerConfirmationAt: string | null;
   vipClientId: string | null;
   createdAt: string;
 };

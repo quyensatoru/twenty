@@ -99,4 +99,25 @@ describe('applyMessageToConversation', () => {
 
     expect(patch.lastMessageAt).toBeUndefined();
   });
+
+  it('leaves the chat waiting when BC Workspace asks the client to confirm an issue', () => {
+    expect(
+      applyMessageToConversation(
+        {
+          status: 'UNRESOLVED',
+          lastMessageAt: '2026-10-13T10:00:00.000Z',
+          waitingSince: '2026-10-13T10:00:00.000Z',
+        },
+        {
+          sender: 'OPERATOR',
+          senderName: 'Customer Success',
+          messageType: 'picker',
+          text: 'Would you like us to pass this to your dedicated consultant?',
+          fingerprint: '3',
+          sentAt: '2026-10-13T10:01:00.000Z',
+          content: { id: 'bc-confirm:issue-1', choices: [] },
+        },
+      ),
+    ).toEqual({});
+  });
 });
