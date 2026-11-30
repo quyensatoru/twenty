@@ -266,23 +266,25 @@ const TaskDetailBody = ({
         <BcPanelSection title={t('Linked')}>
           {task.issue !== null && (
             <InfoRow label={t('Client issue')}>
-              <span style={{ alignItems: 'center', display: 'flex', gap: spacing(2) }}>
-                <IconAlertTriangle size={14} color={BC_TOKENS.textTertiary} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {task.issue.title ?? ''}
+              <span style={{ display: 'flex', flexDirection: 'column', gap: spacing(1.5) }}>
+                <span style={{ alignItems: 'flex-start', display: 'flex', gap: spacing(2) }}>
+                  <IconAlertTriangle size={14} color={BC_TOKENS.textTertiary} style={{ flexShrink: 0, marginTop: 3 }} />
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{task.issue.title ?? ''}</span>
                 </span>
-                <OptionTag options={ISSUE_STATUS_OPTIONS} value={task.issue.status} />
-                <CustomerConfirmationTag value={task.issue.customerConfirmation} />
-                {task.vipClient !== null && (
-                  <LinkButton
-                    label={t('Resolve in client profile')}
-                    onClick={() => {
-                      if (task.vipClient !== null) {
-                        onOpenClient(task.vipClient.id);
-                      }
-                    }}
-                  />
-                )}
+                <span style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing(1.5) }}>
+                  <OptionTag options={ISSUE_STATUS_OPTIONS} value={task.issue.status} />
+                  <CustomerConfirmationTag value={task.issue.customerConfirmation} />
+                  {task.vipClient !== null && (
+                    <LinkButton
+                      label={t('Resolve in client profile')}
+                      onClick={() => {
+                        if (task.vipClient !== null) {
+                          onOpenClient(task.vipClient.id);
+                        }
+                      }}
+                    />
+                  )}
+                </span>
               </span>
             </InfoRow>
           )}
