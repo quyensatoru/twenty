@@ -17,14 +17,17 @@ import {
   TASK_TRIGGER_TYPE_OPTIONS,
 } from '../../constants/select-options';
 import { TASK_SAVE_ROUTE_PATH } from '../../constants/route-paths';
+import { type BcContextMember } from '../../types/bc-context';
 import { type TaskDetail, type TaskDetailResult } from '../../types/tasks';
 import { readCompletionLabel } from '../../utils/task-rules.util';
 import { useTaskDetail } from '../hooks/use-task-detail';
-import { openDeveloperIssue } from '../utils/client-navigation.util';
+import { buildDeveloperIssuePageUrl } from '../utils/client-navigation.util';
+import { BcNewTabLink } from './bc-new-tab-link';
 import { formatTaskDate, formatTaskDateTime } from '../utils/task-date-format.util';
 import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
 import { OPTION_SETS, readOptionLabel } from '../utils/option-labels.util';
 import { BcPanelSection, BcSidePanel } from './bc-side-panel';
+import { ClientPicSelect } from './client-pic';
 import { CustomerConfirmationTag, OptionTag, PriorityTag, TaskStatusTag } from './bc-tags';
 import { BC_TOKENS, spacing } from './bc-theme';
 import {
@@ -40,6 +43,7 @@ import { displayGeneratedText } from '../utils/display-text.util';
 type TaskDetailPanelProps = {
   taskId: string;
   timeZone: string;
+  members: BcContextMember[];
   width: number | string;
   onClose: () => void;
   onSaved: (task: TaskDetail) => void;
@@ -61,11 +65,14 @@ const InfoRow = ({ label, children }: { label: string; children: ReactNode }) =>
   </div>
 );
 
-const HISTORY_ACTION_LABELS: Record<string, string> = {
-  CREATED: 'Created',
-  STATUS_CHANGED: 'Status changed',
-  UPDATED: 'Updated',
-  ESCALATED: 'Priority escalated',
+const HISTORY_ACTION_LABELS: Record<string, () => string> = {
+  CREATED: () => t('Created'),
+  STATUS_CHANGED: () => t('Status changed'),
+  UPDATED: () => t('Updated'),
+  ESCALATED: () => t('Priority escalated'),
+  REASSIGNED: () => t('Reassigned'),
+  NOTE: () => t('Note'),
+  REMINDER: () => t('Reminder'),
 };
 
 const readHistoryValue = (value: string | null | undefined): string => {
@@ -112,11 +119,13 @@ const LinkButton = ({
 const TaskDetailBody = ({
   task,
   timeZone,
+  members,
   onSaved,
   onOpenClient,
 }: {
   task: TaskDetail;
   timeZone: string;
+  members: BcContextMember[];
   onSaved: (task: TaskDetail) => void;
   onOpenClient: (vipClientId: string) => void;
 }) => {
@@ -147,6 +156,20 @@ const TaskDetailBody = ({
       void enqueueSnackbar({ message: readErrorText(error), variant: 'error' });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const reassign = async (ownerId: string | null) => {
+    try {
+      const result = await postAppRoute<TaskDetailResult & { success: true }>(
+        TASK_SAVE_ROUTE_PATH,
+        { taskId: task.id, ownerId },
+      );
+
+      void enqueueSnackbar({ message: t('Task reassigned'), variant: 'success' });
+      onSaved(result.task);
+    } catch (error) {
+      void enqueueSnackbar({ message: readErrorText(error), variant: 'error' });
     }
   };
 
@@ -221,7 +244,20 @@ const TaskDetailBody = ({
             {readOptionLabel(TASK_TRIGGER_TYPE_OPTIONS, task.triggerType)}
           </InfoRow>
         )}
-        <InfoRow label={t('Owner')}>{task.ownerName ?? t('Unassigned')}</InfoRow>
+        <InfoRow label={t('Owner')}>
+          {task.canReassign ? (
+            <ClientPicSelect
+              ariaLabel={t('Owner')}
+              picId={task.ownerId}
+              picName={task.ownerName}
+              members={members}
+              width="100%"
+              onChange={(ownerId) => void reassign(ownerId)}
+            />
+          ) : (
+            (task.ownerName ?? t('Unassigned'))
+          )}
+        </InfoRow>
         <InfoRow label={t('Created date')}>{formatTaskDateTime(task.createdAt, locale, timeZone)}</InfoRow>
         <InfoRow label={t('Completion')}>
           {readCompletionLabel(task.status) === 'COMPLETED'
@@ -298,10 +334,9 @@ const TaskDetailBody = ({
                 <span style={{ color: BC_TOKENS.textTertiary, fontSize: BC_TOKENS.fontSizeSm, whiteSpace: 'nowrap' }}>
                   {formatTaskDate(developerTask.createdAt, locale, timeZone)}
                 </span>
-                <LinkButton
-                  label={t('Open')}
-                  onClick={() => openDeveloperIssue(developerTask.developerIssueId)}
-                />
+                <BcNewTabLink href={buildDeveloperIssuePageUrl(developerTask.developerIssueId)}>
+                  {t('Open')}
+                </BcNewTabLink>
               </span>
             </InfoRow>
           ))}
@@ -334,8 +369,10 @@ const TaskDetailBody = ({
             {task.history.map((entry, index) => (
               <li key={`${entry.at}-${index}`} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span>
-                  {t(HISTORY_ACTION_LABELS[entry.action] ?? entry.action)}
-                  {entry.from !== undefined && entry.from !== null && entry.to !== undefined && entry.to !== null
+                  {HISTORY_ACTION_LABELS[entry.action]?.() ?? entry.action}
+                  {entry.action === 'REASSIGNED'
+                    ? `: ${entry.from ?? t('Unassigned')} → ${entry.to ?? t('Unassigned')}`
+                    : entry.from !== undefined && entry.from !== null && entry.to !== undefined && entry.to !== null
                     ? `: ${readHistoryValue(entry.from)} → ${readHistoryValue(entry.to)}`
                     : entry.to !== undefined && entry.to !== null
                       ? `: ${readHistoryValue(entry.to)}`
@@ -359,6 +396,7 @@ const TaskDetailBody = ({
 export const TaskDetailPanel = ({
   taskId,
   timeZone,
+  members,
   width,
   onClose,
   onSaved,
@@ -386,6 +424,7 @@ export const TaskDetailPanel = ({
           key={`${task.id}-${version}`}
           task={task}
           timeZone={timeZone}
+          members={members}
           onOpenClient={onOpenClient}
           onSaved={(saved) => {
             setTask(saved);

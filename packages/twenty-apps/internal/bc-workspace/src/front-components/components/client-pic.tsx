@@ -34,19 +34,21 @@ export const ClientPicSelect = ({
   members,
   onChange,
   width = 180,
+  ariaLabel,
 }: {
   picId: string | null;
   picName: string | null;
   members: BcContextMember[];
   onChange: (picId: string | null) => void;
   width?: number | string;
+  ariaLabel?: string;
 }) => {
   const options = buildPicOptions(members, true);
   const hasCurrent = picId === null || options.some((option) => option.value === picId);
 
   return (
     <BcSelect
-      ariaLabel={t('PIC')}
+      ariaLabel={ariaLabel ?? t('PIC')}
       value={picId ?? UNASSIGNED_VALUE}
       options={
         hasCurrent || picId === null

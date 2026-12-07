@@ -232,6 +232,7 @@ const DashboardBody = ({ context, reloadContext }: { context: BcContextResult; r
               setPanel(selectedId === vipClientId ? null : { kind: 'DETAIL', vipClientId })
             }
             members={context.members}
+            currency={context.settings.baseCurrency}
             canReassignPic={scope.canReassignPic}
             onReassignPic={(vipClientId, picId) => void reassign(vipClientId, picId)}
             isMobile={isMobile}

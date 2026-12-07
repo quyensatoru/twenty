@@ -10,6 +10,7 @@ import {
   type ClientAppChat,
   type ClientAppEntry,
   type ClientListFilters,
+  type ClientOtherChat,
   type ClientRow,
   type DashboardKpi,
   type DashboardKpiCounts,
@@ -37,6 +38,7 @@ export type PlanCatalog = Map<string, PlanCatalogEntry>;
 export type MerchantConversation = {
   id: string;
   merchantId: string | null;
+  appName?: string | null;
   lastMessageAt: string | null;
   lastMessageExcerpt: string | null;
   websiteId: string | null;
@@ -53,15 +55,28 @@ export const buildCrispInboxUrl = (
     ? null
     : `https://app.crisp.chat/website/${conversation.websiteId}/inbox/${conversation.sessionId}/`;
 
+const toChat = (conversation: MerchantConversation): ClientAppChat => ({
+  conversationId: conversation.id,
+  crispUrl: buildCrispInboxUrl(conversation),
+  preview: conversation.lastMessageExcerpt,
+  lastMessageAt: conversation.lastMessageAt,
+});
+
 const toAppChat = (conversation: MerchantConversation | undefined): ClientAppChat | null =>
-  conversation === undefined
-    ? null
-    : {
-        conversationId: conversation.id,
-        crispUrl: buildCrispInboxUrl(conversation),
-        preview: conversation.lastMessageExcerpt,
-        lastMessageAt: conversation.lastMessageAt,
-      };
+  conversation === undefined ? null : toChat(conversation);
+
+const readMerchantEmails = (merchants: MerchantRecord[]): string[] => [
+  ...new Set(
+    merchants.flatMap((merchant) =>
+      [merchant.email?.primaryEmail, ...(merchant.email?.additionalEmails ?? [])]
+        .map((email) => (email ?? '').trim().toLowerCase())
+        .filter((email) => email.length > 0),
+    ),
+  ),
+];
+
+const byNewestMessage = (left: ClientAppChat, right: ClientAppChat): number =>
+  Date.parse(right.lastMessageAt ?? '') - Date.parse(left.lastMessageAt ?? '');
 
 export const buildClientRow = ({
   vipClient,
@@ -72,6 +87,7 @@ export const buildClientRow = ({
   planCatalog,
   paidMerchantIds,
   conversationsByMerchant,
+  unlinkedConversations = [],
 }: {
   vipClient: VipClientRecord;
   merchants: MerchantRecord[];
@@ -81,7 +97,23 @@ export const buildClientRow = ({
   planCatalog: PlanCatalog;
   paidMerchantIds: Set<string>;
   conversationsByMerchant: Map<string, MerchantConversation>;
+  // Newest first: chats on the client's shop domain that no merchant claims.
+  unlinkedConversations?: MerchantConversation[];
 }): ClientRow => {
+  const usedConversationIds = new Set<string>();
+  const takeUnlinkedChat = (appName: string): MerchantConversation | undefined => {
+    const conversation = unlinkedConversations.find(
+      (candidate) =>
+        !usedConversationIds.has(candidate.id) && sameApp(candidate.appName ?? null, appName),
+    );
+
+    if (conversation !== undefined) {
+      usedConversationIds.add(conversation.id);
+    }
+
+    return conversation;
+  };
+
   const apps: ClientAppEntry[] = merchants
     .filter((merchant) => (merchant.app?.name ?? '').length > 0)
     .map((merchant) => {
@@ -100,6 +132,7 @@ export const buildClientRow = ({
         appName,
         plan,
         planLabel: plan === null ? null : (catalogEntry?.label ?? plan),
+        monthlyPrice: catalogEntry?.monthlyPrice ?? null,
         lifecycle,
         health: computeAppHealth({ merchant: lifecycleMerchant, appName, openIssues }),
         review: computeReviewState({ merchant: lifecycleMerchant, appName, reviews }),
@@ -108,23 +141,41 @@ export const buildClientRow = ({
           vipClient.appUsage?.[appName] ??
           vipClient.appUsage?.[appName.toUpperCase()] ??
           null,
-        chat: toAppChat(conversationsByMerchant.get(merchant.id)),
+        chat: toAppChat(
+          conversationsByMerchant.get(merchant.id) ?? takeUnlinkedChat(appName),
+        ),
       };
     })
     .sort((left, right) => left.appName.localeCompare(right.appName));
 
-  const latestChat = apps
-    .map((app) => app.chat)
-    .filter((chat): chat is ClientAppChat => chat !== null)
-    .sort(
-      (left, right) =>
-        Date.parse(right.lastMessageAt ?? '') - Date.parse(left.lastMessageAt ?? ''),
-    )[0];
+  const otherChats: ClientOtherChat[] = [];
+
+  for (const conversation of unlinkedConversations) {
+    const appName = conversation.appName ?? null;
+
+    if (
+      usedConversationIds.has(conversation.id) ||
+      otherChats.some((chat) => sameApp(chat.appName, appName))
+    ) {
+      continue;
+    }
+
+    otherChats.push({ ...toChat(conversation), appName });
+  }
+
+  const latestChat = [
+    ...apps.map((app) => app.chat).filter((chat): chat is ClientAppChat => chat !== null),
+    ...otherChats,
+  ].sort(byNewestMessage)[0];
 
   return {
     id: vipClient.id,
     name: vipClient.name ?? vipClient.shopDomain ?? '',
     shopDomain: vipClient.shopDomain,
+    shopifyPlan:
+      merchants.map((merchant) => merchant.shopifyPlan ?? null).find((plan) => plan !== null) ??
+      null,
+    emails: readMerchantEmails(merchants),
     status: vipClient.relationshipStatus,
     picId: vipClient.picId,
     picName: vipClient.picId === null ? null : (memberNames.get(vipClient.picId) ?? null),
@@ -138,6 +189,7 @@ export const buildClientRow = ({
     reviewedCount: apps.filter((app) => app.review === 'REVIEWED').length,
     eligibleReviewCount: apps.filter((app) => app.review !== 'NOT_ELIGIBLE').length,
     openIssueCount: openIssues.length,
+    otherChats,
     crispConversationId: latestChat?.conversationId ?? null,
   };
 };

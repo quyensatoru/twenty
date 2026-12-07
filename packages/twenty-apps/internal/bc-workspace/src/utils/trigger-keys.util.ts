@@ -37,6 +37,8 @@ export const buildSubscriptionEventKey = ({
 }): string =>
   `sub:${vipClientId}:${(appName ?? '-').toUpperCase()}:${eventType}:${(newPlan ?? '-').toUpperCase()}:${new Date(Date.parse(effectiveAt)).toISOString().slice(0, 10)}`;
 
+export const buildLowReviewTaskKey = (reviewId: string): string => `low-review:${reviewId}`;
+
 export const buildPicChangeKey = (vipClientId: string, changedAt: string): string =>
   `pic:${vipClientId}:${changedAt}`;
 

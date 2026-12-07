@@ -11,12 +11,14 @@ import {
 } from '../types/bc-records';
 import { type TaskDetailResult, type TaskSaveRequest } from '../types/tasks';
 import { appendHistory } from '../utils/history.util';
+import { buildNoReplyTaskKey } from '../utils/trigger-keys.util';
 import {
   applyStatusTransition,
   normalizeTaskDraft,
   validateTaskDraft,
 } from '../utils/task-rules.util';
 import { recordActivity } from './utils/activity-store.util';
+import { endReplyWait } from './utils/automation-no-reply.util';
 import { readVipClient } from './utils/client-store.util';
 import { BC_TASK_SELECTION } from './utils/record-selections';
 import { createRecord, updateRecord } from './utils/record-store.util';
@@ -27,6 +29,7 @@ import {
   loadScopedTask,
 } from './utils/task-detail-store.util';
 import { canEditTask } from './utils/task-scope.util';
+import { type BcScope } from '../types/bc-scope';
 
 const CATEGORIES: TaskCategory[] = [
   'CLIENT_ISSUE',
@@ -71,6 +74,27 @@ const CHANGE_FIELDS = [
   'vipClientId',
 ] as const;
 
+const readOwnerId = (value: unknown): string | null | undefined =>
+  value === undefined
+    ? undefined
+    : typeof value === 'string' && value.length > 0
+      ? value
+      : null;
+
+const assertCanReassign = (scope: BcScope, ownerId: string | null): void => {
+  if (!scope.canReassignPic) {
+    throw new Error('Not authorized: only BC managers can reassign a task.');
+  }
+
+  if (
+    ownerId !== null &&
+    scope.visibleMemberIds !== null &&
+    !scope.visibleMemberIds.includes(ownerId)
+  ) {
+    throw new Error('Not authorized: you can only assign tasks to BCs of your own team.');
+  }
+};
+
 const handler = async (event: RoutePayload<Partial<TaskSaveRequest>>) =>
   runBcRoute(async ({ client, scope }) => {
     const body = event.body ?? {};
@@ -78,7 +102,26 @@ const handler = async (event: RoutePayload<Partial<TaskSaveRequest>>) =>
     const existing =
       taskId === null ? null : await loadScopedTask({ client, scope, taskId });
 
-    if (existing !== null && !canEditTask(scope, existing)) {
+    const requestedOwnerId = readOwnerId(body.ownerId);
+    const isReassigning =
+      existing !== null &&
+      requestedOwnerId !== undefined &&
+      requestedOwnerId !== existing.ownerId;
+
+    if (isReassigning) {
+      assertCanReassign(scope, requestedOwnerId);
+    }
+
+    // A manager may hand over a task they do not own, as long as that is the only change.
+    const isOwnerChangeOnly = Object.keys(body).every(
+      (key) => key === 'taskId' || key === 'ownerId',
+    );
+
+    if (
+      existing !== null &&
+      !canEditTask(scope, existing) &&
+      !(isReassigning && isOwnerChangeOnly)
+    ) {
       throw new Error('Only the owner of this task can change it.');
     }
 
@@ -173,7 +216,7 @@ const handler = async (event: RoutePayload<Partial<TaskSaveRequest>>) =>
       const changedFields = CHANGE_FIELDS.filter(
         (field) => (data[field] ?? null) !== (existing[field] ?? null),
       );
-      const history =
+      const updatedHistory =
         changedFields.length === 0
           ? transition.history
           : appendHistory(transition.history, {
@@ -182,12 +225,25 @@ const handler = async (event: RoutePayload<Partial<TaskSaveRequest>>) =>
               note: changedFields.join(', '),
               at: now,
             });
+      const history = isReassigning
+        ? appendHistory(updatedHistory, {
+            actorMemberId: scope.workspaceMemberId,
+            action: 'REASSIGNED',
+            from: existing.ownerId,
+            to: requestedOwnerId,
+            at: now,
+          })
+        : updatedHistory;
 
       task = await updateRecord<BcTaskRecord>({
         client,
         objectNameSingular: 'bcTask',
         id: existing.id,
-        data: { ...data, history },
+        data: {
+          ...data,
+          ...(isReassigning ? { ownerId: requestedOwnerId } : {}),
+          history,
+        },
         selection: BC_TASK_SELECTION,
       });
     }
@@ -206,6 +262,31 @@ const handler = async (event: RoutePayload<Partial<TaskSaveRequest>>) =>
         appName: task.appName,
         metadata: { taskId: task.id, category: task.category },
       });
+    }
+
+    // Completing the follow-up of a wait ends that wait, so the client
+    // leaves Follow-up instead of looping back to it.
+    if (
+      transition.isNewlyCompleted &&
+      task.vipClientId !== null &&
+      task.triggerType === 'NO_REPLY'
+    ) {
+      const vipClient = await readVipClient(client, task.vipClientId);
+      const awaitingReplySince = vipClient?.awaitingReplySince ?? null;
+
+      if (
+        awaitingReplySince !== null &&
+        buildNoReplyTaskKey(task.vipClientId, awaitingReplySince) === task.triggerKey
+      ) {
+        await endReplyWait({
+          client,
+          vipClientId: task.vipClientId,
+          awaitingReplySince,
+          reason: 'Follow-up completed',
+          at: now,
+          actorMemberId: scope.workspaceMemberId,
+        });
+      }
     }
 
     const result: TaskDetailResult = {

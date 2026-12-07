@@ -148,6 +148,15 @@ const PATTERNS: Pattern[] = [
       t('{rating}★ review published for {app}', { app: match[2], rating: match[1] }),
   },
   {
+    pattern: /^Review for (\S+) changed from (\S+)★ to (\d)★$/,
+    render: (match, t) =>
+      t('Review for {app} changed from {from}★ to {to}★', {
+        app: match[1],
+        from: match[2],
+        to: match[3],
+      }),
+  },
+  {
     pattern: /^(\S+) plan changed \((.*) → (.*)\)$/,
     render: (match, t) =>
       t('{app} plan changed ({from} → {to})', {

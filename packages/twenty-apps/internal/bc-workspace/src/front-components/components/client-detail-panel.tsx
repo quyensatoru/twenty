@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { enqueueSnackbar, t, useLocale } from 'twenty-sdk/front-component';
 import {
   IconAlertTriangle,
+  IconStatusChange,
   IconCode,
   IconExternalLink,
   IconMessage,
@@ -16,9 +17,10 @@ import { type BcContextResult } from '../../types/bc-context';
 import { type ClientDetailResult } from '../../types/dashboard';
 import { useClientDetail } from '../hooks/use-client-detail';
 import {
-  openCrispConversation,
-  openDeveloperIssue,
+  buildCrispConversationPageUrl,
+  buildDeveloperIssuePageUrl,
 } from '../utils/client-navigation.util';
+import { BcNewTabLink } from './bc-new-tab-link';
 import { formatCurrency, formatDate, formatNumber } from '../utils/format.util';
 import { OPTION_SETS, readOptionLabel } from '../utils/option-labels.util';
 import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
@@ -26,6 +28,7 @@ import { BcPanelSection, BcSidePanel } from './bc-side-panel';
 import {
   AppBadge,
   AppHealthTag,
+  DeveloperIssueStatusTag,
   PriorityTag,
   RelationshipStatusTag,
   ReviewStateLabel,
@@ -79,7 +82,13 @@ const PanelSkeleton = () => (
   </div>
 );
 
-const AppsSection = ({ detail }: { detail: ClientDetailResult }) => {
+const AppsSection = ({
+  detail,
+  currency,
+}: {
+  detail: ClientDetailResult;
+  currency: string;
+}) => {
   const locale = useLocale();
 
   return (
@@ -104,6 +113,11 @@ const AppsSection = ({ detail }: { detail: ClientDetailResult }) => {
             <span style={{ alignItems: 'center', display: 'flex', gap: spacing(2) }}>
               <AppBadge appName={app.appName} />
               <span style={{ fontWeight: BC_TOKENS.fontWeightMedium }}>{app.planLabel ?? '—'}</span>
+              {app.monthlyPrice !== null && (
+                <span style={{ color: BC_TOKENS.textSecondary, fontSize: BC_TOKENS.fontSizeSm }}>
+                  {t('{price}/month', { price: formatCurrency(app.monthlyPrice, currency, locale) })}
+                </span>
+              )}
             </span>
             <span style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <AppHealthTag value={app.health} />
@@ -136,18 +150,12 @@ const AppsSection = ({ detail }: { detail: ClientDetailResult }) => {
                   minWidth: 0,
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (app.chat !== null) {
-                      openCrispConversation(app.chat.conversationId);
-                    }
-                  }}
-                  style={{ alignItems: 'center', background: 'transparent', border: 'none', color: BC_TOKENS.accent, cursor: 'pointer', display: 'inline-flex', flexShrink: 0, fontFamily: BC_TOKENS.fontFamily, fontSize: BC_TOKENS.fontSizeSm, gap: spacing(1), padding: 0 }}
+                <BcNewTabLink
+                  href={buildCrispConversationPageUrl(app.chat.conversationId)}
+                  startIcon={<IconMessage size={12} />}
                 >
-                  <IconMessage size={12} />
                   {t('View chat')}
-                </button>
+                </BcNewTabLink>
                 {app.chat.crispUrl !== null && (
                   <a
                     href={app.chat.crispUrl}
@@ -178,6 +186,30 @@ const AppsSection = ({ detail }: { detail: ClientDetailResult }) => {
           </div>
         ))
       )}
+      {detail.client.otherChats.map((chat) => (
+        <span
+          key={chat.conversationId}
+          style={{ alignItems: 'center', display: 'flex', fontSize: BC_TOKENS.fontSizeSm, gap: spacing(2), minWidth: 0 }}
+        >
+          {chat.appName !== null && <AppBadge appName={chat.appName} />}
+          <BcNewTabLink
+            href={buildCrispConversationPageUrl(chat.conversationId)}
+            startIcon={<IconMessage size={12} />}
+          >
+            {t('View chat')}
+          </BcNewTabLink>
+          {chat.crispUrl !== null && (
+            <BcNewTabLink href={chat.crispUrl} startIcon={<IconExternalLink size={12} />}>
+              {t('Open in Crisp')}
+            </BcNewTabLink>
+          )}
+          {chat.preview !== null && (
+            <span style={{ color: BC_TOKENS.textTertiary, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {chat.preview}
+            </span>
+          )}
+        </span>
+      ))}
     </BcPanelSection>
   );
 };
@@ -199,13 +231,18 @@ const DeveloperTasksSection = ({ detail }: { detail: ClientDetailResult }) => {
           style={{ alignItems: 'center', display: 'flex', gap: spacing(2), minHeight: 28 }}
         >
           <IconCode size={14} color={BC_TOKENS.textTertiary} />
-          <button
-            type="button"
-            onClick={() => openDeveloperIssue(task.issueId)}
-            style={{ background: 'transparent', border: 'none', color: BC_TOKENS.accent, cursor: 'pointer', flex: 1, fontFamily: BC_TOKENS.fontFamily, fontSize: BC_TOKENS.fontSizeMd, minWidth: 0, overflow: 'hidden', padding: 0, textAlign: 'left', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          {task.issueKey !== null && (
+            <span style={{ color: BC_TOKENS.textTertiary, flexShrink: 0, fontSize: BC_TOKENS.fontSizeSm }}>
+              {task.issueKey}
+            </span>
+          )}
+          <BcNewTabLink
+            href={buildDeveloperIssuePageUrl(task.issueId)}
+            style={{ display: 'block', flex: 1, flexShrink: 1, fontSize: BC_TOKENS.fontSizeMd, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}
           >
             {displayGeneratedText(task.title)}
-          </button>
+          </BcNewTabLink>
+          <DeveloperIssueStatusTag name={task.statusName} category={task.statusCategory} />
           {task.appName !== null && <AppBadge appName={task.appName} />}
           <span style={{ color: BC_TOKENS.textTertiary, flexShrink: 0, fontSize: BC_TOKENS.fontSizeSm }}>
             {formatDate(task.createdAt, locale)}
@@ -336,6 +373,16 @@ export const ClientDetailPanel = ({
     }
   };
 
+  const markActive = async () => {
+    try {
+      await postAppRoute(CLIENT_SAVE_ROUTE_PATH, { vipClientId, markActive: true });
+      void enqueueSnackbar({ message: t('Reply wait closed'), variant: 'success' });
+      afterChange();
+    } catch (saveError) {
+      void enqueueSnackbar({ message: readErrorText(saveError), variant: 'error' });
+    }
+  };
+
   const formProps = { vipClientId, appNames, onDone: afterChange, onCancel: () => setForm(null) };
 
   return (
@@ -360,6 +407,20 @@ export const ClientDetailPanel = ({
             <InfoRow label={t('Shopify domain')}>
               <span style={{ overflowWrap: 'anywhere' }}>{detail.client.shopDomain ?? '—'}</span>
             </InfoRow>
+            <InfoRow label={t('Email')}>
+              {detail.client.emails.length === 0 ? (
+                '—'
+              ) : (
+                <span style={{ display: 'flex', flexDirection: 'column' }}>
+                  {detail.client.emails.map((email) => (
+                    <span key={email} style={{ overflowWrap: 'anywhere', userSelect: 'text' }}>
+                      {email}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </InfoRow>
+            <InfoRow label={t('Shopify plan')}>{detail.client.shopifyPlan ?? '—'}</InfoRow>
             <InfoRow label={t('PIC')}>
               {context.scope.canReassignPic ? (
                 <ClientPicSelect
@@ -398,15 +459,13 @@ export const ClientDetailPanel = ({
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing(1), paddingTop: spacing(1) }}>
               {detail.client.crispConversationId !== null && (
-                <Button
+                <BcNewTabLink
                   variant="outline"
-                  color="neutral"
-                  size="sm"
+                  href={buildCrispConversationPageUrl(detail.client.crispConversationId)}
                   startIcon={<IconMessage size={14} />}
-                  onClick={() => openCrispConversation(detail.client.crispConversationId as string)}
                 >
                   {t('View chat')}
-                </Button>
+                </BcNewTabLink>
               )}
               {detail.canEdit && (
                 <>
@@ -422,6 +481,18 @@ export const ClientDetailPanel = ({
                   <Button variant="outline" color="neutral" size="sm" startIcon={<IconStar size={14} />} onClick={() => setForm('REVIEW')}>
                     {t('Add review')}
                   </Button>
+                  {(detail.client.status === 'WAITING_FOR_CLIENT' ||
+                    detail.client.status === 'FOLLOW_UP') && (
+                    <Button
+                      variant="outline"
+                      color="neutral"
+                      size="sm"
+                      startIcon={<IconStatusChange size={14} />}
+                      onClick={() => void markActive()}
+                    >
+                      {t('Mark as Active')}
+                    </Button>
+                  )}
                 </>
               )}
             </div>
@@ -450,7 +521,7 @@ export const ClientDetailPanel = ({
               onChanged={afterChange}
             />
           </BcPanelSection>
-          <AppsSection detail={detail} />
+          <AppsSection detail={detail} currency={context.settings.baseCurrency} />
           <TasksSection detail={detail} />
           <DeveloperTasksSection detail={detail} />
           <ReviewsSection detail={detail} vipClientId={vipClientId} onChanged={afterChange} />

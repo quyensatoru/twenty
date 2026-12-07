@@ -7,6 +7,7 @@ import {
   computeRelationshipStatus,
   readSubscriptionLifecycle,
 } from '../../utils/client-status.util';
+import { NO_REPLY_TASK_TITLE } from '../../utils/auto-task-title.util';
 import { buildPlanKey } from '../../utils/dashboard-rows.util';
 import { buildNoReplyTaskKey } from '../../utils/trigger-keys.util';
 import { recordActivity } from './activity-store.util';
@@ -92,7 +93,7 @@ export const recomputeClientStatus = async ({
       triggerType: 'NO_REPLY',
       vipClientId,
       ownerId: vipClient.picId,
-      title: `Follow up with ${vipClient.name ?? vipClient.shopDomain ?? 'client'}: no reply to the last BC message`,
+      title: NO_REPLY_TASK_TITLE,
       category: 'FOLLOW_UP',
       priority: 'MEDIUM',
     });

@@ -1,16 +1,29 @@
-import { AppPath, enqueueSnackbar, navigate } from 'twenty-sdk/front-component';
+import { RestApiClient } from 'twenty-client-sdk/rest';
+import { getApplicationVariable } from 'twenty-sdk/front-component';
 
-import { readErrorText } from './post-app-route.util';
+import { RECORD_PAGE_BASE_URL_VARIABLE } from '../../constants/application-variable-names';
 
-export const openRecordPage = (objectNameSingular: string, objectRecordId: string) => {
-  void navigate(AppPath.RecordShowPage, { objectNameSingular, objectRecordId }).catch(
-    (error) => {
-      void enqueueSnackbar({ message: readErrorText(error), variant: 'error' });
-    },
-  );
+// The sandbox has an opaque origin and cannot open a tab itself, so record
+// links are plain anchors built from the configured origin or the API origin.
+const readRecordPageBaseUrl = (): string => {
+  const configured = getApplicationVariable(RECORD_PAGE_BASE_URL_VARIABLE);
+
+  if (typeof configured === 'string' && configured.trim() !== '') {
+    return configured.trim().replace(/\/+$/, '');
+  }
+
+  try {
+    return new URL(new RestApiClient().resolveUrl('/')).origin;
+  } catch {
+    return '';
+  }
 };
 
-export const openCrispConversation = (conversationId: string) =>
-  openRecordPage('crispConversation', conversationId);
+export const buildRecordPageUrl = (objectNameSingular: string, recordId: string): string =>
+  `${readRecordPageBaseUrl()}/object/${objectNameSingular}/${recordId}`;
 
-export const openDeveloperIssue = (issueId: string) => openRecordPage('issue', issueId);
+export const buildCrispConversationPageUrl = (conversationId: string): string =>
+  buildRecordPageUrl('crispConversation', conversationId);
+
+export const buildDeveloperIssuePageUrl = (issueId: string): string =>
+  buildRecordPageUrl('issue', issueId);

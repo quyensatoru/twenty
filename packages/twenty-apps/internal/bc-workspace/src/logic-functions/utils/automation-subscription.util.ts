@@ -7,6 +7,7 @@ import {
   type VipClientRecord,
 } from '../../types/bc-records';
 import { decideUpgradeAttribution } from '../../utils/automation-attribution.util';
+import { buildLifecycleTaskTitle } from '../../utils/auto-task-title.util';
 import { pickOpportunityToConvert } from '../../utils/automation-upsell.util';
 import {
   buildDowngradeTaskKey,
@@ -294,15 +295,18 @@ const runSubscriptionFollowUps = async (
     metadata: { subscriptionEventId: event.id, eventType },
   });
 
-  const clientName = vipClient.name ?? vipClient.shopDomain ?? 'client';
-
   if (eventType === 'DOWNGRADE') {
     await upsertAutoTask(client, {
       triggerKey: buildDowngradeTaskKey(eventKey),
       triggerType: 'DOWNGRADE',
       vipClientId: vipClient.id,
       ownerId: vipClient.picId,
-      title: `Understand downgrade of ${appName ?? 'app'} at ${clientName}`,
+      title: buildLifecycleTaskTitle({
+        eventType,
+        appName,
+        oldPlan: input.oldPlan,
+        newPlan: input.newPlan,
+      }),
       notes: `Plan changed${describePlans(input.oldPlan, input.newPlan)}.`,
       category: 'RETENTION',
       priority: 'HIGH',
@@ -316,7 +320,12 @@ const runSubscriptionFollowUps = async (
       triggerType: 'UNINSTALL',
       vipClientId: vipClient.id,
       ownerId: vipClient.picId,
-      title: `Understand why ${clientName} ${EVENT_TITLES[eventType]} ${appName ?? 'the app'}`,
+      title: buildLifecycleTaskTitle({
+        eventType,
+        appName,
+        oldPlan: input.oldPlan,
+        newPlan: input.newPlan,
+      }),
       category: 'RETENTION',
       priority: 'HIGH',
       appName,

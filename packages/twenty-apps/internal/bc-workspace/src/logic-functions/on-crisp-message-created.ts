@@ -16,7 +16,9 @@ import {
   handleCrispMessage,
   readCrispMessage,
 } from './utils/automation-crisp.util';
+import { handleShopifyReviewMessage } from './utils/automation-shopify-review.util';
 import { createAppClient } from './utils/create-app-client.util';
+import { looksLikeShopifyReviewEmail } from '../utils/shopify-review-email.util';
 import { isGeminiConfigured, readBcSettings } from './utils/read-bc-settings.util';
 
 const isAiIssueDetectionReady = (): boolean => {
@@ -33,6 +35,10 @@ const handler = async (
 
   if (message === null) {
     return { outcome: 'ignored', reason: 'message not found' };
+  }
+
+  if (looksLikeShopifyReviewEmail(message.text)) {
+    return handleShopifyReviewMessage(client, message);
   }
 
   const result = await handleCrispMessage(client, message);
@@ -58,7 +64,7 @@ export default defineLogicFunction({
   universalIdentifier: ON_CRISP_MESSAGE_CREATED_LOGIC_FUNCTION_UID,
   name: 'on-crisp-message-created',
   description:
-    'Logs VIP client Crisp messages on the timeline, tracks BC replies awaiting an answer and queues AI issue detection.',
+    'Logs VIP client Crisp messages on the timeline, tracks BC replies awaiting an answer, queues AI issue detection and records Shopify review emails of VIP clients.',
   timeoutSeconds: 60,
   databaseEventTriggerSettings: {
     eventName: 'crispMessage.created',

@@ -97,6 +97,14 @@ const listDeveloperTasks = async (
     }));
 };
 
+const readMemberName = (
+  memberNames: Map<string, string>,
+  memberId: string | null | undefined,
+): string | null =>
+  typeof memberId === 'string' && memberId.length > 0
+    ? (memberNames.get(memberId) ?? memberId)
+    : null;
+
 export const buildTaskDetail = async ({
   client,
   scope,
@@ -170,6 +178,12 @@ export const buildTaskDetail = async ({
     history: (Array.isArray(task.history) ? task.history : [])
       .map((entry) => ({
         ...entry,
+        ...(entry.action === 'REASSIGNED'
+          ? {
+              from: readMemberName(memberNames, entry.from),
+              to: readMemberName(memberNames, entry.to),
+            }
+          : {}),
         actorName:
           entry.actorMemberId === null
             ? null
@@ -177,5 +191,6 @@ export const buildTaskDetail = async ({
       }))
       .reverse(),
     canEdit: canEditTask(scope, task),
+    canReassign: scope.canReassignPic,
   };
 };

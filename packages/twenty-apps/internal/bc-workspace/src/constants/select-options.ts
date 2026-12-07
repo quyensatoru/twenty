@@ -65,6 +65,7 @@ export const TASK_TRIGGER_TYPE_OPTIONS = [
   { id: '4e9842f2-9c51-4d2c-bd6f-d267e8596b35', value: 'DOWNGRADE', label: 'Downgrade', position: 3, color: 'purple' },
   { id: '750d166d-5ad0-4141-93ad-0dca5d0520ca', value: 'UNINSTALL', label: 'Uninstall', position: 4, color: 'purple' },
   { id: 'e5b198df-76c2-4283-90d8-7eeaa65d81e5', value: 'USAGE_THRESHOLD', label: 'Usage threshold', position: 5, color: 'green' },
+  { id: '2d558f31-e8b9-4149-9180-ab372bf0a08b', value: 'LOW_REVIEW', label: 'Low review', position: 6, color: 'red' },
 ] as const;
 
 export const TASK_OUTCOME_STATUS_OPTIONS = [

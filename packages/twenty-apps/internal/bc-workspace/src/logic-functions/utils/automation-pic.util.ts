@@ -1,5 +1,6 @@
 import { type ApiClient } from '../../types/api-client';
 import { type BcTaskRecord, type VipClientRecord } from '../../types/bc-records';
+import { NEW_VIP_TASK_TITLE } from '../../utils/auto-task-title.util';
 import { appendHistory } from '../../utils/history.util';
 import {
   buildNewVipTaskKey,
@@ -131,7 +132,7 @@ export const handlePicChange = async ({
       triggerType: 'NEW_VIP',
       vipClientId: vipClient.id,
       ownerId: toMemberId,
-      title: `Welcome ${vipClient.name ?? vipClient.shopDomain ?? 'new VIP client'} and plan onboarding`,
+      title: NEW_VIP_TASK_TITLE,
       category: 'ONBOARDING',
       priority: 'MEDIUM',
     });

@@ -21,7 +21,7 @@ Recomputed by `recomputeClientStatus` after every event that can move it:
 
 1. Any open issue → **At Risk**.
 2. No live app (every linked merchant has `using = false`) → **Inactive**. A client without linked merchants is not forced Inactive.
-3. A BC message not answered yet → **Waiting for Client**, then **Follow-up** after `BC_NO_REPLY_HOURS` (default 72) with one follow-up task.
+3. A BC message not answered yet → **Waiting for Client**, then **Follow-up** after `BC_NO_REPLY_HOURS` (default 72) with one follow-up task. The wait also ends when the BC completes that follow-up task or clicks **Mark as Active** on the client.
 4. Otherwise **Active**.
 
 ## Automations
@@ -29,6 +29,7 @@ Recomputed by `recomputeClientStatus` after every event that can move it:
 | Trigger | Effect |
 | --- | --- |
 | `crispMessage.created` | VIP chats only. A message from an operator matching a BC's name or Crisp operator names is BC contact: outbound activity, `lastBcContactAt`, starts the reply wait; it gets topic `UPSELL` when it talks about the plan (upgrade, plan, pricing, limit, usage, allowance, quota and the Vietnamese equivalents). Other operators are support and are ignored. A client message ends the wait (an untouched no-reply task closes as "Client replied", one in progress gets a note) and is queued for AI classification (messages from the last 3 days only; the sync imports history). |
+| `crispMessage.created` (Shopify review email) | A Shopify App Store review email (`**[<listing>] Review by <store> published**` or `Review updated by`) is parsed for listing, shop domain, rating and review id. A VIP shop gets the review (keyed by the Shopify review id, attribution as for the review ingest); an edited review takes over the client's latest review of that app, since Shopify gives it a new id. 2 stars or less opens a High `LOW_REVIEW` task for the PIC. Settings > Integrations > Import review emails runs the same parsing over the emails already stored (tasks only for the last 14 days). |
 | `classify-message-job` | Needs `BC_GEMINI_BASE_URL` + `BC_GEMINI_API_KEY` (Kong Gemini gateway, `Authorization: Bearer`). The decision model (`BC_AI_DECISION_MODEL`, default `gemini-decision-1` on the Decisions API; any other Gemini model uses a JSON prompt) decides: same open issue → evidence appended and its task touched (reopened if the BC had closed it while the issue is still open); distinct problem (probability ≥ `BC_AI_ISSUE_THRESHOLD`, not a how-to) → the writer model (`BC_AI_WRITER_MODEL`) names it, issue + task for the PIC: Medium for an AI issue until the client confirms, High for a manual one. Runs under a per-client lock (re-queued after 30 s when busy) so two messages cannot both open an issue. A retry that finds its message already stored finishes the task, timeline entry and status instead of stopping. |
 | Client confirmation (`BC_CUSTOMER_CONFIRM_ENABLED`) | After opening an AI issue, sends the client a Crisp picker (`content.id = bc-confirm:<issueId>`) asking whether to pass it to their consultant, with the BC plugin token (`BC_CRISP_PLUGIN_*`, needs `website:conversation:messages` write). Skipped when the client message is older than `BC_CUSTOMER_CONFIRM_MAX_AGE_MINUTES`, an operator already wrote after it, or the chat got a prompt within `BC_CUSTOMER_CONFIRM_COOLDOWN_HOURS`. A failed send is logged and never retried. The picker echo is neither BC contact nor a support answer. |
 | `crispMessage.updated` (picker) | The client's choice sets `bcIssue.customerConfirmation` (`CONFIRMED`/`DECLINED`) with a history and timeline entry. Confirmed on an open issue raises its task to High (reopening it if closed); a closed issue only records the answer; nothing ever lowers a priority. Needs the Crisp web hooks `message:received` and `message:updated`. |
@@ -44,7 +45,7 @@ Admins can correct a credit in Settings > Integrations: the upgrade or review ge
 
 ## Permissions
 
-Resolved per route from the caller's `bcMember` rows: a BC sees clients they own; a manager sees every client of the teams they manage plus unassigned clients, and financial figures; workspace admins and members with the BC Workspace admin team role see everything and manage settings. The routes run as the app role, so the UI never decides access.
+Resolved per route from the caller's `bcMember` rows: a BC sees clients they own; a manager sees every client of the teams they manage plus unassigned clients, and financial figures; workspace admins and members with the BC Workspace admin team role see everything and manage settings. A task is edited by its owner; managers and admins may also hand any task they see to another BC of their teams. The routes run as the app role, so the UI never decides access.
 
 ## Ingest API
 

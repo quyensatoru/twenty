@@ -9,14 +9,19 @@ import {
 import { Button } from 'twenty-ui/primitives/input';
 
 import { type BcContextMember } from '../../types/bc-context';
-import { type ClientAppEntry, type ClientRow } from '../../types/dashboard';
+import {
+  type ClientAppEntry,
+  type ClientOtherChat,
+  type ClientRow,
+} from '../../types/dashboard';
 import {
   type SortState,
   type SortValue,
   sortRecords,
 } from '../../utils/sort-records.util';
-import { openCrispConversation } from '../utils/client-navigation.util';
-import { formatDate, formatNumber } from '../utils/format.util';
+import { buildCrispConversationPageUrl } from '../utils/client-navigation.util';
+import { BcNewTabLink } from './bc-new-tab-link';
+import { formatCurrency, formatDate, formatNumber } from '../utils/format.util';
 import {
   CELL_STYLE,
   HoverRow,
@@ -49,6 +54,7 @@ type DashboardClientTableProps = {
   canReassignPic: boolean;
   onReassignPic: (vipClientId: string, picId: string | null) => void;
   isMobile: boolean;
+  currency: string;
 };
 
 // One line per app so product, plan and review of the same app stay level
@@ -185,20 +191,13 @@ const AppChatLink = ({ app }: { app: ClientAppEntry }) =>
       onClick={stopRowClick}
       style={{ alignItems: 'center', display: 'inline-flex', gap: spacing(0.5) }}
     >
-      <Button
-        variant="ghost"
-        color="neutral"
-        size="sm"
+      <BcNewTabLink
+        href={buildCrispConversationPageUrl(app.chat.conversationId)}
         title={app.chat.preview ?? undefined}
         startIcon={<IconMessage size={14} />}
-        onClick={() => {
-          if (app.chat !== null) {
-            openCrispConversation(app.chat.conversationId);
-          }
-        }}
       >
         {t('View chat')}
-      </Button>
+      </BcNewTabLink>
       {app.chat.crispUrl !== null && (
         <a
           href={app.chat.crispUrl}
@@ -213,6 +212,46 @@ const AppChatLink = ({ app }: { app: ClientAppEntry }) =>
       )}
     </span>
   );
+
+const OtherChatLinks = ({ chats }: { chats: ClientOtherChat[] }) => (
+  <>
+    {chats.map((chat) => (
+      <span
+        key={chat.conversationId}
+        onClick={stopRowClick}
+        style={{ alignItems: 'center', display: 'flex', gap: spacing(1), height: APP_LINE_HEIGHT }}
+      >
+        {chat.appName !== null && <AppBadge appName={chat.appName} />}
+        <BcNewTabLink
+          href={buildCrispConversationPageUrl(chat.conversationId)}
+          title={chat.preview ?? undefined}
+          startIcon={<IconMessage size={14} />}
+        >
+          {t('View chat')}
+        </BcNewTabLink>
+      </span>
+    ))}
+  </>
+);
+
+const PlanLine = ({
+  app,
+  currency,
+  locale,
+}: {
+  app: ClientAppEntry;
+  currency: string;
+  locale: string;
+}) => (
+  <span style={{ alignItems: 'baseline', display: 'inline-flex', gap: spacing(1) }}>
+    {app.planLabel ?? '—'}
+    {app.monthlyPrice !== null && (
+      <span style={{ color: BC_TOKENS.textTertiary, fontSize: BC_TOKENS.fontSizeSm }}>
+        {t('{price}/month', { price: formatCurrency(app.monthlyPrice, currency, locale) })}
+      </span>
+    )}
+  </span>
+);
 
 const ReviewSummary = ({ row }: { row: ClientRow }) => (
   <span style={{ display: 'flex', flexDirection: 'column' }}>
@@ -237,6 +276,7 @@ const ClientRowView = ({
   members,
   canReassignPic,
   onReassignPic,
+  currency,
 }: {
   row: ClientRow;
   isSelected: boolean;
@@ -246,6 +286,7 @@ const ClientRowView = ({
   members: BcContextMember[];
   canReassignPic: boolean;
   onReassignPic: (picId: string | null) => void;
+  currency: string;
 }) => {
   const locale = useLocale();
   const topCell = { ...CELL_STYLE, verticalAlign: 'top' as const, paddingTop: spacing(2), paddingBottom: spacing(2) };
@@ -280,10 +321,16 @@ const ClientRowView = ({
           <AppLines apps={row.apps} render={(app) => <AppBadge appName={app.appName} />} />
         </td>
         <td style={topCell}>
-          <AppLines apps={row.apps} render={(app) => <AppChatLink app={app} />} />
+          {(row.apps.length > 0 || row.otherChats.length === 0) && (
+            <AppLines apps={row.apps} render={(app) => <AppChatLink app={app} />} />
+          )}
+          <OtherChatLinks chats={row.otherChats} />
         </td>
         <td style={topCell}>
-          <AppLines apps={row.apps} render={(app) => app.planLabel ?? '—'} />
+          <AppLines
+            apps={row.apps}
+            render={(app) => <PlanLine app={app} currency={currency} locale={locale} />}
+          />
         </td>
         <td style={topCell}>
           {canReassignPic ? (
@@ -352,10 +399,12 @@ const ClientCard = ({
   row,
   isSelected,
   onSelect,
+  currency,
 }: {
   row: ClientRow;
   isSelected: boolean;
   onSelect: () => void;
+  currency: string;
 }) => {
   const locale = useLocale();
 
@@ -387,12 +436,13 @@ const ClientCard = ({
           style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing(2) }}
         >
           <AppBadge appName={app.appName} />
-          <span>{app.planLabel ?? '—'}</span>
+          <PlanLine app={app} currency={currency} locale={locale} />
           <SubscriptionLifecycleTag value={app.lifecycle} />
           <ReviewStateLabel value={app.review} />
           <AppChatLink app={app} />
         </span>
       ))}
+      <OtherChatLinks chats={row.otherChats} />
       <span style={{ color: BC_TOKENS.textTertiary, display: 'flex', fontSize: BC_TOKENS.fontSizeSm, gap: spacing(3) }}>
         <span>{row.picName ?? t('Unassigned')}</span>
         <span>
@@ -413,6 +463,7 @@ export const DashboardClientTable = ({
   canReassignPic,
   onReassignPic,
   isMobile,
+  currency,
 }: DashboardClientTableProps) => {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
@@ -425,6 +476,7 @@ export const DashboardClientTable = ({
             row={row}
             isSelected={row.id === selectedId}
             onSelect={() => onSelect(row.id)}
+            currency={currency}
           />
         ))}
       </div>
@@ -482,6 +534,7 @@ export const DashboardClientTable = ({
             members={members}
             canReassignPic={canReassignPic}
             onReassignPic={(picId) => onReassignPic(row.id, picId)}
+            currency={currency}
           />
         ))}
       </tbody>

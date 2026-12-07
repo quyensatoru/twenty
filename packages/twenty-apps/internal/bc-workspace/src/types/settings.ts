@@ -100,3 +100,9 @@ export type SettingsSaveBody =
   | { action: 'savePlan'; plan?: PlanInput }
   | { action: 'deletePlan'; id?: string }
   | ({ action: 'correctAttribution' } & AttributionCorrectionInput);
+
+export type ReviewImportResult = {
+  scanned: number;
+  vipReviews: number;
+  created: number;
+};

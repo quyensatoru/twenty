@@ -13,15 +13,22 @@ import {
   type ClientIssueItem,
 } from '../types/dashboard';
 import { buildClientRow } from '../utils/dashboard-rows.util';
+import { mergeDeveloperTasks } from '../utils/developer-tasks.util';
 import {
   listByVipClientIds,
   listClientMerchants,
   loadScopedVipClient,
 } from './utils/client-store.util';
 import {
+  loadDeveloperIssues,
+  loadMerchantDeveloperIssueIds,
+} from './utils/developer-issues.util';
+import { loadMerchantEmails } from './utils/merchant-fields.util';
+import {
   canEditClient,
   listClientReviews,
   loadLatestConversationByMerchant,
+  loadUnlinkedConversationsByShopDomain,
   loadPaidMerchantIds,
   loadPlanCatalog,
 } from './utils/dashboard-data.util';
@@ -106,9 +113,20 @@ const handler = async (event: RoutePayload<{ vipClientId?: string }>) =>
         loadPlanCatalog(client),
       ]);
     const merchantIds = merchants.map((merchant) => merchant.id);
-    const [conversationsByMerchant, paidMerchantIds, developerTaskActivities] =
+    const [
+      conversationsByMerchant,
+      unlinkedConversations,
+      paidMerchantIds,
+      developerTaskActivities,
+      emailsByMerchant,
+      linkedIssueIds,
+    ] =
       await Promise.all([
         loadLatestConversationByMerchant(client, merchantIds),
+        loadUnlinkedConversationsByShopDomain(
+          client,
+          vipClient.shopDomain === null ? [] : [vipClient.shopDomain],
+        ),
         loadPaidMerchantIds(client, merchantIds, planCatalog),
         // Developer tasks stay on the client however long the timeline grows.
         listAllRecords<BcActivityRecord>({
@@ -122,38 +140,59 @@ const handler = async (event: RoutePayload<{ vipClientId?: string }>) =>
           orderBy: [{ occurredAt: 'DescNullsLast' }],
           maxRecords: 50,
         }),
+        loadMerchantEmails(merchantIds),
+        loadMerchantDeveloperIssueIds(merchantIds),
       ]);
     const memberNames = indexMemberNames(members);
+    const recordedDeveloperTasks = developerTaskActivities.flatMap((activity) =>
+      activity.developerIssueId === null
+        ? []
+        : [
+            {
+              issueId: activity.developerIssueId,
+              title: activity.title ?? '',
+              issueKey: null,
+              statusName: null,
+              statusCategory: null,
+              appName: activity.appName,
+              createdAt: activity.occurredAt ?? activity.createdAt,
+              createdByName:
+                activity.actorMemberId === null
+                  ? null
+                  : (memberNames.get(activity.actorMemberId) ?? null),
+            },
+          ],
+    );
+    const developerIssues = await loadDeveloperIssues([
+      ...new Set([
+        ...recordedDeveloperTasks.map((task) => task.issueId),
+        ...linkedIssueIds,
+      ]),
+    ]);
     const openIssues = issues.filter((issue) => issue.status === 'OPEN');
     const row = buildClientRow({
       vipClient,
-      merchants,
+      merchants: merchants.map((merchant) => ({
+        ...merchant,
+        email: emailsByMerchant.get(merchant.id) ?? null,
+      })),
       openIssues,
       reviews,
       memberNames,
       planCatalog,
       paidMerchantIds,
       conversationsByMerchant,
+      unlinkedConversations:
+        unlinkedConversations.get((vipClient.shopDomain ?? '').toLowerCase()) ?? [],
     });
 
     const result: ClientDetailResult = {
       client: { ...row, notes: vipClient.notes, assignedAt: vipClient.assignedAt },
-      developerTasks: developerTaskActivities.flatMap((activity) =>
-        activity.developerIssueId === null
-          ? []
-          : [
-              {
-                issueId: activity.developerIssueId,
-                title: activity.title ?? '',
-                appName: activity.appName,
-                createdAt: activity.occurredAt ?? activity.createdAt,
-                createdByName:
-                  activity.actorMemberId === null
-                    ? null
-                    : (memberNames.get(activity.actorMemberId) ?? null),
-              },
-            ],
-      ),
+      developerTasks: mergeDeveloperTasks({
+        recorded: recordedDeveloperTasks,
+        linkedIssueIds,
+        issues: developerIssues,
+      }),
       openIssues: openIssues.map((issue) => toIssueItem(issue, memberNames)),
       closedIssues: issues
         .filter((issue) => issue.status !== 'OPEN')

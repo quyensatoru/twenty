@@ -160,3 +160,49 @@ export const loadLatestConversationByMerchant = async (
 
   return latest;
 };
+
+// Chats no merchant claims, e.g. on an app the CRM has no merchant row for,
+// keyed by lowercase shop domain, newest first.
+export const loadUnlinkedConversationsByShopDomain = async (
+  client: ApiClient,
+  shopDomains: string[],
+): Promise<Map<string, MerchantConversation[]>> => {
+  const byDomain = new Map<string, MerchantConversation[]>();
+  const domains = [
+    ...new Set(
+      shopDomains.map((domain) => domain.trim().toLowerCase()).filter((domain) => domain.length > 0),
+    ),
+  ];
+
+  for (let index = 0; index < domains.length; index += 200) {
+    const conversations = await listAllRecords<MerchantConversation & { shopDomain: string | null }>({
+      client,
+      pluralName: 'crispConversations',
+      filter: {
+        and: [
+          { merchantId: { is: 'NULL' } },
+          { shopDomain: { in: domains.slice(index, index + 200) } },
+        ],
+      },
+      selection: {
+        id: true,
+        merchantId: true,
+        appName: true,
+        shopDomain: true,
+        lastMessageAt: true,
+        lastMessageExcerpt: true,
+        websiteId: true,
+        sessionId: true,
+      },
+      orderBy: [{ lastMessageAt: 'DescNullsLast' }],
+    });
+
+    for (const conversation of conversations) {
+      const domain = (conversation.shopDomain ?? '').toLowerCase();
+
+      byDomain.set(domain, [...(byDomain.get(domain) ?? []), conversation]);
+    }
+  }
+
+  return byDomain;
+};

@@ -12,7 +12,6 @@ import {
   type ClientIssueItem,
   type DeveloperProject,
 } from '../../types/dashboard';
-import { openDeveloperIssue } from '../utils/client-navigation.util';
 import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
 import { BcSelect } from './bc-select';
 import { BcField, BcTextArea, BcTextInput } from './bc-text-input';
@@ -146,7 +145,6 @@ export const ClientDeveloperTaskForm = ({
         variant: 'success',
       });
       onDone();
-      openDeveloperIssue(created.issue.id);
     } catch (error) {
       void enqueueSnackbar({ message: readErrorText(error), variant: 'error' });
     } finally {

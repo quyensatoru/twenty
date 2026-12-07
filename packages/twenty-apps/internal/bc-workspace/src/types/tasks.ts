@@ -88,6 +88,7 @@ export type TaskSaveRequest = {
   outcome: string;
   outcomeStatus: TaskOutcomeStatus | null;
   appName: string | null;
+  ownerId?: string | null;
 };
 
 export type TaskHistoryItem = HistoryEntry & { actorName: string | null };
@@ -127,6 +128,7 @@ export type TaskDetail = {
   developerTasks: TaskDeveloperTaskLink[];
   history: TaskHistoryItem[];
   canEdit: boolean;
+  canReassign: boolean;
 };
 
 export type TaskDeveloperTaskLink = {

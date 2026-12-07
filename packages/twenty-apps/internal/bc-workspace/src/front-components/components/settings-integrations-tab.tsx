@@ -1,8 +1,14 @@
 import { useState } from 'react';
-import { t } from 'twenty-sdk/front-component';
+import { enqueueSnackbar, t } from 'twenty-sdk/front-component';
 import { Button } from 'twenty-ui/primitives/input';
 
-import { type SettingsResult, type SettingsSaveBody } from '../../types/settings';
+import { REVIEW_IMPORT_ROUTE_PATH } from '../../constants/route-paths';
+import {
+  type ReviewImportResult,
+  type SettingsResult,
+  type SettingsSaveBody,
+} from '../../types/settings';
+import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
 import { formatDate } from '../utils/format.util';
 import { BcSelect } from './bc-select';
 import { BcField, BcTextInput } from './bc-text-input';
@@ -138,6 +144,63 @@ const AttributionCorrectionForm = ({
   );
 };
 
+const ShopifyReviewImport = () => {
+  const [isImporting, setIsImporting] = useState(false);
+
+  const importReviews = async () => {
+    setIsImporting(true);
+
+    try {
+      const result = await postAppRoute<ReviewImportResult & { success: true }>(
+        REVIEW_IMPORT_ROUTE_PATH,
+        {},
+      );
+
+      void enqueueSnackbar({
+        message: t('{vipReviews} VIP client reviews found in {scanned} emails, {created} new', {
+          vipReviews: result.vipReviews,
+          scanned: result.scanned,
+          created: result.created,
+        }),
+        variant: 'success',
+      });
+    } catch (error) {
+      void enqueueSnackbar({ message: readErrorText(error), variant: 'error' });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        borderTop: `1px solid ${BC_TOKENS.borderLight}`,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: spacing(2),
+        paddingTop: spacing(3),
+      }}
+    >
+      <span style={{ fontWeight: BC_TOKENS.fontWeightMedium }}>{t('Shopify reviews')}</span>
+      <span style={{ color: BC_TOKENS.textSecondary, fontSize: BC_TOKENS.fontSizeSm }}>
+        {t('Shopify App Store review emails that reach Crisp are recorded on the VIP client automatically, and a review of 2 stars or less opens a task for the PIC. Import once to pick up the emails received before.')}
+      </span>
+      <div>
+        <Button
+          variant="outline"
+          color="neutral"
+          size="sm"
+          loading={isImporting}
+          disabled={isImporting}
+          onClick={() => void importReviews()}
+        >
+          {t('Import review emails')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 export const SettingsIntegrationsTab = ({
   settings,
   isSaving,
@@ -215,6 +278,7 @@ export const SettingsIntegrationsTab = ({
         </span>
         <AttributionCorrectionForm settings={settings} isSaving={isSaving} onSave={onSave} />
       </div>
+      <ShopifyReviewImport />
     </div>
   );
 };

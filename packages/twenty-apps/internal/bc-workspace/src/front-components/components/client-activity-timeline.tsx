@@ -17,7 +17,8 @@ import {
 
 import { type ActivityType } from '../../types/bc-records';
 import { type ClientActivityItem } from '../../types/dashboard';
-import { openDeveloperIssue } from '../utils/client-navigation.util';
+import { buildDeveloperIssuePageUrl } from '../utils/client-navigation.util';
+import { BcNewTabLink } from './bc-new-tab-link';
 import { formatDateTime } from '../utils/format.util';
 import { formatRelativeTime } from '../utils/client-relative-time.util';
 import { OPTION_SETS, readOptionLabel } from '../utils/option-labels.util';
@@ -138,13 +139,9 @@ export const ClientActivityTimeline = ({
                   </a>
                 )}
                 {activity.developerIssueId !== null && (
-                  <button
-                    type="button"
-                    onClick={() => openDeveloperIssue(activity.developerIssueId as string)}
-                    style={{ background: 'none', border: 'none', color: BC_TOKENS.accent, cursor: 'pointer', fontFamily: BC_TOKENS.fontFamily, fontSize: BC_TOKENS.fontSizeSm, padding: 0 }}
-                  >
+                  <BcNewTabLink href={buildDeveloperIssuePageUrl(activity.developerIssueId)}>
                     {t('Open developer task')}
-                  </button>
+                  </BcNewTabLink>
                 )}
               </span>
             </span>

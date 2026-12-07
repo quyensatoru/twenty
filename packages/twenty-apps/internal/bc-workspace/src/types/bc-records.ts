@@ -42,7 +42,8 @@ export type TaskTriggerType =
   | 'NEW_VIP'
   | 'DOWNGRADE'
   | 'UNINSTALL'
-  | 'USAGE_THRESHOLD';
+  | 'USAGE_THRESHOLD'
+  | 'LOW_REVIEW';
 
 export type TaskOutcomeStatus =
   | 'PENDING'
@@ -133,6 +134,8 @@ export type MerchantRecord = {
   planStartedAt: string | null;
   vipClientId: string | null;
   app: { id: string; name: string | null } | null;
+  shopifyPlan?: string | null;
+  email?: { primaryEmail: string | null; additionalEmails: string[] | null } | null;
 };
 
 export type VipClientRecord = {

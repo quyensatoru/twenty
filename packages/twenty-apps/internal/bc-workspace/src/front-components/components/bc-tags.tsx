@@ -1,6 +1,7 @@
 import { t } from 'twenty-sdk/front-component';
 import { Tag } from 'twenty-ui/primitives/data-display';
 
+import { type DeveloperIssueStatusCategory } from '../../types/dashboard';
 import {
   type AppHealth,
   type CustomerConfirmation,
@@ -111,4 +112,22 @@ const CONFIRMATION_STYLES: Record<CustomerConfirmation, { color: TagColor; label
 export const CustomerConfirmationTag = ({ value }: { value: CustomerConfirmation | null }) =>
   value === null ? null : (
     <Tag color={CONFIRMATION_STYLES[value].color}>{t(CONFIRMATION_STYLES[value].label)}</Tag>
+  );
+
+const DEVELOPER_ISSUE_COLORS: Record<DeveloperIssueStatusCategory, TagColor> = {
+  UNSTARTED: 'gray' as TagColor,
+  STARTED: 'blue' as TagColor,
+  DONE: 'green' as TagColor,
+};
+
+// Task Manager names its own statuses, so the name is shown as written.
+export const DeveloperIssueStatusTag = ({
+  name,
+  category,
+}: {
+  name: string | null;
+  category: DeveloperIssueStatusCategory | null;
+}) =>
+  name === null ? null : (
+    <Tag color={category === null ? ('gray' as TagColor) : DEVELOPER_ISSUE_COLORS[category]}>{name}</Tag>
   );

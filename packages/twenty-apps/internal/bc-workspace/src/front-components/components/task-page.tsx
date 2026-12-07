@@ -146,6 +146,7 @@ export const TaskPage = () => {
         key={panel.taskId}
         taskId={panel.taskId}
         timeZone={timeZone}
+        members={context.members}
         width={panelWidth}
         onClose={() => setPanel(null)}
         onSaved={() => void reload()}

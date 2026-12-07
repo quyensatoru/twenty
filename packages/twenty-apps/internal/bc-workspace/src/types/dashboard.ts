@@ -48,11 +48,14 @@ export type ClientAppChat = {
   lastMessageAt: string | null;
 };
 
+export type ClientOtherChat = ClientAppChat & { appName: string | null };
+
 export type ClientAppEntry = {
   merchantId: string;
   appName: string;
   plan: string | null;
   planLabel: string | null;
+  monthlyPrice: number | null;
   lifecycle: SubscriptionLifecycle;
   health: AppHealth;
   review: ReviewState;
@@ -65,6 +68,8 @@ export type ClientRow = {
   id: string;
   name: string;
   shopDomain: string | null;
+  shopifyPlan: string | null;
+  emails: string[];
   status: RelationshipStatus;
   picId: string | null;
   picName: string | null;
@@ -75,6 +80,9 @@ export type ClientRow = {
   reviewedCount: number;
   eligibleReviewCount: number;
   openIssueCount: number;
+  // Chats matched to the client by shop domain only, for an app it has no
+  // merchant row for.
+  otherChats: ClientOtherChat[];
   crispConversationId: string | null;
 };
 
@@ -155,9 +163,14 @@ export type ClientLifetimeRevenue =
   | { status: 'AVAILABLE'; amount: number; currency: string }
   | { status: 'UNAVAILABLE'; amount: null; currency: string };
 
+export type DeveloperIssueStatusCategory = 'UNSTARTED' | 'STARTED' | 'DONE';
+
 export type ClientDeveloperTask = {
   issueId: string;
   title: string;
+  issueKey: string | null;
+  statusName: string | null;
+  statusCategory: DeveloperIssueStatusCategory | null;
   appName: string | null;
   createdAt: string | null;
   createdByName: string | null;
@@ -183,6 +196,8 @@ export type ClientSaveRequest = {
   // Admins pick the owning team; managers default to the team they manage.
   teamId?: string | null;
   notes?: string | null;
+  // Ends the wait for a client reply, for a BC who knows the client is fine.
+  markActive?: boolean;
 };
 
 export type MerchantDomainOption = {

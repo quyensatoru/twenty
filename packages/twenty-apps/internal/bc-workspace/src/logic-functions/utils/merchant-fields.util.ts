@@ -1,7 +1,9 @@
 import { MetadataApiClient } from 'twenty-client-sdk/metadata';
+import { RestApiClient } from 'twenty-client-sdk/rest';
 
 import { MERCHANT_OBJECT_UID } from '../../constants/universal-identifiers';
 import { type ApiClient } from '../../types/api-client';
+import { type MerchantRecord } from '../../types/bc-records';
 import { MERCHANT_SELECTION } from './record-selections';
 
 // pricingPlan, using, storeName and shopifyPlan are custom fields the product
@@ -120,4 +122,46 @@ export const normalizeMerchant = <TMerchant extends Record<string, unknown>>(
   pricingPlan: merchant.pricingPlan ?? null,
   using: merchant.using ?? null,
   storeName: merchant.storeName ?? null,
+  shopifyPlan: merchant.shopifyPlan ?? null,
 });
+
+type MerchantEmail = NonNullable<MerchantRecord['email']>;
+
+type MerchantEmailsResponse = {
+  data?: { merchants?: { id?: string; email?: MerchantEmail | null }[] };
+};
+
+// merchant.email belongs to another app, so this app's generated client never
+// has it; the REST API reads it from the workspace metadata instead.
+export const loadMerchantEmails = async (
+  merchantIds: string[],
+): Promise<Map<string, MerchantEmail>> => {
+  const emails = new Map<string, MerchantEmail>();
+
+  if (merchantIds.length === 0) {
+    return emails;
+  }
+
+  try {
+    const response = await new RestApiClient({ runAs: 'application' }).get<MerchantEmailsResponse>(
+      '/rest/merchants',
+      {
+        query: {
+          filter: `id[in]:[${merchantIds.map((id) => `"${id}"`).join(',')}]`,
+          limit: merchantIds.length,
+          depth: 0,
+        },
+      },
+    );
+
+    for (const merchant of response.data?.merchants ?? []) {
+      if (typeof merchant.id === 'string' && merchant.email) {
+        emails.set(merchant.id, merchant.email);
+      }
+    }
+  } catch {
+    // Workspaces without the email field still show the rest of the client.
+  }
+
+  return emails;
+};

@@ -9,6 +9,7 @@ export const MERCHANT_SELECTION = {
   planStartedAt: true,
   vipClientId: true,
   app: { id: true, name: true },
+  shopifyPlan: true,
 };
 
 export const VIP_CLIENT_SELECTION = {

@@ -12,7 +12,9 @@ import { type ClientSaveRequest } from '../types/dashboard';
 import {
   loadScopedVipClient,
   normalizeShopDomain,
+  readVipClient,
 } from './utils/client-store.util';
+import { endReplyWait } from './utils/automation-no-reply.util';
 import { assertCanEditClient } from './utils/dashboard-data.util';
 import { listAllRecords } from './utils/list-all-records.util';
 import { recomputeClientStatus } from './utils/recompute-client-status.util';
@@ -210,6 +212,32 @@ const updateClient = async (
   });
   const data: Record<string, unknown> = {};
 
+  if (body.markActive === true) {
+    assertCanEditClient(scope, vipClient);
+
+    const now = new Date().toISOString();
+
+    if (vipClient.awaitingReplySince !== null) {
+      await endReplyWait({
+        client,
+        vipClientId: vipClient.id,
+        awaitingReplySince: vipClient.awaitingReplySince,
+        reason: 'Marked active',
+        at: now,
+        actorMemberId: scope.workspaceMemberId,
+      });
+    } else {
+      await recomputeClientStatus({
+        client,
+        vipClientId: vipClient.id,
+        actorMemberId: scope.workspaceMemberId,
+        now,
+      });
+    }
+
+    return (await readVipClient(client, vipClient.id)) ?? vipClient;
+  }
+
   if (body.name !== undefined || body.notes !== undefined) {
     assertCanEditClient(scope, vipClient);
 
@@ -279,7 +307,7 @@ export default defineLogicFunction({
   universalIdentifier: CLIENT_SAVE_LOGIC_FUNCTION_UID,
   name: 'bc-client-save',
   description:
-    "Route: adds a shop as a VIP client and links its app installs, or changes a client's name, notes or PIC.",
+    "Route: adds a shop as a VIP client and links its app installs, or changes a client's name, notes or PIC, or ends its reply wait.",
   timeoutSeconds: 60,
   httpRouteTriggerSettings: {
     path: CLIENT_SAVE_ROUTE_PATH,

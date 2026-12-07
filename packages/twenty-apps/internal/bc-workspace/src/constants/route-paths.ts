@@ -17,6 +17,7 @@ export const TASK_DETAIL_ROUTE_PATH = '/bc-workspace/tasks/detail';
 export const ANALYTICS_ROUTE_PATH = '/bc-workspace/analytics';
 export const ANALYTICS_DRILLDOWN_ROUTE_PATH = '/bc-workspace/analytics/drilldown';
 export const REVIEW_SAVE_ROUTE_PATH = '/bc-workspace/reviews/save';
+export const REVIEW_IMPORT_ROUTE_PATH = '/bc-workspace/reviews/import-shopify-emails';
 export const SETTINGS_ROUTE_PATH = '/bc-workspace/settings';
 export const SETTINGS_SAVE_ROUTE_PATH = '/bc-workspace/settings/save';
 

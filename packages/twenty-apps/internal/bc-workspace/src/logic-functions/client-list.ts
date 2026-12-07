@@ -27,6 +27,7 @@ import {
 import {
   listClientReviews,
   loadLatestConversationByMerchant,
+  loadUnlinkedConversationsByShopDomain,
   loadPaidMerchantIds,
   loadPlanCatalog,
 } from './utils/dashboard-data.util';
@@ -70,8 +71,12 @@ const handler = async (event: RoutePayload<Partial<ClientListRequest>>) =>
       loadPlanCatalog(client),
     ]);
     const merchantIds = merchants.map((merchant) => merchant.id);
-    const [conversationsByMerchant, paidMerchantIds] = await Promise.all([
+    const [conversationsByMerchant, unlinkedConversations, paidMerchantIds] = await Promise.all([
       loadLatestConversationByMerchant(client, merchantIds),
+      loadUnlinkedConversationsByShopDomain(
+        client,
+        vipClients.flatMap((vipClient) => (vipClient.shopDomain === null ? [] : [vipClient.shopDomain])),
+      ),
       loadPaidMerchantIds(client, merchantIds, planCatalog),
     ]);
 
@@ -92,6 +97,8 @@ const handler = async (event: RoutePayload<Partial<ClientListRequest>>) =>
         planCatalog,
         paidMerchantIds,
         conversationsByMerchant,
+        unlinkedConversations:
+          unlinkedConversations.get((vipClient.shopDomain ?? '').toLowerCase()) ?? [],
       });
     });
 

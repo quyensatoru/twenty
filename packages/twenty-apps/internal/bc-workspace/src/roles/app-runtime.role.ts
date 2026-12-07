@@ -15,6 +15,7 @@ import {
   BC_TEAM_OBJECT_UID,
   CRISP_CONVERSATION_OBJECT_UID,
   CRISP_MESSAGE_OBJECT_UID,
+  ISSUE_MERCHANT_OBJECT_UID,
   ISSUE_OBJECT_UID,
   ISSUE_STATUS_OBJECT_UID,
   MERCHANT_OBJECT_UID,
@@ -74,6 +75,7 @@ export default defineApplicationRole({
     { objectUniversalIdentifier: PROJECT_OBJECT_UID, ...readOnly },
     { objectUniversalIdentifier: ISSUE_OBJECT_UID, ...readOnly },
     { objectUniversalIdentifier: ISSUE_STATUS_OBJECT_UID, ...readOnly },
+    { objectUniversalIdentifier: ISSUE_MERCHANT_OBJECT_UID, ...readOnly },
     { objectUniversalIdentifier: WORKSPACE_MEMBER_OBJECT_UID, ...readOnly },
   ],
 });

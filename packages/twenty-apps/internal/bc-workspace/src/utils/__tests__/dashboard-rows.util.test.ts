@@ -114,6 +114,71 @@ describe('buildClientRow', () => {
     expect(row.crispConversationId).toBe('chat-1');
   });
 
+  it('finds chats no merchant claims by shop domain', () => {
+    const unlinked = (id: string, appName: string, lastMessageAt: string) => ({
+      id,
+      merchantId: null,
+      appName,
+      lastMessageAt,
+      lastMessageExcerpt: null,
+      websiteId: 'web-2',
+      sessionId: `session_${id}`,
+    });
+    const domainRow = buildClientRow({
+      vipClient,
+      merchants: [merchant('MIDA', 'PLUS')],
+      openIssues: [],
+      reviews: [],
+      memberNames: new Map(),
+      planCatalog: new Map(),
+      paidMerchantIds: new Set(),
+      conversationsByMerchant: new Map(),
+      unlinkedConversations: [
+        unlinked('bloy-new', 'BLOY', '2026-12-03T00:00:00.000Z'),
+        unlinked('mida-chat', 'MIDA', '2026-11-01T00:00:00.000Z'),
+        unlinked('bloy-old', 'BLOY', '2026-10-01T00:00:00.000Z'),
+      ],
+    });
+
+    expect(domainRow.apps[0].chat?.conversationId).toBe('mida-chat');
+    expect(domainRow.otherChats.map((chat) => [chat.appName, chat.conversationId])).toEqual([
+      ['BLOY', 'bloy-new'],
+    ]);
+    expect(domainRow.crispConversationId).toBe('bloy-new');
+  });
+
+  it('gathers the shop emails, Shopify plan and plan price', () => {
+    const contactRow = buildClientRow({
+      vipClient,
+      merchants: [
+        {
+          ...merchant('MIDA', 'PLUS'),
+          shopifyPlan: 'PLUS',
+          email: { primaryEmail: 'Owner@Shop.com', additionalEmails: ['ops@shop.com'] },
+        },
+        { ...merchant('BLOY', 'GROWTH'), email: { primaryEmail: 'owner@shop.com', additionalEmails: [] } },
+      ],
+      openIssues: [],
+      reviews: [],
+      memberNames: new Map(),
+      planCatalog: new Map([
+        [
+          'MIDA:PLUS',
+          { appName: 'MIDA', planCode: 'PLUS', label: 'Plus', rank: 2, isTrial: false, monthlyPrice: 99 },
+        ],
+      ]),
+      paidMerchantIds: new Set(),
+      conversationsByMerchant: new Map(),
+    });
+
+    expect(contactRow.emails).toEqual(['owner@shop.com', 'ops@shop.com']);
+    expect(contactRow.shopifyPlan).toBe('PLUS');
+    expect(contactRow.apps.map((app) => [app.appName, app.monthlyPrice])).toEqual([
+      ['BLOY', null],
+      ['MIDA', 99],
+    ]);
+  });
+
   it('shows Cancelled for a free plan after a paid one, without review eligibility', () => {
     const cancelledRow = buildClientRow({
       vipClient,

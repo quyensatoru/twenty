@@ -9,7 +9,8 @@ import {
   ISSUE_RESOLVE_ROUTE_PATH,
 } from '../../constants/route-paths';
 import { type ClientIssueItem } from '../../types/dashboard';
-import { openCrispConversation } from '../utils/client-navigation.util';
+import { buildCrispConversationPageUrl } from '../utils/client-navigation.util';
+import { BcNewTabLink } from './bc-new-tab-link';
 import { formatDate } from '../utils/format.util';
 import { OPTION_SETS } from '../utils/option-labels.util';
 import { postAppRoute, readErrorText } from '../utils/post-app-route.util';
@@ -101,14 +102,12 @@ const IssueCard = ({
           <span style={{ fontStyle: 'italic', overflowWrap: 'anywhere' }}>“{evidence.excerpt}”</span>
           <span style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing(3) }}>
             {typeof evidence.conversationId === 'string' && evidence.conversationId.length > 0 && (
-              <button
-                type="button"
-                onClick={() => openCrispConversation(evidence.conversationId as string)}
-                style={{ alignItems: 'center', background: 'transparent', border: 'none', color: BC_TOKENS.accent, cursor: 'pointer', display: 'inline-flex', fontFamily: BC_TOKENS.fontFamily, fontSize: BC_TOKENS.fontSizeSm, gap: spacing(1), padding: 0 }}
+              <BcNewTabLink
+                href={buildCrispConversationPageUrl(evidence.conversationId)}
+                startIcon={<IconMessage size={12} />}
               >
-                <IconMessage size={12} />
                 {t('Open conversation')}
-              </button>
+              </BcNewTabLink>
             )}
             {typeof evidence.url === 'string' && evidence.url.length > 0 && (
               <a href={evidence.url} target="_blank" rel="noreferrer" style={{ alignItems: 'center', color: BC_TOKENS.accent, display: 'inline-flex', gap: spacing(1) }}>

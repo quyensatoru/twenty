@@ -15,6 +15,7 @@ import {
   CUSTOMER_CONFIRM_MAX_AGE_MINUTES_VARIABLE,
   INGEST_SECRET_VARIABLE,
   NO_REPLY_HOURS_VARIABLE,
+  RECORD_PAGE_BASE_URL_VARIABLE,
   REPORTING_TIMEZONE_VARIABLE,
   REVIEW_ATTRIBUTION_DAYS_VARIABLE,
   UPSELL_ATTRIBUTION_DAYS_VARIABLE,
@@ -35,6 +36,7 @@ import {
   CUSTOMER_CONFIRM_MAX_AGE_MINUTES_VARIABLE_UID,
   INGEST_SECRET_VARIABLE_UID,
   NO_REPLY_HOURS_VARIABLE_UID,
+  RECORD_PAGE_BASE_URL_VARIABLE_UID,
   REPORTING_TIMEZONE_VARIABLE_UID,
   REVIEW_ATTRIBUTION_DAYS_VARIABLE_UID,
   UPSELL_ATTRIBUTION_DAYS_VARIABLE_UID,
@@ -81,6 +83,13 @@ export default defineApplication({
       description:
         'How long before a review a BC review request still earns the credit.',
       value: '60',
+    },
+    [RECORD_PAGE_BASE_URL_VARIABLE]: {
+      universalIdentifier: RECORD_PAGE_BASE_URL_VARIABLE_UID,
+      label: 'Front end base URL',
+      description:
+        'Origin the CRM is browsed at, with no trailing slash, e.g. https://crm.example.com. Links that open a chat or a developer task in a new tab start with it. Left empty they use the API server origin.',
+      value: '',
     },
     [UPSELL_ATTRIBUTION_DAYS_VARIABLE]: {
       universalIdentifier: UPSELL_ATTRIBUTION_DAYS_VARIABLE_UID,
