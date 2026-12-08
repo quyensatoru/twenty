@@ -693,7 +693,7 @@
   "Reassignment date within the selected period.": "Ngày chuyển giao nằm trong kỳ đã chọn.",
   "Recorded BC meetings": "Cuộc họp BC đã ghi nhận",
   "Records a VIP client's answer to the Crisp confirmation prompt on the issue; Yes raises the issue task to High.": "",
-  "Records the first PIC assignment of a new VIP client and opens its onboarding task.": "Ghi nhận lần phân công PIC đầu tiên của khách VIP mới và mở task onboarding.",
+  "Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.": "Ghi nhận lần phân công PIC đầu tiên của khách VIP mới, mở task onboarding và ghi nhận các email review Shopify của khách đó đã có trong Crisp.",
   "Recovered clients": "Khách hàng đã khắc phục",
   "Recurring revenue from clients that were not paying for anything yet.": "Doanh thu định kỳ từ khách hàng trước đó chưa trả phí cho bất kỳ thứ gì.",
   "Recurring revenue lost when a client stops paying for any app.": "Doanh thu định kỳ mất đi khi khách hàng ngừng trả phí cho mọi ứng dụng.",

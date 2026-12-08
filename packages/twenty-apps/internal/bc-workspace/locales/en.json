@@ -693,7 +693,7 @@
   "Reassignment date within the selected period.": "Reassignment date within the selected period.",
   "Recorded BC meetings": "Recorded BC meetings",
   "Records a VIP client's answer to the Crisp confirmation prompt on the issue; Yes raises the issue task to High.": "Records a VIP client's answer to the Crisp confirmation prompt on the issue; Yes raises the issue task to High.",
-  "Records the first PIC assignment of a new VIP client and opens its onboarding task.": "Records the first PIC assignment of a new VIP client and opens its onboarding task.",
+  "Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.": "Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.",
   "Recovered clients": "Recovered clients",
   "Recurring revenue from clients that were not paying for anything yet.": "Recurring revenue from clients that were not paying for anything yet.",
   "Recurring revenue lost when a client stops paying for any app.": "Recurring revenue lost when a client stops paying for any app.",
