@@ -144,62 +144,6 @@ export const SPECIAL_DAY_KIND_YEARLY_OPTION_UID =
 export const SPECIAL_DAY_KIND_SPECIFIC_OPTION_UID =
   'd8a66473-170d-4ce2-a7ae-d65db3a1dba4';
 
-// --- INDEX views and their view fields. Computed from the fork's deterministic
-// scheme (getSystemViewUniversalIdentifier / getSystemViewFieldUniversalIdentifier
-// seeded with the Twenty standard application identifier) and frozen here, so
-// the re-parented `view` / `viewField` rows match what this app declares and
-// `twenty apply` updates them instead of dropping and recreating them.
-export const ALL_SHIFTS_VIEW_UID = '386f818f-67cd-56de-8f38-6091543cce6e';
-export const ALL_SHIFTS_VIEW_NAME_FIELD_UID =
-  '26ef831a-d85a-59c0-a359-8070297dba5e';
-export const ALL_SHIFTS_VIEW_DATE_FIELD_UID =
-  '6df25f3c-6d14-5d35-a0a9-ddb607a58d19';
-export const ALL_SHIFTS_VIEW_STATUS_FIELD_UID =
-  '1eab051f-b2c9-5649-a3fb-1d506129c3f7';
-export const ALL_SHIFTS_VIEW_MEMBER_FIELD_UID =
-  '2314c478-1dd0-558c-bd48-40f13f2288bd';
-export const ALL_SHIFTS_VIEW_TEMPLATE_CODE_FIELD_UID =
-  '50af0315-39af-5891-8d7d-cab696671cc7';
-export const ALL_SHIFTS_VIEW_CHECK_IN_AT_FIELD_UID =
-  '9e0808c1-a7f5-5e5d-a29e-8bde9e375113';
-export const ALL_SHIFTS_VIEW_CHECK_OUT_AT_FIELD_UID =
-  '55d5c08c-2c5e-5f32-bb0d-f7e3a84b1f99';
-export const ALL_SHIFTS_VIEW_CHECK_IN_LATE_MINUTES_FIELD_UID =
-  'bd2b2868-5a2b-5fd5-9c2c-8014757e8c25';
-export const ALL_SHIFTS_VIEW_WORKING_MINUTES_FIELD_UID =
-  'd2207658-a92c-52d7-91d7-2e336b45b10c';
-
-export const ALL_SHIFT_TEMPLATES_VIEW_UID =
-  '0aa187f4-860e-5fad-b0ef-90d4d3572f50';
-export const ALL_SHIFT_TEMPLATES_VIEW_NAME_FIELD_UID =
-  'd97798cf-2ada-5d00-9429-9c60918c156c';
-export const ALL_SHIFT_TEMPLATES_VIEW_CODE_FIELD_UID =
-  '2d073673-fca2-5884-9def-a0b7df2dc3cf';
-export const ALL_SHIFT_TEMPLATES_VIEW_START_TIME_FIELD_UID =
-  '08c242c7-27b7-5479-9a22-229fcd61318e';
-export const ALL_SHIFT_TEMPLATES_VIEW_END_TIME_FIELD_UID =
-  '3a8cfa8b-277f-5347-af82-3cc76a69998b';
-export const ALL_SHIFT_TEMPLATES_VIEW_DAY_KIND_FIELD_UID =
-  '64b2be7a-78db-51ac-8433-97e63fc97e61';
-export const ALL_SHIFT_TEMPLATES_VIEW_IS_ACTIVE_FIELD_UID =
-  'ac1d67a1-8f71-5ed2-b81f-98537fe4c298';
-
-export const ALL_SPECIAL_DAYS_VIEW_UID = '9a6e965d-1c5e-5677-9f71-10f4e4f9c7eb';
-export const ALL_SPECIAL_DAYS_VIEW_NAME_FIELD_UID =
-  'ee2f2dce-b289-5829-b824-a248ce71d7b0';
-export const ALL_SPECIAL_DAYS_VIEW_KIND_FIELD_UID =
-  'ab9077cb-4771-526c-94c9-f34edea82fb1';
-export const ALL_SPECIAL_DAYS_VIEW_MONTH_FIELD_UID =
-  '4fd807ac-31ba-5ec8-84b8-7a1af906565e';
-export const ALL_SPECIAL_DAYS_VIEW_DAY_FIELD_UID =
-  '6078530c-e9ef-53a9-8c59-14cd12cc4600';
-export const ALL_SPECIAL_DAYS_VIEW_DATE_FIELD_UID =
-  '0f4794d6-37ff-587e-93cd-6fa0df6769a3';
-export const ALL_SPECIAL_DAYS_VIEW_MULTIPLIER_FIELD_UID =
-  '27a4cdc6-4db4-5d51-b7c8-1d0c9aabf6e0';
-export const ALL_SPECIAL_DAYS_VIEW_IS_ACTIVE_FIELD_UID =
-  '0c78e2c5-2a3a-55c0-8683-610afe896855';
-
 // --- Everything below did not exist before the app, so these are new.
 export const CHECK_IN_LOGIC_FUNCTION_UID =
   '9a9fa6e7-82ee-4a3c-8a55-689ae4ff8571';

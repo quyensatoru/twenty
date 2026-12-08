@@ -42,19 +42,17 @@ CUTOVER.md bước 3b.
 | Bảng vật lý | `shift` → `_shift`, `shiftTemplate` → `_shiftTemplate`, `specialDay` → `_specialDay` |
 | Field | Toàn bộ field của ba object (gồm cả field hệ thống: `id`, `createdAt`, `position`, `searchVector`…) **cộng** field `shifts` app này thêm lên standard object `workspaceMember` |
 | Index | 6 index: `shift.date`, `shift.memberId`, `shift.shiftTemplateId`, `shiftTemplate.code`, `shiftTemplate.isActive`, `specialDay.(kind, isActive)` |
-| View | 3 INDEX view: `All Shifts`, `All Shift Templates`, `All Special Days`, cùng view field của chúng |
+| View | App không khai báo view. 3 view INDEX `All Shifts`, `All Shift Templates`, `All Special Days` của fork giữ nguyên là view hệ thống (`key = INDEX`, `isSystemSideEffect = true`); engine không cho sửa hai cột đó, và sync không xoá view hệ thống nên chúng vẫn còn sau `apply` |
 
 Standard object duy nhất app này đụng vào là `workspaceMember`, và chỉ thêm một field quan hệ.
 
 ## Vì sao universalIdentifier trong `src/constants/universal-identifiers.ts` là giá trị của fork
 
 Danh tính metadata là `(workspaceId, universalIdentifier)`; `applicationId` không nằm trong khoá.
-Vì thế mọi identifier của object / field / index / view / view field trong file đó **không phải giá
+Vì thế mọi identifier của object / field / index trong file đó **không phải giá
 trị mới** — chúng là đúng giá trị bản fork đã ship khi ba object còn là standard
 (`standard-object.constant.ts`, `standard-object-fields.constant.ts` trên nhánh
-`task-manager-sae-backup`), và identifier của view được tính lại từ đúng scheme tất định của fork
-(`getSystemViewUniversalIdentifier` / `getSystemViewFieldUniversalIdentifier` seed bằng
-universalIdentifier của twenty-standard application) rồi đóng băng lại trong file.
+`task-manager-sae-backup`).
 
 Nhờ vậy `twenty apply` ở bước 5 thấy metadata đã tồn tại và thuộc về mình → sinh UPDATE/no-op.
 **Đổi bất kỳ giá trị nào trong nhóm đó sẽ biến cutover thành rebuild:** apply tạo object mới, bảng
