@@ -6,6 +6,7 @@ import {
   BASE_CURRENCY_VARIABLE,
   CRISP_PLUGIN_IDENTIFIER_VARIABLE,
   CRISP_PLUGIN_KEY_VARIABLE,
+  CHATWOOT_API_TOKEN_VARIABLE,
   CUSTOMER_CONFIRM_COOLDOWN_HOURS_VARIABLE,
   CUSTOMER_CONFIRM_ENABLED_VARIABLE,
   CUSTOMER_CONFIRM_MAX_AGE_MINUTES_VARIABLE,
@@ -29,6 +30,7 @@ export type GeminiSettings = {
 export type CrispPluginSettings = {
   identifier: string;
   key: string;
+  chatwootApiToken: string;
 };
 
 export type CustomerConfirmSettings = {
@@ -89,6 +91,7 @@ export const readBcSettings = (): BcSettings => ({
   crisp: {
     identifier: readString(CRISP_PLUGIN_IDENTIFIER_VARIABLE, ''),
     key: readString(CRISP_PLUGIN_KEY_VARIABLE, ''),
+    chatwootApiToken: readString(CHATWOOT_API_TOKEN_VARIABLE, ''),
   },
   customerConfirm: {
     isEnabled: readString(CUSTOMER_CONFIRM_ENABLED_VARIABLE, 'false') === 'true',
@@ -101,4 +104,5 @@ export const isGeminiConfigured = (gemini: GeminiSettings): boolean =>
   gemini.baseUrl.length > 0 && gemini.apiKey.length > 0;
 
 export const isCrispPluginConfigured = (crisp: CrispPluginSettings): boolean =>
-  crisp.identifier.length > 0 && crisp.key.length > 0;
+  (crisp.identifier.length > 0 && crisp.key.length > 0) ||
+  crisp.chatwootApiToken.length > 0;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   canWritePlanData,
+  isCrispApiConfigured,
   listCrispAppNames,
   readCrispSettings,
 } from '../read-crisp-settings.util';
@@ -51,6 +52,47 @@ describe('readCrispSettings', () => {
           ...configured,
           CRISP_PLAN_DATA_ENABLED: 'true',
           CRISP_SYNC_ENABLED: 'false',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('moves a product to S+ Chat when its account id is set', () => {
+    expect(
+      readCrispSettings({
+        CRISP_WEBSITE_ID_MIDA: 'mida-website',
+        CRISP_WEBSITE_ID_BLOY: 'bloy-website',
+        CHATWOOT_ACCOUNT_ID_BLOY: '2',
+        CHATWOOT_INBOX_IDS_BLOY: '8, x, 11',
+      }).websites,
+    ).toEqual([
+      { appName: 'MIDA', websiteId: 'mida-website' },
+      {
+        appName: 'BLOY',
+        websiteId: 'bloy-website',
+        chatwoot: { accountId: 2, inboxIds: [8, 11] },
+      },
+    ]);
+  });
+
+  it('needs only the S+ Chat token once every product has moved', () => {
+    const moved = {
+      CRISP_WEBSITE_ID_BLOY: 'bloy-website',
+      CHATWOOT_ACCOUNT_ID_BLOY: '2',
+    };
+
+    expect(isCrispApiConfigured(readCrispSettings(moved))).toBe(false);
+    expect(
+      isCrispApiConfigured(
+        readCrispSettings({ ...moved, CHATWOOT_API_TOKEN: 'token' }),
+      ),
+    ).toBe(true);
+    expect(
+      isCrispApiConfigured(
+        readCrispSettings({
+          ...moved,
+          CHATWOOT_API_TOKEN: 'token',
+          CRISP_WEBSITE_ID_MIDA: 'mida-website',
         }),
       ),
     ).toBe(false);

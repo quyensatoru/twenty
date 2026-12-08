@@ -2,7 +2,32 @@ import {
   type CrispConversationPayload,
   type CrispMessagePayload,
 } from '../../types/crisp-api';
-import { type CrispSettings } from './read-crisp-settings.util';
+import {
+  getChatwootConversation,
+  listChatwootConversations,
+  listChatwootMessages,
+  searchChatwootConversations,
+  sendChatwootOperatorMessage,
+  updateChatwootConversationData,
+} from './chatwoot-api.util';
+import {
+  type ChatwootWebsite,
+  type CrispSettings,
+  type CrispWebsite,
+  findCrispWebsite,
+} from './read-crisp-settings.util';
+
+// A product moved to S+ Chat answers every call below from there.
+const findChatwootSide = (
+  settings: CrispSettings,
+  websiteId: string,
+): (CrispWebsite & { chatwoot: ChatwootWebsite }) | undefined => {
+  const website = findCrispWebsite(settings, websiteId);
+
+  return website?.chatwoot === undefined
+    ? undefined
+    : { ...website, chatwoot: website.chatwoot };
+};
 
 const CRISP_API_BASE_URL = 'https://api.crisp.chat/v1';
 export const CRISP_CONVERSATIONS_PER_PAGE = 50;
@@ -124,15 +149,22 @@ const crispRequest = async <TData>(
   }
 };
 
-export const getCrispConversation = (
+export const getCrispConversation = async (
   settings: CrispSettings,
   websiteId: string,
   sessionId: string,
-): Promise<CrispConversationPayload | undefined> =>
-  crispRequest<CrispConversationPayload>(
+): Promise<CrispConversationPayload | undefined> => {
+  const chatwoot = findChatwootSide(settings, websiteId);
+
+  if (chatwoot !== undefined) {
+    return getChatwootConversation(settings, chatwoot, sessionId);
+  }
+
+  return crispRequest<CrispConversationPayload>(
     settings,
     `/website/${websiteId}/conversation/${sessionId}`,
   );
+};
 
 export const listCrispConversations = async (
   settings: CrispSettings,
@@ -144,19 +176,31 @@ export const listCrispConversations = async (
     pageNumber: number;
     updatedSince?: string;
   },
-): Promise<CrispConversationPayload[]> =>
-  (await crispRequest<CrispConversationPayload[]>(
-    settings,
-    `/website/${websiteId}/conversations/${pageNumber}`,
-    {
-      query: {
-        per_page: CRISP_CONVERSATIONS_PER_PAGE,
-        filter_date_start: updatedSince,
-        filter_date_end:
-          updatedSince === undefined ? undefined : new Date().toISOString(),
+): Promise<CrispConversationPayload[]> => {
+  const chatwoot = findChatwootSide(settings, websiteId);
+
+  if (chatwoot !== undefined) {
+    return listChatwootConversations(settings, chatwoot, {
+      pageNumber,
+      updatedSince,
+    });
+  }
+
+  return (
+    (await crispRequest<CrispConversationPayload[]>(
+      settings,
+      `/website/${websiteId}/conversations/${pageNumber}`,
+      {
+        query: {
+          per_page: CRISP_CONVERSATIONS_PER_PAGE,
+          filter_date_start: updatedSince,
+          filter_date_end:
+            updatedSince === undefined ? undefined : new Date().toISOString(),
+        },
       },
-    },
-  )) ?? [];
+    )) ?? []
+  );
+};
 
 // Crisp's full-text search over every conversation of the website, however
 // old: it reads the visitor's profile as well as the messages, so callers
@@ -165,18 +209,30 @@ export const searchCrispConversations = async (
   settings: CrispSettings,
   websiteId: string,
   { pageNumber, text }: { pageNumber: number; text: string },
-): Promise<CrispConversationPayload[]> =>
-  (await crispRequest<CrispConversationPayload[]>(
-    settings,
-    `/website/${websiteId}/conversations/${pageNumber}`,
-    {
-      query: {
-        per_page: CRISP_CONVERSATIONS_PER_PAGE,
-        search_query: text,
-        search_type: 'text',
+): Promise<CrispConversationPayload[]> => {
+  const chatwoot = findChatwootSide(settings, websiteId);
+
+  if (chatwoot !== undefined) {
+    return searchChatwootConversations(settings, chatwoot, {
+      pageNumber,
+      text,
+    });
+  }
+
+  return (
+    (await crispRequest<CrispConversationPayload[]>(
+      settings,
+      `/website/${websiteId}/conversations/${pageNumber}`,
+      {
+        query: {
+          per_page: CRISP_CONVERSATIONS_PER_PAGE,
+          search_query: text,
+          search_type: 'text',
+        },
       },
-    },
-  )) ?? [];
+    )) ?? []
+  );
+};
 
 // Crisp answers with the latest batch before `timestampBefore`, oldest first.
 export const listCrispMessages = async (
@@ -184,12 +240,21 @@ export const listCrispMessages = async (
   websiteId: string,
   sessionId: string,
   timestampBefore?: number,
-): Promise<CrispMessagePayload[]> =>
-  (await crispRequest<CrispMessagePayload[]>(
-    settings,
-    `/website/${websiteId}/conversation/${sessionId}/messages`,
-    { query: { timestamp_before: timestampBefore } },
-  )) ?? [];
+): Promise<CrispMessagePayload[]> => {
+  const chatwoot = findChatwootSide(settings, websiteId);
+
+  if (chatwoot !== undefined) {
+    return listChatwootMessages(settings, chatwoot, sessionId, timestampBefore);
+  }
+
+  return (
+    (await crispRequest<CrispMessagePayload[]>(
+      settings,
+      `/website/${websiteId}/conversation/${sessionId}/messages`,
+      { query: { timestamp_before: timestampBefore } },
+    )) ?? []
+  );
+};
 
 // Crisp does not document whether `data` is merged or replaced, so callers
 // send the session's whole data with their keys changed, never a subset.
@@ -199,6 +264,14 @@ export const updateCrispConversationData = async (
   sessionId: string,
   data: Record<string, unknown>,
 ): Promise<void> => {
+  const chatwoot = findChatwootSide(settings, websiteId);
+
+  if (chatwoot !== undefined) {
+    await updateChatwootConversationData(settings, chatwoot, sessionId, data);
+
+    return;
+  }
+
   await crispRequest(
     settings,
     `/website/${websiteId}/conversation/${sessionId}/meta`,
@@ -222,6 +295,17 @@ export const sendCrispOperatorMessage = async (
     nickname: string | null;
   },
 ): Promise<void> => {
+  if (findChatwootSide(settings, websiteId) !== undefined) {
+    await sendChatwootOperatorMessage(settings, sessionId, {
+      type,
+      content,
+      fingerprint,
+      nickname,
+    });
+
+    return;
+  }
+
   await crispRequest(
     settings,
     `/website/${websiteId}/conversation/${sessionId}/message`,

@@ -109,7 +109,7 @@ describe('buildClientRow', () => {
   it('links each app to its own Crisp chat', () => {
     expect(row.apps.map((app) => app.chat?.crispUrl ?? null)).toEqual([
       null,
-      'https://app.crisp.chat/website/web-1/inbox/session_1/',
+      'https://chat.insight-snap.app/bss/open?website=web-1&session=session_1',
     ]);
     expect(row.crispConversationId).toBe('chat-1');
   });
