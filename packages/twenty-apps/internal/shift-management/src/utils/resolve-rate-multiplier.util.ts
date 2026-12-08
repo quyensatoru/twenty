@@ -1,4 +1,4 @@
-type RateSpecialDay = {
+export type RateSpecialDay = {
   kind: string;
   month: number | null;
   day: number | null;

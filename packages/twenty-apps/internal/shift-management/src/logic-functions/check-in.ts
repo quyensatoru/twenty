@@ -1,35 +1,40 @@
 import { defineLogicFunction, type RoutePayload } from 'twenty-sdk/define';
 
-import { CHECK_IN_ROUTE_PATH } from '../constants/route-paths';
+import { CS_SHIFT_CHECK_IN_ROUTE_PATH } from '../constants/route-paths';
 import { CHECK_IN_LOGIC_FUNCTION_UID } from '../constants/universal-identifiers';
+import { canActOnShift } from '../utils/can-act-on-shift.util';
 import { readErrorMessage } from '../utils/read-error-message.util';
-import { validateCheckIn } from '../utils/validate-attendance-action.util';
-import { readShiftOwnershipError } from './utils/assert-shift-owner-or-elevated.util';
 import { createAppClient } from './utils/create-app-client.util';
 import { fetchShift } from './utils/fetch-shift.util';
-import { fetchShiftTemplate } from './utils/fetch-shift-template.util';
-import { readActor } from './utils/read-actor.util';
-import { updateShift } from './utils/update-shift.util';
+import {
+  forbidden,
+  isLogicFunctionHttpResponse,
+} from './utils/http-response.util';
+import { performCheckIn } from './utils/perform-check-in.util';
+import { readShiftAccess } from './utils/read-shift-access.util';
 
-type CheckInBody = { shiftId?: string };
+type CheckInBody = { shiftId?: unknown };
 
-// BR-9.x. This and the check-out / cancel routes are the ONLY member-facing
-// path that mutates attendance fields — the fork's shift.updateOne pre-hook
-// blocked every other one, and here the workspace Member role simply has no
-// write on shift at all. No notification code lives here; workflows fire on
-// record-updated.
+// Only the shift owner punches; a manager fixes someone else's attendance
+// through the attendance edit. The rules and the write live in
+// performCheckIn, which the Mattermost command shares.
 const handler = async (
   event: RoutePayload<CheckInBody>,
   context: { workspaceMemberId: string | null },
 ) => {
   try {
+    const access = await readShiftAccess(context, 'READ');
+
+    if (isLogicFunctionHttpResponse(access)) {
+      return access;
+    }
+
     const shiftId = event.body?.shiftId;
 
-    if (shiftId === undefined) {
+    if (typeof shiftId !== 'string' || shiftId.trim() === '') {
       return { success: false, error: 'shiftId is required.' };
     }
 
-    const actor = await readActor(context.workspaceMemberId);
     const client = createAppClient();
     const shift = await fetchShift(client, shiftId);
 
@@ -37,30 +42,15 @@ const handler = async (
       return { success: false, error: 'Shift not found.' };
     }
 
-    const ownershipError = readShiftOwnershipError({
-      actor,
-      shiftMemberId: shift.memberId,
-    });
-
-    if (ownershipError !== null) {
-      return { success: false, error: ownershipError };
+    if (!canActOnShift({ access, shiftMemberId: shift.memberId })) {
+      return forbidden('You do not have permission to do this.');
     }
 
-    const template =
-      shift.shiftTemplateId === null
-        ? null
-        : await fetchShiftTemplate(client, shift.shiftTemplateId);
-
-    const outcome = validateCheckIn({
-      shift,
-      earlyCheckInMinutes: template?.earlyCheckInMinutes ?? null,
+    return await performCheckIn(client, {
+      shiftId,
+      actor: access,
+      source: 'CRM',
     });
-
-    if (!outcome.ok) {
-      return { success: false, error: outcome.error };
-    }
-
-    return { success: true, shift: await updateShift(client, shiftId, outcome.patch) };
   } catch (error) {
     return { success: false, error: readErrorMessage(error) };
   }
@@ -72,7 +62,7 @@ export default defineLogicFunction({
   description: 'Route: checks a member in to a registered shift.',
   timeoutSeconds: 30,
   httpRouteTriggerSettings: {
-    path: CHECK_IN_ROUTE_PATH,
+    path: CS_SHIFT_CHECK_IN_ROUTE_PATH,
     httpMethod: 'POST',
     isAuthRequired: true,
   },

@@ -17,7 +17,9 @@ export const fetchMemberNames = async (
   const memberNameById = new Map<string, string | null>();
 
   const distinctMemberIds = [
-    ...new Set(memberIds.filter((memberId): memberId is string => memberId !== null)),
+    ...new Set(
+      memberIds.filter((memberId): memberId is string => memberId !== null),
+    ),
   ];
 
   if (distinctMemberIds.length === 0) {

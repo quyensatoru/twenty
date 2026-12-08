@@ -1,0 +1,30 @@
+import { type ShiftRow } from './shift-row';
+
+export type ScheduleShiftRow = Pick<
+  ShiftRow,
+  | 'id'
+  | 'date'
+  | 'status'
+  | 'memberId'
+  | 'shiftTemplateId'
+  | 'templateCode'
+  | 'templateName'
+  | 'startTime'
+  | 'endTime'
+  | 'startsAt'
+  | 'endsAt'
+  | 'source'
+  | 'checkInAt'
+  | 'checkOutAt'
+  | 'checkInLateMinutes'
+  | 'needsCover'
+  | 'originShiftId'
+  | 'savedAt'
+  | 'cancelledAt'
+  | 'cancelledById'
+  | 'cancelledViaRequest'
+  | 'isLateCancel'
+  | 'previousStartTime'
+  | 'previousEndTime'
+  | 'cancelSeenAt'
+>;

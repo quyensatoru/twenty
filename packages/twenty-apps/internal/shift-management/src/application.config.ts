@@ -1,22 +1,61 @@
 import { defineApplication } from 'twenty-sdk/define';
 
-import { SHIFT_LEADER_EMAILS_VARIABLE } from './constants/application-variable-names';
+import {
+  CRM_BASE_URL_VARIABLE,
+  MATTERMOST_BASE_URL_VARIABLE,
+  MATTERMOST_BOT_TOKEN_VARIABLE,
+  MATTERMOST_COMMAND_TOKEN_VARIABLE,
+  MATTERMOST_CTV_CHANNEL_ID_VARIABLE,
+} from './constants/application-variable-names';
 import {
   APPLICATION_UID,
-  SHIFT_LEADER_EMAILS_VARIABLE_UID,
+  CRM_BASE_URL_VARIABLE_UID,
+  MATTERMOST_BASE_URL_VARIABLE_UID,
+  MATTERMOST_BOT_TOKEN_VARIABLE_UID,
+  MATTERMOST_COMMAND_TOKEN_VARIABLE_UID,
+  MATTERMOST_CTV_CHANNEL_ID_VARIABLE_UID,
 } from './constants/universal-identifiers';
 
 export default defineApplication({
   universalIdentifier: APPLICATION_UID,
-  displayName: 'Shift Management',
+  displayName: 'CS Shift',
   description:
-    'Shift registration, check-in/check-out and the monthly attendance report for a 24/7 rota. Members register from a month calendar, punch in and out, hand over to the next shift, and reconcile their own hours at month end.',
+    'Weekly shift registration, attendance, leave and takeover requests, Crisp reply speed per shift, the monthly timesheet and Mattermost notifications for the CS team.',
   applicationVariables: {
-    [SHIFT_LEADER_EMAILS_VARIABLE]: {
-      universalIdentifier: SHIFT_LEADER_EMAILS_VARIABLE_UID,
-      label: 'Leader / PO emails',
+    [MATTERMOST_BASE_URL_VARIABLE]: {
+      universalIdentifier: MATTERMOST_BASE_URL_VARIABLE_UID,
+      label: 'Mattermost server URL',
       description:
-        'Comma-separated member emails treated as Leader/PO: they read every member report, register on behalf of others and edit punches. Workspace admins (WORKSPACE_MEMBERS permission) are always included. The fork read this from the role flag canUpdateAllObjectRecords, which an app cannot see.',
+        'For example https://chat.example.com, no trailing slash. Needed for every Mattermost message; empty turns Mattermost notifications off and the bell keeps working.',
+      value: '',
+    },
+    [MATTERMOST_BOT_TOKEN_VARIABLE]: {
+      universalIdentifier: MATTERMOST_BOT_TOKEN_VARIABLE_UID,
+      label: 'Mattermost bot token',
+      description:
+        'Personal access token of the bot that posts shift reminders and alerts to members and the CTV channel. Empty turns Mattermost notifications off.',
+      isSecret: true,
+    },
+    [MATTERMOST_CTV_CHANNEL_ID_VARIABLE]: {
+      universalIdentifier: MATTERMOST_CTV_CHANNEL_ID_VARIABLE_UID,
+      label: 'Mattermost CTV channel id',
+      description:
+        'Channel that receives the group posts, such as open takeover pieces. Empty skips the group posts only.',
+      value: '',
+    },
+    [MATTERMOST_COMMAND_TOKEN_VARIABLE]: {
+      universalIdentifier: MATTERMOST_COMMAND_TOKEN_VARIABLE_UID,
+      label: 'Mattermost command token',
+      description:
+        'Token Mattermost sends with the !shift command. Empty turns the !shift command off.',
+      isSecret: true,
+    },
+    [CRM_BASE_URL_VARIABLE]: {
+      universalIdentifier: CRM_BASE_URL_VARIABLE_UID,
+      label: 'CRM URL',
+      description:
+        'Origin of this CRM, for example https://crm.example.com, no trailing slash. Used for the deep links in Mattermost posts; empty sends posts without links.',
+      value: '',
     },
   },
 });

@@ -39,13 +39,17 @@ const unescape = (value) =>
   value.replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\');
 
 // t('...') anywhere, `label: '...'` in option lists, the values of the label
-// maps, and the static messages the server sends back to the studio.
+// maps, and the static messages the server sends back to the studio (route
+// errors, forbidden() and `error ?? '…'` fallbacks, and the `message` of a
+// structured validator error).
 const PATTERNS = [
   /\bt\(\s*'((?:[^'\\]|\\.)*)'/g,
   /\blabel: '((?:[^'\\]|\\.)*)'/g,
-  /\b(?:error|reason): '((?:[^'\\]|\\.)*)'/g,
+  /\b(?:error|reason|message):\s*'((?:[^'\\]|\\.)*)'/g,
   /\bfail\(\s*'((?:[^'\\]|\\.)*)'/g,
   /new Error\(\s*'((?:[^'\\]|\\.)*)'/g,
+  /\bforbidden\(\s*'((?:[^'\\]|\\.)*)'/g,
+  /\berror\s*\?\?\s*'((?:[^'\\]|\\.)*)'/g,
 ];
 const LABEL_MAP_FILES = new Set([
   'block-type-labels.ts',

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  formatMonthLabel,
-  getIctWeekRange,
-  getMonthRange,
-  getRecentMonthValues,
-} from '../shift-calendar.util';
+import { getIctWeekRange, getMonthRange } from '../shift-calendar.util';
 import { getTodayIct } from '../shift-time.util';
 
 const utcWeekday = (isoDate: string): string =>
@@ -72,24 +67,6 @@ describe('getIctWeekRange', () => {
   });
 });
 
-describe('getRecentMonthValues', () => {
-  it('lists the current ICT month first, then previous months', () => {
-    expect(getRecentMonthValues(3, new Date('2026-08-14T12:00:00Z'))).toEqual([
-      '2026-08',
-      '2026-07',
-      '2026-06',
-    ]);
-  });
-
-  it('rolls the year boundary correctly', () => {
-    expect(getRecentMonthValues(3, new Date('2026-01-14T12:00:00Z'))).toEqual([
-      '2026-01',
-      '2025-12',
-      '2025-11',
-    ]);
-  });
-});
-
 describe('getMonthRange', () => {
   it('spans the first to last day of a 31-day month', () => {
     expect(getMonthRange('2026-08')).toEqual({
@@ -103,11 +80,5 @@ describe('getMonthRange', () => {
       fromDate: '2028-02-01',
       toDate: '2028-02-29',
     });
-  });
-});
-
-describe('formatMonthLabel', () => {
-  it('formats a YYYY-MM value as a month-and-year label', () => {
-    expect(formatMonthLabel('2026-08')).toBe('August 2026');
   });
 });

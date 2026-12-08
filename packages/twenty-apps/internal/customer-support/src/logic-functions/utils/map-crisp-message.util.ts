@@ -12,6 +12,7 @@ export type CrispMessageRecord = {
   text: string;
   content: Record<string, unknown> | null;
   sentAt: string;
+  isAutomated: boolean;
 };
 
 const EXCERPT_LENGTH = 160;
@@ -122,5 +123,6 @@ export const mapCrispMessage = ({
         ? (payload.content as Record<string, unknown>)
         : null,
     sentAt: new Date(timestamp).toISOString(),
+    isAutomated: payload.automated === true,
   };
 };

@@ -1,100 +1,107 @@
 import { describe, expect, it } from 'vitest';
 
-import { getAttendanceRecomputePatch } from '../derive-attendance.util';
+import {
+  computeLateMinutes,
+  computeWorkingMinutes,
+} from '../derive-attendance.util';
+import {
+  buildNightShift,
+  buildShift,
+  ictInstant,
+  NIGHT_SHIFT_DATE,
+} from './attendance-fixtures';
 
-const baseShift = {
-  date: '2026-08-11',
-  startTime: '14:00',
-  endTime: '19:00',
-  checkInAt: null as string | null,
-  checkOutAt: null as string | null,
-  status: 'UPCOMING',
-  checkInLateMinutes: null as number | null,
-  workingMinutes: null as number | null,
+const AFTERNOON = buildShift();
+const AFTERNOON_WINDOW = {
+  startsAt: AFTERNOON.startsAt as string,
+  endsAt: AFTERNOON.endsAt as string,
 };
 
-describe('getAttendanceRecomputePatch', () => {
-  it('completes the shift, recomputes capped payable minutes and the late flag when both punches are set', () => {
+const workingMinutesAt = (
+  checkOutTime: string,
+  earlyCheckOutToleranceMinutes = 10,
+) =>
+  computeWorkingMinutes({
+    ...AFTERNOON_WINDOW,
+    checkOutAt: ictInstant(checkOutTime).toISOString(),
+    earlyCheckOutToleranceMinutes,
+  });
+
+describe('computeWorkingMinutes', () => {
+  it('pays the scheduled minutes for an on-time check-out', () => {
+    expect(workingMinutesAt('19:00')).toBe(300);
+  });
+
+  it('caps a late check-out at the scheduled minutes', () => {
+    expect(workingMinutesAt('21:00')).toBe(300);
+  });
+
+  it('pays the scheduled minutes when the check-out is exactly the tolerance early', () => {
+    expect(workingMinutesAt('18:50')).toBe(300);
+  });
+
+  it('pays up to the check-out when it is more than the tolerance early', () => {
+    expect(workingMinutesAt('18:40')).toBe(280);
+  });
+
+  it('pays up to the check-out when it is even seconds past the tolerance', () => {
     expect(
-      getAttendanceRecomputePatch({
-        ...baseShift,
-        status: 'IN_PROGRESS',
-        checkInAt: '2026-08-11T07:05:00Z', // 14:05 ICT -> late +5 (NO grace)
-        checkOutAt: '2026-08-11T12:05:00Z', // 19:05 ICT
+      computeWorkingMinutes({
+        ...AFTERNOON_WINDOW,
+        checkOutAt: new Date(
+          ictInstant('18:50').getTime() - 30_000,
+        ).toISOString(),
+        earlyCheckOutToleranceMinutes: 10,
       }),
-    ).toEqual({
-      status: 'COMPLETED',
-      workingMinutes: 300,
-      checkInLateMinutes: 5,
+    ).toBe(289);
+  });
+
+  it('pays nothing for a check-out before the start', () => {
+    expect(workingMinutesAt('13:30')).toBe(0);
+  });
+
+  it('measures a night shift from its own start', () => {
+    const night = buildNightShift();
+
+    expect(
+      computeWorkingMinutes({
+        startsAt: night.startsAt as string,
+        endsAt: night.endsAt as string,
+        checkOutAt: ictInstant('03:30', NIGHT_SHIFT_DATE).toISOString(),
+        earlyCheckOutToleranceMinutes: 10,
+      }),
+    ).toBe(210);
+  });
+});
+
+describe('computeLateMinutes', () => {
+  const lateMinutesAt = (checkInTime: string, lateAfterMinutes = 5) =>
+    computeLateMinutes({
+      startsAt: AFTERNOON_WINDOW.startsAt,
+      checkInAt: ictInstant(checkInTime).toISOString(),
+      lateAfterMinutes,
     });
+
+  it('is null for an early or on-time check-in', () => {
+    expect(lateMinutesAt('13:50')).toBeNull();
+    expect(lateMinutesAt('14:00')).toBeNull();
   });
 
-  it('moves a shift with only a check-in to IN_PROGRESS with null workingMinutes', () => {
-    expect(
-      getAttendanceRecomputePatch({
-        ...baseShift,
-        checkInAt: '2026-08-11T07:05:00Z',
-      }),
-    ).toEqual({
-      status: 'IN_PROGRESS',
-      workingMinutes: null,
-      checkInLateMinutes: 5,
-    });
+  it('is null up to the allowed lateness and the full minutes after it', () => {
+    expect(lateMinutesAt('14:05')).toBeNull();
+    expect(lateMinutesAt('14:06')).toBe(6);
+    expect(lateMinutesAt('14:11')).toBe(11);
   });
 
-  it('resets a shift with both punches cleared back to UPCOMING', () => {
+  it('is late from the first second past the allowed lateness', () => {
     expect(
-      getAttendanceRecomputePatch({
-        ...baseShift,
-        status: 'IN_PROGRESS',
-        checkInLateMinutes: 5,
+      computeLateMinutes({
+        startsAt: AFTERNOON_WINDOW.startsAt,
+        checkInAt: new Date(
+          ictInstant('14:05').getTime() + 30_000,
+        ).toISOString(),
+        lateAfterMinutes: 5,
       }),
-    ).toEqual({
-      status: 'UPCOMING',
-      workingMinutes: null,
-      checkInLateMinutes: null,
-    });
-  });
-
-  it('never touches a CANCELLED shift', () => {
-    expect(
-      getAttendanceRecomputePatch({
-        ...baseShift,
-        status: 'CANCELLED',
-        checkInAt: '2026-08-11T07:05:00Z',
-        checkOutAt: '2026-08-11T12:05:00Z',
-      }),
-    ).toBeNull();
-  });
-
-  it('writes when exactly one derived field is stale', () => {
-    expect(
-      getAttendanceRecomputePatch({
-        ...baseShift,
-        status: 'COMPLETED',
-        checkInAt: '2026-08-11T07:05:00Z',
-        checkOutAt: '2026-08-11T12:05:00Z',
-        // Stale: the punch implies +5, not 0.
-        checkInLateMinutes: 0,
-        workingMinutes: 300,
-      }),
-    ).toEqual({
-      status: 'COMPLETED',
-      workingMinutes: 300,
-      checkInLateMinutes: 5,
-    });
-  });
-
-  it('skips the write when nothing would change', () => {
-    expect(
-      getAttendanceRecomputePatch({
-        ...baseShift,
-        status: 'COMPLETED',
-        checkInAt: '2026-08-11T07:05:00Z',
-        checkOutAt: '2026-08-11T12:05:00Z',
-        checkInLateMinutes: 5,
-        workingMinutes: 300,
-      }),
-    ).toBeNull();
+    ).toBe(5);
   });
 });

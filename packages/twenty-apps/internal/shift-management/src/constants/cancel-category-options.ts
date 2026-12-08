@@ -35,12 +35,3 @@ export const CANCEL_CATEGORY_OPTIONS = [
     color: 'gray',
   },
 ] as const;
-
-// Server-side allow list for the cancel route; must stay in sync with the
-// option values above.
-export const CANCEL_CATEGORIES = [
-  'SICK',
-  'PERSONAL',
-  'SWAP',
-  'OTHER',
-] as const;

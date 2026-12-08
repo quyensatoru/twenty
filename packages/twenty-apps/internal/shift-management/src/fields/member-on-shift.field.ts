@@ -21,8 +21,7 @@ export default defineField({
   description: 'Workspace member who works the shift',
   icon: 'IconUser',
   isNullable: true,
-  relationTargetObjectMetadataUniversalIdentifier:
-    WORKSPACE_MEMBER_OBJECT_UID,
+  relationTargetObjectMetadataUniversalIdentifier: WORKSPACE_MEMBER_OBJECT_UID,
   relationTargetFieldMetadataUniversalIdentifier:
     SHIFTS_ON_WORKSPACE_MEMBER_FIELD_UID,
   universalSettings: {

@@ -38,6 +38,7 @@ export type CrispMessagePayload = {
   content?: unknown;
   fingerprint?: number | string;
   timestamp?: number;
+  automated?: boolean;
   user?: { nickname?: string; user_id?: string; type?: string };
 };
 

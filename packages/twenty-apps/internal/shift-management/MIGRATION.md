@@ -4,8 +4,10 @@ Tài liệu này chỉ nói phần riêng của Shift Management. **Thứ tự t
 dump/restore, và quy trình 7 bước nằm ở `../CUTOVER.md`** — đọc file đó trước, file này không lặp
 lại.
 
-Shift độc lập với hai app còn lại (không chia sẻ object nào với `task-manager` hay
-`merchant-email-campaigns`), nên cài lúc nào trong cửa sổ bảo trì cũng được.
+Shift không chia sẻ object nào với `task-manager` hay `merchant-email-campaigns`, nhưng **phụ thuộc
+`customer-support`**: role runtime đọc `crispConversation` / `crispMessage` (kể cả field
+`crispMessage.isAutomated` của nhánh này). `apply` lại `customer-support` từ cùng commit trước, rồi
+mới tới shift; ngoài điều đó cài lúc nào trong cửa sổ bảo trì cũng được.
 
 
 ## Hai bước chung dễ bị bỏ sót
@@ -104,39 +106,39 @@ triệu chứng này. Kiểm tra bằng `00-row-counts.sql` (phần "sau khi đ�
 **Bước 6 của `CUTOVER.md` là bắt buộc với shift, không phải tuỳ chọn.** Xem `DEPLOY.md` mục 4.1:
 bản fork chặn IDOR bằng query hook `shift.findMany` / `shift.findOne`; app không cài được query
 hook nên việc đó chuyển vào route, và route chỉ là đường duy nhất khi member **không còn** quyền
-đọc/ghi thẳng ba object.
+đọc/ghi thẳng các object của app.
 
 ## Điều không giữ được nguyên vẹn
 
 Ghi ở đây để không ai bất ngờ sau golive.
 
-1. **Đăng ký ca không còn nguyên tử giữa các request.** App không có transaction và không có raw
+1. **Đăng kí ca không còn nguyên tử giữa các request.** App không có transaction và không có raw
    SQL. Bản fork kiểm tra trùng và kiểm tra slot `HOLIDAY_OT` độc quyền bên trong pre-query hook,
-   cùng transaction với INSERT. Route `/shift/register` phải đọc rồi mới ghi, nên hai người bấm
-   cùng lúc vào một slot OT có thể cùng lọt. Trong một request các template được xử lý tuần tự (chứ
-   không `Promise.all`) nên tự-trùng trong một lần bấm vẫn bị chặn. Rủi ro còn lại hẹp: một khung
-   vài trăm mili-giây, ảnh hưởng đúng slot OT, và Leader phát hiện ngay trên lịch đăng ký vì cả hai
-   tên cùng hiện trên một ô. Chấp nhận thay vì dựng khoá phân tán.
+   cùng transaction với INSERT. Route `/cs-shift/registration/save` và `/cs-shift/schedule/assign`
+   đọc một lần rồi ghi, không kiểm lại sau khi ghi; `/cs-shift/requests/claim` kiểm lại sau khi ghi
+   (đơn lưu trước thắng). Khung trùng còn lại chỉ vài trăm mili-giây, và quản lý thấy ngay trên Lịch
+   ca vì cả hai tên cùng hiện trên một ô. Chấp nhận thay vì dựng khoá phân tán.
 
-2. **Quyền Leader/PO khai báo bằng biến thay vì đọc cờ role.** Bản fork gọi `shouldBypassAppScope`
-   để đọc `canUpdateAllObjectRecords`. App không đọc được cờ role, nên dùng biến
-   `SHIFT_LEADER_EMAILS` cộng permission flag `WORKSPACE_MEMBERS` (workspace admin). **Sau cutover
-   phải điền biến này**, nếu không mọi Leader/PO tụt xuống quyền member thường và trang Report mất
-   bộ chọn Member. Xem `DEPLOY.md` mục 3.
+2. **Vai trò đọc từ `shiftMember.memberRole` thay vì cờ role.** Bản fork gọi `shouldBypassAppScope` để
+   đọc `canUpdateAllObjectRecords`. App không đọc được cờ role: vai trò Admin / Quản lý / CS nằm ở
+   object `shiftMember`. Admin workspace (permission flag `WORKSPACE_MEMBERS`) không có dòng nào thì
+   là Admin; có dòng đang hoạt động thì role trên dòng đó thắng. **Sau cutover phải thêm dòng
+   `shiftMember` cho mọi CS và quản lý**, nếu không họ bị 403. Xem `DEPLOY.md` mục 4.4.
 
 3. **`shift.updateMany` không còn được chặn ở tầng resolver, mà biến mất.** Bản fork có hook chặn
    bulk update của member. App không có route bulk nào, nên đường đó không tồn tại — chặt hơn bản
-   cũ, nhưng cũng nghĩa là Leader muốn sửa hàng loạt phải dùng record index của host (chỉ Leader/PO
-   có quyền sau bước 6).
+   cũ, nhưng cũng nghĩa là quản lý muốn sửa hàng loạt phải dùng record index của host (chỉ Admin
+   workspace có quyền sau bước 6).
 
 4. **Không còn `upsert` để phải từ chối.** Bản fork phải chặn `upsert` vì nó là đường ghi đè ca của
-   người khác. Route `/shift/register` không nhận id từ client, nên create luôn là INSERT thuần.
+   người khác. Route `/cs-shift/registration/save` không nhận id ca từ client, nên create luôn là
+   INSERT thuần.
 
 5. **Post-hook recompute chạy trong route, không chạy trên mọi `shift.updateOne`.** Bản fork
-   recompute sau mọi update, kể cả update từ record index của host. App chỉ recompute bên trong
-   `/shift/update`. Leader sửa `checkInAt` trực tiếp trên grid `All Shifts` sẽ **không** kích hoạt
-   recompute; sửa qua trang shift thì có. Nếu số liệu lệch, chạy lại `/shift/update` với cùng giá
-   trị là đủ — `getAttendanceRecomputePatch` idempotent.
+   recompute sau mọi update, kể cả update từ record index của host. App chỉ tính lại giờ công trong
+   route: `/cs-shift/attendance/edit`, `/cs-shift/attendance/add-manual` và lúc duyệt chấm công bù
+   (`/cs-shift/requests/decide`). Sửa `checkInAt` trực tiếp trên grid `All Shifts` sẽ **không** tính
+   lại `workingMinutes`; sửa qua màn Chấm công thì có.
 
 6. **Query hook đọc (`findMany` / `findOne`) không có bản thay thế ở tầng GraphQL.** Thay thế duy
    nhất là bước 6 của `CUTOVER.md`. Đây là lý do bước đó không được bỏ qua.

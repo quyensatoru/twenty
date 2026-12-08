@@ -10,7 +10,7 @@ type WorkspaceMemberRow = {
   name: { firstName?: string | null; lastName?: string | null } | null;
 };
 
-// Feeds the Report page's member picker, which only a Leader/PO ever sees.
+// Every workspace member, for the Settings member list and its save.
 export const listWorkspaceMembers = async (
   client: ApiClient,
 ): Promise<ShiftMember[]> => {

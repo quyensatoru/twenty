@@ -31,7 +31,26 @@ describe('mapCrispMessage', () => {
       text: 'The heatmap is empty',
       content: null,
       sentAt: new Date(1760000000000).toISOString(),
+      isAutomated: false,
     });
+  });
+
+  it('flags a message Crisp marks as automated', () => {
+    const record = mapCrispMessage({
+      payload: {
+        type: 'text',
+        from: 'operator',
+        content: 'We will reply shortly',
+        fingerprint: 163408416,
+        timestamp: 1760000000000,
+        automated: true,
+      },
+      websiteId: 'website-1',
+      sessionId: 'session_1',
+      conversationId: 'conversation-1',
+    });
+
+    expect(record?.isAutomated).toBe(true);
   });
 
   it('skips a message without a fingerprint', () => {

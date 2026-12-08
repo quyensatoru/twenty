@@ -1,7 +1,5 @@
-import {
-  computeCheckInLateMinutes,
-  computePayableMinutes,
-} from './shift-time.util';
+import { type ShiftSettings } from '../types/shift-settings';
+import { minutesBetween } from './shift-instant.util';
 
 export type DerivedAttendance = {
   status: string;
@@ -9,80 +7,101 @@ export type DerivedAttendance = {
   checkInLateMinutes: number | null;
 };
 
+type AttendanceSettings = Pick<
+  ShiftSettings,
+  'lateAfterMinutes' | 'earlyCheckOutToleranceMinutes'
+>;
+
 type AttendanceShift = {
-  date: string;
-  startTime: string | null;
-  endTime: string | null;
+  status: string;
+  startsAt: string;
+  endsAt: string;
   checkInAt: string | null;
   checkOutAt: string | null;
 };
 
-// Scheduling rule: the shift's snapshot startTime/endTime (frozen at
-// registration) are the authoritative scheduled window. Payable time is capped
-// at that window's own length; with no scheduled window the full elapsed time
-// is paid (see computePayableMinutes).
-export const deriveAttendance = (shift: AttendanceShift): DerivedAttendance => {
-  const { startTime, endTime } = shift;
+const MILLISECONDS_PER_MINUTE = 60_000;
 
-  // Only meaningful once there is a punch to check; stays null for the no-punch
-  // (UPCOMING) case below without ever calling into the util.
+// Thresholds compare exact instants, like the Crisp levels: whole minutes
+// would let up to 59 seconds past the limit through.
+const isMoreThanMinutesApart = (
+  from: string,
+  to: string,
+  minutes: number,
+): boolean =>
+  Date.parse(to) - Date.parse(from) > minutes * MILLISECONDS_PER_MINUTE;
+
+// Rows that carry no attendance: a cancelled segment, or an open one nobody holds.
+export const NON_ATTENDANCE_STATUSES = ['CANCELLED', 'OPEN', 'UNFILLED'];
+// Outcomes of the minute tick; only a manager's complete in/out pair replaces them.
+const TICK_CLOSED_STATUSES = ['ABSENT', 'AUTO_CLOSED'];
+
+export const computeLateMinutes = ({
+  startsAt,
+  checkInAt,
+  lateAfterMinutes,
+}: {
+  startsAt: string;
+  checkInAt: string;
+  lateAfterMinutes: number;
+}): number | null => {
+  return isMoreThanMinutesApart(startsAt, checkInAt, lateAfterMinutes)
+    ? minutesBetween(startsAt, checkInAt)
+    : null;
+};
+
+// The scheduled minutes of the segment: a late check-in never lowers them and
+// a late check-out never raises them. Only a check-out earlier than the
+// tolerance pays up to the check-out.
+export const computeWorkingMinutes = ({
+  startsAt,
+  endsAt,
+  checkOutAt,
+  earlyCheckOutToleranceMinutes,
+}: {
+  startsAt: string;
+  endsAt: string;
+  checkOutAt: string;
+  earlyCheckOutToleranceMinutes: number;
+}): number =>
+  isMoreThanMinutesApart(checkOutAt, endsAt, earlyCheckOutToleranceMinutes)
+    ? Math.max(0, minutesBetween(startsAt, checkOutAt))
+    : minutesBetween(startsAt, endsAt);
+
+export const deriveAttendance = (
+  shift: AttendanceShift,
+  settings: AttendanceSettings,
+): DerivedAttendance => {
+  const { startsAt, endsAt, checkInAt, checkOutAt } = shift;
   const checkInLateMinutes =
-    shift.checkInAt !== null && startTime !== null
-      ? computeCheckInLateMinutes({
-          date: shift.date,
-          startTime,
-          checkInAt: new Date(shift.checkInAt),
-        })
-      : null;
+    checkInAt === null
+      ? null
+      : computeLateMinutes({
+          startsAt,
+          checkInAt,
+          lateAfterMinutes: settings.lateAfterMinutes,
+        });
 
-  if (shift.checkInAt !== null && shift.checkOutAt !== null) {
+  if (checkInAt !== null && checkOutAt !== null) {
     return {
       status: 'COMPLETED',
-      workingMinutes: computePayableMinutes({
-        checkInAt: new Date(shift.checkInAt),
-        checkOutAt: new Date(shift.checkOutAt),
-        startTime,
-        endTime,
+      workingMinutes: computeWorkingMinutes({
+        startsAt,
+        endsAt,
+        checkOutAt,
+        earlyCheckOutToleranceMinutes: settings.earlyCheckOutToleranceMinutes,
       }),
       checkInLateMinutes,
     };
   }
 
-  if (shift.checkInAt !== null) {
-    return {
-      status: 'IN_PROGRESS',
-      workingMinutes: null,
-      checkInLateMinutes,
-    };
+  if (TICK_CLOSED_STATUSES.includes(shift.status)) {
+    return { status: shift.status, workingMinutes: 0, checkInLateMinutes };
   }
 
-  return {
-    status: 'UPCOMING',
-    workingMinutes: null,
-    checkInLateMinutes: null,
-  };
-};
-
-// A CANCELLED shift is terminal — its numbers are frozen and must never be
-// re-derived from stray punch edits. Returns null when nothing would change, so
-// the caller can skip a pointless write.
-export const getAttendanceRecomputePatch = (
-  shift: AttendanceShift & {
-    status: string;
-    workingMinutes: number | null;
-    checkInLateMinutes: number | null;
-  },
-): DerivedAttendance | null => {
-  if (shift.status === 'CANCELLED') {
-    return null;
+  if (checkInAt !== null) {
+    return { status: 'IN_PROGRESS', workingMinutes: null, checkInLateMinutes };
   }
 
-  const derived = deriveAttendance(shift);
-
-  const isUnchanged =
-    derived.status === shift.status &&
-    derived.workingMinutes === shift.workingMinutes &&
-    derived.checkInLateMinutes === shift.checkInLateMinutes;
-
-  return isUnchanged ? null : derived;
+  return { status: 'UPCOMING', workingMinutes: null, checkInLateMinutes: null };
 };

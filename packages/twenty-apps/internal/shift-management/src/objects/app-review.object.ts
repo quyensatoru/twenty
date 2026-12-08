@@ -1,0 +1,137 @@
+import { defineObject, FieldType } from 'twenty-sdk/define';
+
+import {
+  APP_REVIEW_APP_NAME_FIELD_UID,
+  APP_REVIEW_BODY_FIELD_UID,
+  APP_REVIEW_CRISP_MESSAGE_ID_FIELD_UID,
+  APP_REVIEW_EXTERNAL_ID_FIELD_UID,
+  APP_REVIEW_IS_UPDATE_FIELD_UID,
+  APP_REVIEW_LAST_EMAIL_AT_FIELD_UID,
+  APP_REVIEW_OBJECT_UID,
+  APP_REVIEW_PUBLISHED_AT_FIELD_UID,
+  APP_REVIEW_RATING_FIELD_UID,
+  APP_REVIEW_REVIEW_URL_FIELD_UID,
+  APP_REVIEW_SHOP_DOMAIN_FIELD_UID,
+  APP_REVIEW_STORE_NAME_FIELD_UID,
+} from '../constants/universal-identifiers';
+
+// Reviews are never attached to a CS and never enter the timesheet (AC-24).
+export default defineObject({
+  universalIdentifier: APP_REVIEW_OBJECT_UID,
+  nameSingular: 'appReview',
+  namePlural: 'appReviews',
+  labelSingular: 'App Review',
+  labelPlural: 'App Reviews',
+  description:
+    'A Shopify App Store review, read from the review emails that land in Crisp',
+  icon: 'IconStar',
+  isSearchable: false,
+  labelIdentifierFieldMetadataUniversalIdentifier:
+    APP_REVIEW_STORE_NAME_FIELD_UID,
+  fields: [
+    {
+      universalIdentifier: APP_REVIEW_APP_NAME_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'appName',
+      label: 'App name',
+      description:
+        'MIDA, FRAUD, BLOY or EU from the listing name; any other listing keeps its own name',
+      icon: 'IconApps',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_EXTERNAL_ID_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'externalId',
+      label: 'External id',
+      description: 'Review id on the Shopify App Store; unique',
+      icon: 'IconHash',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_STORE_NAME_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'storeName',
+      label: 'Store name',
+      description: 'Name of the store that wrote the review',
+      icon: 'IconBuildingStore',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_SHOP_DOMAIN_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'shopDomain',
+      label: 'Shop domain',
+      description: 'myshopify.com domain of the store',
+      icon: 'IconWorld',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_RATING_FIELD_UID,
+      type: FieldType.NUMBER,
+      name: 'rating',
+      label: 'Rating',
+      description: 'Stars, 1 to 5',
+      icon: 'IconStar',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_BODY_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'body',
+      label: 'Body',
+      description: 'Review text; empty when the merchant left stars only',
+      icon: 'IconNotes',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_IS_UPDATE_FIELD_UID,
+      type: FieldType.BOOLEAN,
+      name: 'isUpdate',
+      label: 'Updated',
+      description: 'The merchant changed the review after publishing it',
+      icon: 'IconEdit',
+      isNullable: false,
+      defaultValue: false,
+    },
+    {
+      universalIdentifier: APP_REVIEW_PUBLISHED_AT_FIELD_UID,
+      type: FieldType.DATE_TIME,
+      name: 'publishedAt',
+      label: 'Published at',
+      description: 'When the first review email reached Crisp',
+      icon: 'IconCalendarEvent',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_LAST_EMAIL_AT_FIELD_UID,
+      type: FieldType.DATE_TIME,
+      name: 'lastEmailAt',
+      label: 'Last email at',
+      description:
+        'When the email the row was last written from reached Crisp; an older email never overwrites it',
+      icon: 'IconMail',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_REVIEW_URL_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'reviewUrl',
+      label: 'Review URL',
+      description:
+        'Link to reply to the review on the Shopify Partner dashboard',
+      icon: 'IconLink',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: APP_REVIEW_CRISP_MESSAGE_ID_FIELD_UID,
+      type: FieldType.TEXT,
+      name: 'crispMessageId',
+      label: 'Crisp message id',
+      description:
+        'crispMessage record of the email the row was last written from',
+      icon: 'IconMessage',
+      isNullable: true,
+    },
+  ],
+});

@@ -1,32 +1,44 @@
 import { defineLogicFunction, type RoutePayload } from 'twenty-sdk/define';
 
-import { CHECK_OUT_ROUTE_PATH } from '../constants/route-paths';
+import { CS_SHIFT_CHECK_OUT_ROUTE_PATH } from '../constants/route-paths';
 import { CHECK_OUT_LOGIC_FUNCTION_UID } from '../constants/universal-identifiers';
+import { canActOnShift } from '../utils/can-act-on-shift.util';
 import { readErrorMessage } from '../utils/read-error-message.util';
-import { validateCheckOut } from '../utils/validate-attendance-action.util';
-import { readShiftOwnershipError } from './utils/assert-shift-owner-or-elevated.util';
 import { createAppClient } from './utils/create-app-client.util';
 import { fetchShift } from './utils/fetch-shift.util';
-import { readActor } from './utils/read-actor.util';
-import { updateShift } from './utils/update-shift.util';
+import {
+  forbidden,
+  isLogicFunctionHttpResponse,
+} from './utils/http-response.util';
+import { performCheckOut } from './utils/perform-check-out.util';
+import { readShiftAccess } from './utils/read-shift-access.util';
 
-type CheckOutBody = { shiftId?: string; handoverNote?: string | null };
+type CheckOutBody = {
+  shiftId?: unknown;
+  handoverNote?: unknown;
+  crispNotesConfirmed?: unknown;
+};
 
-// Payable minutes are frozen here: actual elapsed time capped at the shift's
-// own scheduled length, so early check-in or late check-out never earns more
-// than the shift's hours.
+// Only the shift owner punches; a manager fixes someone else's attendance
+// through the attendance edit. The rules, the working minutes and the write
+// live in performCheckOut, which the Mattermost command shares.
 const handler = async (
   event: RoutePayload<CheckOutBody>,
   context: { workspaceMemberId: string | null },
 ) => {
   try {
-    const { shiftId, handoverNote } = event.body ?? {};
+    const access = await readShiftAccess(context, 'READ');
 
-    if (shiftId === undefined) {
+    if (isLogicFunctionHttpResponse(access)) {
+      return access;
+    }
+
+    const { shiftId, handoverNote, crispNotesConfirmed } = event.body ?? {};
+
+    if (typeof shiftId !== 'string' || shiftId.trim() === '') {
       return { success: false, error: 'shiftId is required.' };
     }
 
-    const actor = await readActor(context.workspaceMemberId);
     const client = createAppClient();
     const shift = await fetchShift(client, shiftId);
 
@@ -34,25 +46,17 @@ const handler = async (
       return { success: false, error: 'Shift not found.' };
     }
 
-    const ownershipError = readShiftOwnershipError({
-      actor,
-      shiftMemberId: shift.memberId,
-    });
-
-    if (ownershipError !== null) {
-      return { success: false, error: ownershipError };
+    if (!canActOnShift({ access, shiftMemberId: shift.memberId })) {
+      return forbidden('You do not have permission to do this.');
     }
 
-    const outcome = validateCheckOut({
-      shift,
-      handoverNote: handoverNote ?? null,
+    return await performCheckOut(client, {
+      shiftId,
+      actor: access,
+      source: 'CRM',
+      crispNotesConfirmed: crispNotesConfirmed === true,
+      handoverNote: typeof handoverNote === 'string' ? handoverNote : null,
     });
-
-    if (!outcome.ok) {
-      return { success: false, error: outcome.error };
-    }
-
-    return { success: true, shift: await updateShift(client, shiftId, outcome.patch) };
   } catch (error) {
     return { success: false, error: readErrorMessage(error) };
   }
@@ -64,7 +68,7 @@ export default defineLogicFunction({
   description: 'Route: checks a member out; computes payable minutes.',
   timeoutSeconds: 30,
   httpRouteTriggerSettings: {
-    path: CHECK_OUT_ROUTE_PATH,
+    path: CS_SHIFT_CHECK_OUT_ROUTE_PATH,
     httpMethod: 'POST',
     isAuthRequired: true,
   },

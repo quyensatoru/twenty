@@ -1,0 +1,23 @@
+export type MonthlyTimesheetRow = {
+  id: string;
+  month: string | null;
+  memberId: string | null;
+  shiftCount: number;
+  regularMinutes: number;
+  holiday15Minutes: number;
+  holiday2Minutes: number;
+  convertedMinutes: number;
+  lateCount: number;
+  lateMinutes: number;
+  missedPunchCount: number;
+  lateCancelCount: number;
+  lateCancelMinutes: number;
+  slowReplyCount: number;
+  verySlowReplyCount: number;
+  confirmation: string;
+  disputeNote: string | null;
+  resolutionNote: string | null;
+  lockedAt: string | null;
+  computedAt: string | null;
+  reopenedAt: string | null;
+};

@@ -61,8 +61,7 @@ export default defineView({
     },
     {
       universalIdentifier: ALL_SHIFTS_VIEW_TEMPLATE_CODE_FIELD_UID,
-      fieldMetadataUniversalIdentifier:
-        SHIFT_TEMPLATE_CODE_SNAPSHOT_FIELD_UID,
+      fieldMetadataUniversalIdentifier: SHIFT_TEMPLATE_CODE_SNAPSHOT_FIELD_UID,
       position: 4,
       isVisible: true,
       size: 140,

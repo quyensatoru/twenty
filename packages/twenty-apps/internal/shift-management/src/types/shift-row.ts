@@ -1,4 +1,5 @@
-// Every shift column the app reads. Mirrors the fork's ShiftRecord.
+// Every shift column the app reads. One row is one segment of one person's
+// assignment; memberId null is an open segment.
 export type ShiftRow = {
   id: string;
   name: string;
@@ -19,4 +20,21 @@ export type ShiftRow = {
   cancelledAt: string | null;
   memberId: string | null;
   shiftTemplateId: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  source: string | null;
+  attendanceSource: string | null;
+  needsCover: boolean;
+  requestId: string | null;
+  originShiftId: string | null;
+  savedAt: string | null;
+  cancelledById: string | null;
+  cancelledViaRequest: boolean;
+  isLateCancel: boolean;
+  previousStartTime: string | null;
+  previousEndTime: string | null;
+  cancelSeenAt: string | null;
+  isManuallyEdited: boolean;
+  crispNotesConfirmed: boolean;
+  autoClosedAt: string | null;
 };

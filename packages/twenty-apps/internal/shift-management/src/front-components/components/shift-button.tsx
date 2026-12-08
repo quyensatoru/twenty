@@ -11,6 +11,8 @@ type ShiftButtonProps = {
   ariaLabel?: string;
   startIcon?: ReactNode;
   isFullWidth?: boolean;
+  // Large: the main action of a screen (Check-in, Xác nhận check-out).
+  size?: 'medium' | 'large';
 };
 
 const VARIANT_STYLES = {
@@ -52,9 +54,11 @@ export const ShiftButton = ({
   ariaLabel,
   startIcon,
   isFullWidth = false,
+  size = 'medium',
 }: ShiftButtonProps) => {
   const [isHovered, setIsHovered] = useState(false);
   const style = VARIANT_STYLES[variant];
+  const isLarge = size === 'large';
 
   return (
     <button
@@ -70,20 +74,20 @@ export const ShiftButton = ({
         background:
           isHovered && !isDisabled ? style.hoverBackground : style.background,
         border: `1px solid ${style.border}`,
-        borderRadius: SHIFT_TOKENS.radiusSmall,
+        borderRadius: isLarge ? SHIFT_TOKENS.radius : SHIFT_TOKENS.radiusSmall,
         boxSizing: 'border-box',
         color: style.color,
         cursor: isDisabled ? 'not-allowed' : 'pointer',
         display: 'inline-flex',
         flexShrink: 0,
         fontFamily: SHIFT_TOKENS.fontFamily,
-        fontSize: 13,
-        fontWeight: 500,
+        fontSize: isLarge ? 14 : 13,
+        fontWeight: isLarge ? 600 : 500,
         gap: 4,
-        height: 28,
+        height: isLarge ? 44 : 28,
         justifyContent: 'center',
         opacity: isDisabled ? 0.5 : 1,
-        padding: '0 10px',
+        padding: isLarge ? '0 20px' : '0 10px',
         transition: 'background 0.1s ease',
         whiteSpace: 'nowrap',
         width: isFullWidth ? '100%' : undefined,

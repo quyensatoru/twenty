@@ -11,14 +11,6 @@ const UTC_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'UTC',
 });
 
-// e.g. 'August 2026' — labels the month header. Formats a UTC-anchored instant
-// so it never drifts under a timezone.
-const UTC_MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  month: 'long',
-  year: 'numeric',
-});
-
 const DAYS_PER_WEEK = 7;
 const MONTHS_PER_YEAR = 12;
 
@@ -100,12 +92,6 @@ export const addMonthsToMonthValue = (
   return `${newYear}-${String(newMonth).padStart(2, '0')}`;
 };
 
-// e.g. '2026-08' -> 'August 2026'.
-export const getMonthLabel = (monthValue: string): string =>
-  UTC_MONTH_LABEL_FORMATTER.format(
-    new Date(parseIsoDateToUtcMillis(`${monthValue}-01`)),
-  );
-
 export type IctMonthCalendar = {
   // Monday-first weeks; a cell is a 'YYYY-MM-DD' in-month date, or null padding
   // for the days that fall outside the month at the start/end of the grid.
@@ -169,24 +155,3 @@ export const getMonthRange = (
     toDate: `${year}-${monthPart}-${String(lastDayOfMonth).padStart(2, '0')}`,
   };
 };
-
-// The last `count` months as 'YYYY-MM', most recent (current ICT month) first.
-export const getRecentMonthValues = (
-  count: number,
-  reference: Date = new Date(),
-): string[] => {
-  const [year, month] = getTodayIct(reference).split('-').map(Number);
-  const currentMonthIndex = year * MONTHS_PER_YEAR + (month - 1);
-
-  return Array.from({ length: count }, (_unused, offset) => {
-    const monthIndex = currentMonthIndex - offset;
-    const monthYear = Math.floor(monthIndex / MONTHS_PER_YEAR);
-    const monthOfYear = (monthIndex % MONTHS_PER_YEAR) + 1;
-
-    return `${monthYear}-${String(monthOfYear).padStart(2, '0')}`;
-  });
-};
-
-// Human label for a 'YYYY-MM' value, e.g. 'August 2026'.
-export const formatMonthLabel = (monthValue: string): string =>
-  getMonthLabel(monthValue);
