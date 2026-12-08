@@ -9,6 +9,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: NAV_FOLDER_UID,
   name: 'BC Workspace',
   icon: 'IconCrown',
+  color: 'sky',
   position: 21,
   type: NavigationMenuItemType.FOLDER,
 });

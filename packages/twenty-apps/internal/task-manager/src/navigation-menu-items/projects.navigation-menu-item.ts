@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: PROJECTS_NAV_ITEM_UID,
   name: 'Projects',
   icon: 'IconListDetails',
+  color: 'violet',
   position: 3,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_PROJECTS_VIEW_UID,

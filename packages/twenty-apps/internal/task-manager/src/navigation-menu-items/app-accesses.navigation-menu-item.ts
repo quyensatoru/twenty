@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: APP_ACCESSES_NAV_ITEM_UID,
   name: 'App Accesses',
   icon: 'IconLock',
+  color: 'gray',
   position: 12,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_APP_ACCESSES_VIEW_UID,

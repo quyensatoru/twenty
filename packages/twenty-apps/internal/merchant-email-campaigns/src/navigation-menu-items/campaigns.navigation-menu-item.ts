@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: CAMPAIGNS_NAV_ITEM_UID,
   name: 'Campaigns',
   icon: 'IconSpeakerphone',
+  color: 'red',
   position: 1,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_CAMPAIGNS_VIEW_UID,

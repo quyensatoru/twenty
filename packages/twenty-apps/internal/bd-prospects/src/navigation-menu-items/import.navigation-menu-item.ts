@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: IMPORT_PAGE_NAV_ITEM_UID,
   name: 'Import prospects',
   icon: 'IconFileImport',
+  color: 'grass',
   position: 5,
   type: NavigationMenuItemType.PAGE_LAYOUT,
   pageLayoutUniversalIdentifier: IMPORT_PAGE_LAYOUT_UID,

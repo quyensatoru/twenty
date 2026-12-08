@@ -9,6 +9,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: MOMENTS_FOLDER_NAV_ITEM_UID,
   name: 'Team Moments',
   icon: 'IconConfetti',
+  color: 'purple',
   position: 2,
   type: NavigationMenuItemType.FOLDER,
 });

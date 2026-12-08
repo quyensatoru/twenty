@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: EVENTS_NAV_ITEM_UID,
   name: 'Event log',
   icon: 'IconBroadcast',
+  color: 'gray',
   position: 4,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_EVENTS_VIEW_UID,

@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: SPRINTS_NAV_ITEM_UID,
   name: 'Sprints',
   icon: 'IconRun',
+  color: 'tomato',
   position: 5,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_SPRINTS_VIEW_UID,

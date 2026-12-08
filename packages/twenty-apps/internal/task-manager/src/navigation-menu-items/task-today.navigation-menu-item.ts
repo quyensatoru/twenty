@@ -13,7 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: TASK_TODAY_NAV_ITEM_UID,
   name: 'Today',
   icon: 'IconLayoutDashboard',
-  color: 'blue',
+  color: 'jade',
   position: 3,
   type: NavigationMenuItemType.PAGE_LAYOUT,
   pageLayoutUniversalIdentifier: TASK_TODAY_PAGE_LAYOUT_UID,
