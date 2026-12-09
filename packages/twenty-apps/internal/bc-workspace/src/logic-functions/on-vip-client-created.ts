@@ -10,6 +10,7 @@ import { handlePicChange } from './utils/automation-pic.util';
 import { readVipClient } from './utils/client-store.util';
 import { createAppClient } from './utils/create-app-client.util';
 import { importShopifyReviewEmails } from './utils/import-shopify-review-emails.util';
+import { listVipMerchants, recordPlanSnapshots } from './utils/plan-snapshot-store.util';
 import { recomputeClientStatus } from './utils/recompute-client-status.util';
 
 const handler = async (
@@ -45,16 +46,32 @@ const handler = async (
           shopDomain: vipClient.shopDomain,
         });
 
+  // The shop's merchants may not be linked yet when this runs.
+  const planSnapshotCount =
+    vipClient.shopDomain === null
+      ? 0
+      : await recordPlanSnapshots({
+          client,
+          vipClients: [vipClient],
+          merchants: (
+            await listVipMerchants(client, {
+              name: { ilike: vipClient.shopDomain.replace(/[\\%_]/g, '\\$&') },
+            })
+          )
+            .filter((merchant) => merchant.vipClientId === null || merchant.vipClientId === vipClient.id)
+            .map((merchant) => ({ ...merchant, vipClientId: vipClient.id })),
+        });
+
   await recomputeClientStatus({ client, vipClientId: vipClient.id });
 
-  return { ...result, reviewImport };
+  return { ...result, reviewImport, planSnapshotCount };
 };
 
 export default defineLogicFunction({
   universalIdentifier: ON_VIP_CLIENT_CREATED_LOGIC_FUNCTION_UID,
   name: 'on-vip-client-created',
   description:
-    'Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.',
+    'Records the first PIC assignment of a new VIP client, opens its onboarding task, records the plan of each of its apps and the Shopify review emails it already has in Crisp.',
   timeoutSeconds: 60,
   databaseEventTriggerSettings: {
     eventName: 'vipClient.created',

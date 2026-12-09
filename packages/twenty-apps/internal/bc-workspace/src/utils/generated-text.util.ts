@@ -166,6 +166,10 @@ const PATTERNS: Pattern[] = [
       }),
   },
   {
+    pattern: /^(\S+) on plan (\S+)$/,
+    render: (match, t) => t('{app} on plan {plan}', { app: match[1], plan: match[2] }),
+  },
+  {
     pattern: /^(\S+) (installed|upgraded|downgraded|uninstalled|reinstalled|cancelled)(.*)$/,
     render: (match, t) =>
       `${match[1]} ${translateVerb(match[2], t)}${match[3]}`,

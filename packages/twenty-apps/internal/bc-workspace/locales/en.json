@@ -1,4 +1,5 @@
 {
+  "{app} on plan {plan}": "{app} on plan {plan}",
   "{app} plan changed ({from} → {to})": "{app} plan changed ({from} → {to})",
   "{app} review published: {rating}★": "{app} review published: {rating}★",
   "{app} usage reached {percent}% of the {plan} allowance": "{app} usage reached {percent}% of the {plan} allowance",
@@ -386,7 +387,7 @@
   "Historical lifetime revenue": "Historical lifetime revenue",
   "Historical realized lifetime revenue": "Historical realized lifetime revenue",
   "History": "History",
-  "Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs.": "Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs.",
+  "Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs; records the plan of VIP apps that have no subscription log yet.": "Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs; records the plan of VIP apps that have no subscription log yet.",
   "Hourly: moves VIP clients that left a BC message unanswered past the no-reply window to Follow-up with one follow-up task each, and adds a weekly reminder to the task of every issue still open.": "Hourly: moves VIP clients that left a BC message unanswered past the no-reply window to Follow-up with one follow-up task each, and adds a weekly reminder to the task of every issue still open.",
   "Hours without a client reply to a BC message before the client moves to Follow-up and a follow-up task is created.": "Hours without a client reply to a BC message before the client moves to Follow-up and a follow-up task is created.",
   "How long before a review a BC review request still earns the credit.": "How long before a review a BC review request still earns the credit.",
@@ -693,7 +694,7 @@
   "Reassignment date within the selected period.": "Reassignment date within the selected period.",
   "Recorded BC meetings": "Recorded BC meetings",
   "Records a VIP client's answer to the Crisp confirmation prompt on the issue; Yes raises the issue task to High.": "Records a VIP client's answer to the Crisp confirmation prompt on the issue; Yes raises the issue task to High.",
-  "Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.": "Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.",
+  "Records the first PIC assignment of a new VIP client, opens its onboarding task, records the plan of each of its apps and the Shopify review emails it already has in Crisp.": "Records the first PIC assignment of a new VIP client, opens its onboarding task, records the plan of each of its apps and the Shopify review emails it already has in Crisp.",
   "Recovered clients": "Recovered clients",
   "Recurring revenue from clients that were not paying for anything yet.": "Recurring revenue from clients that were not paying for anything yet.",
   "Recurring revenue lost when a client stops paying for any app.": "Recurring revenue lost when a client stops paying for any app.",

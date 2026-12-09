@@ -10,6 +10,7 @@ const t = createCatalogTranslate({
   'At Risk': 'Có rủi ro',
   'PIC changed from {from} to {to}': 'Đổi PIC từ {from} sang {to}',
   nobody: 'chưa ai',
+  '{app} on plan {plan}': '{app} dùng gói {plan}',
 });
 
 describe('translateGeneratedText', () => {
@@ -25,6 +26,12 @@ describe('translateGeneratedText', () => {
     );
     expect(translateGeneratedText('PIC changed from nobody to Jony Ive', t)).toBe(
       'Đổi PIC từ chưa ai sang Jony Ive',
+    );
+  });
+
+  it('translates the plan an app is on and keeps the plan code', () => {
+    expect(translateGeneratedText('MIDA on plan SS_ENTERPRISE', t)).toBe(
+      'MIDA dùng gói SS_ENTERPRISE',
     );
   });
 

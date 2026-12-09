@@ -14,10 +14,13 @@ import {
   type OptionalMerchantField,
   readOptionalMerchantFields,
 } from './utils/merchant-fields.util';
+import { listVipMerchants, recordPlanSnapshots } from './utils/plan-snapshot-store.util';
 import { readErrorMessage } from './utils/read-error-message.util';
 import { createRecord, updateRecord } from './utils/record-store.util';
 
 const RUN_BUDGET_MS = 100_000;
+
+const PLAN_SNAPSHOTS_PER_RUN = 100;
 
 const REQUIRED_MERCHANT_FIELDS: OptionalMerchantField[] = ['pricingPlan', 'using', 'shopifyPlan'];
 
@@ -84,10 +87,10 @@ const handler = async () => {
       },
       selection: MERCHANT_SYNC_SELECTION,
     }),
-    listAllRecords<{ shopDomain: string | null }>({
+    listAllRecords<{ id: string; createdAt: string; shopDomain: string | null }>({
       client,
       pluralName: 'vipClients',
-      selection: { shopDomain: true },
+      selection: { id: true, createdAt: true, shopDomain: true },
     }),
   ]);
   const knownShops = new Set(vipClients.map((vipClient) => vipClient.shopDomain?.toLowerCase()));
@@ -135,14 +138,28 @@ const handler = async () => {
     }
   }
 
-  return { pending: newShops.length, created, errors };
+  // Catches up clients that became VIP before plan snapshots existed.
+  let planSnapshotCount = 0;
+
+  try {
+    planSnapshotCount = await recordPlanSnapshots({
+      client,
+      vipClients,
+      merchants: await listVipMerchants(client, { vipClientId: { is: 'NOT_NULL' } }),
+      limit: PLAN_SNAPSHOTS_PER_RUN,
+    });
+  } catch (error) {
+    errors.push({ shopDomain: 'plan snapshots', error: readErrorMessage(error) });
+  }
+
+  return { pending: newShops.length, created, planSnapshotCount, errors };
 };
 
 export default defineLogicFunction({
   universalIdentifier: SYNC_VIP_CLIENTS_CRON_LOGIC_FUNCTION_UID,
   name: 'sync-vip-clients-cron',
   description:
-    'Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs.',
+    'Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs; records the plan of VIP apps that have no subscription log yet.',
   timeoutSeconds: 120,
   cronTriggerSettings: {
     pattern: '15 * * * *',

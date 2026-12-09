@@ -19,7 +19,7 @@ import { type ActivityType } from '../../types/bc-records';
 import { type ClientActivityItem } from '../../types/dashboard';
 import { buildDeveloperIssuePageUrl } from '../utils/client-navigation.util';
 import { BcNewTabLink } from './bc-new-tab-link';
-import { formatDateTime } from '../utils/format.util';
+import { formatDate, formatDateTime } from '../utils/format.util';
 import { formatRelativeTime } from '../utils/client-relative-time.util';
 import { OPTION_SETS, readOptionLabel } from '../utils/option-labels.util';
 import { BC_TOKENS, readColorScale, spacing } from './bc-theme';
@@ -127,7 +127,11 @@ export const ClientActivityTimeline = ({
                 style={{ color: BC_TOKENS.textTertiary, display: 'flex', flexWrap: 'wrap', fontSize: BC_TOKENS.fontSizeSm, gap: spacing(2) }}
                 title={formatDateTime(activity.occurredAt, locale)}
               >
-                <span>{formatRelativeTime(activity.occurredAt, locale)}</span>
+                <span>
+                  {activity.type === 'SUBSCRIPTION'
+                    ? formatDate(activity.occurredAt, locale)
+                    : formatRelativeTime(activity.occurredAt, locale)}
+                </span>
                 {activity.actorName !== null && <span>{activity.actorName}</span>}
                 {activity.appName !== null && <span>{activity.appName}</span>}
                 {activity.meetingStatus !== null && (

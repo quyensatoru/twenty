@@ -1,4 +1,5 @@
 {
+  "{app} on plan {plan}": "{app} dùng gói {plan}",
   "{app} plan changed ({from} → {to})": "{app} đổi gói ({from} → {to})",
   "{app} review published: {rating}★": "Đánh giá {app} đã đăng: {rating}★",
   "{app} usage reached {percent}% of the {plan} allowance": "{app} đã dùng {percent}% hạn mức gói {plan}",
@@ -386,7 +387,7 @@
   "Historical lifetime revenue": "Doanh thu tích lũy lịch sử",
   "Historical realized lifetime revenue": "Doanh thu thực tế tích lũy lịch sử",
   "History": "Lịch sử",
-  "Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs.": "",
+  "Hourly: adds a VIP client for every shop that newly meets the VIP rules (Shopify Advanced/Plus, or a qualifying MIDA, Fraud or BLOY plan; dev and test stores excluded) and links its app installs; records the plan of VIP apps that have no subscription log yet.": "",
   "Hourly: moves VIP clients that left a BC message unanswered past the no-reply window to Follow-up with one follow-up task each, and adds a weekly reminder to the task of every issue still open.": "Chạy hằng giờ: chuyển khách VIP có tin nhắn BC chưa được phản hồi quá thời hạn chờ sang Follow-up, mỗi khách một task follow-up, và thêm lời nhắc hằng tuần vào task của mọi issue còn mở.",
   "Hours without a client reply to a BC message before the client moves to Follow-up and a follow-up task is created.": "Số giờ khách hàng không trả lời tin nhắn của BC trước khi khách chuyển sang Follow-up và task follow-up được tạo.",
   "How long before a review a BC review request still earns the credit.": "Yêu cầu đánh giá của BC được ghi nhận đóng góp nếu gửi trước đánh giá trong khoảng thời gian này.",
@@ -693,7 +694,7 @@
   "Reassignment date within the selected period.": "Ngày chuyển giao nằm trong kỳ đã chọn.",
   "Recorded BC meetings": "Cuộc họp BC đã ghi nhận",
   "Records a VIP client's answer to the Crisp confirmation prompt on the issue; Yes raises the issue task to High.": "",
-  "Records the first PIC assignment of a new VIP client, opens its onboarding task and records the Shopify review emails it already has in Crisp.": "Ghi nhận lần phân công PIC đầu tiên của khách VIP mới, mở task onboarding và ghi nhận các email review Shopify của khách đó đã có trong Crisp.",
+  "Records the first PIC assignment of a new VIP client, opens its onboarding task, records the plan of each of its apps and the Shopify review emails it already has in Crisp.": "Ghi nhận lần phân công PIC đầu tiên của khách VIP mới, mở task onboarding, ghi nhận gói của từng ứng dụng và các email review Shopify của khách đó đã có trong Crisp.",
   "Recovered clients": "Khách hàng đã khắc phục",
   "Recurring revenue from clients that were not paying for anything yet.": "Doanh thu định kỳ từ khách hàng trước đó chưa trả phí cho bất kỳ thứ gì.",
   "Recurring revenue lost when a client stops paying for any app.": "Doanh thu định kỳ mất đi khi khách hàng ngừng trả phí cho mọi ứng dụng.",
