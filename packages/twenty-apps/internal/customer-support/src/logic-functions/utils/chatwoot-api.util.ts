@@ -398,8 +398,10 @@ const chatwootRequest = async <TData>(
 
   const response = await fetch(url, {
     method,
+    // The proxy in front of S+ Chat drops header names with underscores;
+    // Rails reads the hyphenated name as the same api_access_token.
     headers: {
-      api_access_token: settings.chatwoot.apiToken,
+      'api-access-token': settings.chatwoot.apiToken,
       Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },

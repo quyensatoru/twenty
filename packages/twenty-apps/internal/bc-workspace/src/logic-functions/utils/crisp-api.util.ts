@@ -20,8 +20,9 @@ const sendChatwootConfirmPicker = async ({
   sessionId: string;
   content: ConfirmPickerContent;
 }): Promise<boolean> => {
+  // The proxy in front of S+ Chat drops header names with underscores.
   const headers = {
-    api_access_token: apiToken,
+    'api-access-token': apiToken,
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
