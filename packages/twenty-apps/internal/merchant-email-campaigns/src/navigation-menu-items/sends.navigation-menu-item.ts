@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: SENDS_NAV_ITEM_UID,
   name: 'Send log',
   icon: 'IconMailForward',
+  color: 'green',
   position: 3,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_SENDS_VIEW_UID,

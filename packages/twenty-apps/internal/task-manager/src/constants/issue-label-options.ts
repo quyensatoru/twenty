@@ -20,4 +20,25 @@ export const ISSUE_LABEL_OPTIONS = [
     position: 2,
     color: 'green',
   },
+  {
+    id: '4321ecda-aa05-4e2a-923f-ae8088669a0b',
+    value: 'AI_READY',
+    label: 'AI Ready',
+    position: 3,
+    color: 'turquoise',
+  },
+  {
+    id: '2c2a93a3-377f-4649-8794-c906ad0bdf40',
+    value: 'AI_BLOCKED',
+    label: 'AI Blocked',
+    position: 4,
+    color: 'orange',
+  },
+  {
+    id: '678c4522-9c08-4812-8726-57632e178df1',
+    value: 'AI_SPEC',
+    label: 'AI Spec',
+    position: 5,
+    color: 'purple',
+  },
 ] as const;

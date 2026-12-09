@@ -9,6 +9,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: BD_FOLDER_NAV_ITEM_UID,
   name: 'BD Prospects',
   icon: 'IconTargetArrow',
+  color: 'red',
   position: 0,
   type: NavigationMenuItemType.FOLDER,
 });

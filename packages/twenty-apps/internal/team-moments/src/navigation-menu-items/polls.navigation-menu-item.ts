@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: POLLS_NAV_ITEM_UID,
   name: 'Polls',
   icon: 'IconChartBar',
+  color: 'grass',
   position: 2,
   type: NavigationMenuItemType.PAGE_LAYOUT,
   pageLayoutUniversalIdentifier: POLLS_PAGE_LAYOUT_UID,

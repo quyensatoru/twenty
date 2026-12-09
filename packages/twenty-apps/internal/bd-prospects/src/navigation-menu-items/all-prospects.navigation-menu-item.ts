@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: ALL_PROSPECTS_NAV_ITEM_UID,
   name: 'High-Value Prospects',
   icon: 'IconTargetArrow',
+  color: 'crimson',
   position: 0,
   type: NavigationMenuItemType.VIEW,
   viewUniversalIdentifier: ALL_PROSPECTS_VIEW_UID,

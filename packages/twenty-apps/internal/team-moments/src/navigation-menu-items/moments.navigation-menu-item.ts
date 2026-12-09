@@ -13,6 +13,7 @@ export default defineNavigationMenuItem({
   universalIdentifier: MOMENTS_NAV_ITEM_UID,
   name: 'Moments',
   icon: 'IconStar',
+  color: 'pink',
   position: 0,
   type: NavigationMenuItemType.PAGE_LAYOUT,
   pageLayoutUniversalIdentifier: MOMENTS_PAGE_LAYOUT_UID,
