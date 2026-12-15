@@ -1,4 +1,6 @@
 import {
+  CHATWOOT_API_TOKEN_VARIABLE,
+  CHATWOOT_WEBHOOK_SECRET_VARIABLE,
   CRISP_PLAN_DATA_ENABLED_VARIABLE,
   CRISP_PLUGIN_IDENTIFIER_VARIABLE,
   CRISP_PLUGIN_KEY_VARIABLE,
@@ -7,12 +9,27 @@ import {
   CRISP_WEBHOOK_SECRET_VARIABLE,
   CRISP_WEBSITE_APP_NAMES,
   type CrispWebsiteAppName,
+  getChatwootAccountIdVariable,
+  getChatwootInboxIdsVariable,
   getCrispWebsiteIdVariable,
 } from '../../constants/crisp';
+
+// Set once the product answers in S+ Chat; inboxIds empty means every inbox
+// of the account.
+export type ChatwootWebsite = {
+  accountId: number;
+  inboxIds: number[];
+};
 
 export type CrispWebsite = {
   appName: string;
   websiteId: string;
+  chatwoot?: ChatwootWebsite;
+};
+
+export type ChatwootSettings = {
+  apiToken: string;
+  webhookSecret: string;
 };
 
 export type CrispSettings = {
@@ -21,6 +38,7 @@ export type CrispSettings = {
   identifier: string;
   key: string;
   webhookSecret: string;
+  chatwoot: ChatwootSettings;
   websites: CrispWebsite[];
 };
 
@@ -28,6 +46,26 @@ const readVariable = (
   env: Record<string, string | undefined>,
   name: string,
 ): string => (env[name] ?? '').trim();
+
+const readChatwootWebsite = (
+  env: Record<string, string | undefined>,
+  appName: string,
+): ChatwootWebsite | undefined => {
+  const accountId = Number(
+    readVariable(env, getChatwootAccountIdVariable(appName)),
+  );
+
+  if (!Number.isInteger(accountId) || accountId <= 0) {
+    return undefined;
+  }
+
+  const inboxIds = readVariable(env, getChatwootInboxIdsVariable(appName))
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((inboxId) => Number.isInteger(inboxId) && inboxId > 0);
+
+  return { accountId, inboxIds };
+};
 
 export const readCrispSettings = (
   env: Record<string, string | undefined> = process.env,
@@ -38,12 +76,21 @@ export const readCrispSettings = (
   identifier: readVariable(env, CRISP_PLUGIN_IDENTIFIER_VARIABLE),
   key: readVariable(env, CRISP_PLUGIN_KEY_VARIABLE),
   webhookSecret: readVariable(env, CRISP_WEBHOOK_SECRET_VARIABLE),
+  chatwoot: {
+    apiToken: readVariable(env, CHATWOOT_API_TOKEN_VARIABLE),
+    webhookSecret: readVariable(env, CHATWOOT_WEBHOOK_SECRET_VARIABLE),
+  },
   // A product sharing another's website may be configured with the same id;
   // the first product keeps it, and the session flags tell the two apart.
-  websites: CRISP_WEBSITE_APP_NAMES.map((appName) => ({
-    appName,
-    websiteId: readVariable(env, getCrispWebsiteIdVariable(appName)),
-  })).filter(
+  websites: CRISP_WEBSITE_APP_NAMES.map((appName): CrispWebsite => {
+    const chatwoot = readChatwootWebsite(env, appName);
+
+    return {
+      appName,
+      websiteId: readVariable(env, getCrispWebsiteIdVariable(appName)),
+      ...(chatwoot === undefined ? {} : { chatwoot }),
+    };
+  }).filter(
     (website, index, websites) =>
       website.websiteId.length > 0 &&
       websites.findIndex(
@@ -52,15 +99,33 @@ export const readCrispSettings = (
   ),
 });
 
+// Each website needs the credentials of the side it is on.
 export const isCrispApiConfigured = (settings: CrispSettings): boolean =>
-  settings.identifier.length > 0 &&
-  settings.key.length > 0 &&
-  settings.websites.length > 0;
+  settings.websites.length > 0 &&
+  settings.websites.every((website) =>
+    website.chatwoot === undefined
+      ? settings.identifier.length > 0 && settings.key.length > 0
+      : settings.chatwoot.apiToken.length > 0,
+  );
 
 export const canWritePlanData = (settings: CrispSettings): boolean =>
   settings.enabled &&
   settings.planDataEnabled &&
   isCrispApiConfigured(settings);
+
+// The website a Chatwoot delivery belongs to, from its account and inbox.
+export const findChatwootWebsite = (
+  settings: CrispSettings,
+  accountId: number | undefined,
+  inboxId: number | undefined,
+): CrispWebsite | undefined =>
+  settings.websites.find(
+    (website) =>
+      website.chatwoot !== undefined &&
+      website.chatwoot.accountId === accountId &&
+      (website.chatwoot.inboxIds.length === 0 ||
+        (inboxId !== undefined && website.chatwoot.inboxIds.includes(inboxId))),
+  );
 
 export const findCrispWebsite = (
   settings: CrispSettings,

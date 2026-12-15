@@ -53,7 +53,7 @@ export const buildCrispInboxUrl = (
 ): string | null =>
   conversation.websiteId === null || conversation.sessionId === null
     ? null
-    : `https://app.crisp.chat/website/${conversation.websiteId}/inbox/${conversation.sessionId}/`;
+    : `https://chat.insight-snap.app/bss/open?website=${encodeURIComponent(conversation.websiteId)}&session=${encodeURIComponent(conversation.sessionId)}`;
 
 const toChat = (conversation: MerchantConversation): ClientAppChat => ({
   conversationId: conversation.id,
