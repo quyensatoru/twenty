@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { IconCheck, IconChevronDown } from 'twenty-ui/icon';
 
+import { ShiftModalBodyContext } from './shift-modal-body-context';
 import { SHIFT_TOKENS } from './shift-tokens';
 
 type ShiftSelectProps<TValue extends string> = {
@@ -13,7 +14,8 @@ type ShiftSelectProps<TValue extends string> = {
 // Styled after twenty-ui's Select but drawn here: the twenty-ui Select opens
 // through base-ui pointer handling that crashes the sandbox (the proxied event
 // has no pointerType). The list is positioned under the trigger, with a fixed
-// transparent backdrop to close it on an outside click.
+// transparent backdrop to close it on an outside click. Inside a modal it
+// flows below the trigger instead, so the modal body scrolls to it.
 export const ShiftSelect = <TValue extends string>({
   value,
   options,
@@ -21,6 +23,7 @@ export const ShiftSelect = <TValue extends string>({
   ariaLabel,
 }: ShiftSelectProps<TValue>) => {
   const [isOpen, setIsOpen] = useState(false);
+  const isInModalBody = useContext(ShiftModalBodyContext);
   const selected = options.find((option) => option.value === value);
 
   return (
@@ -77,15 +80,14 @@ export const ShiftSelect = <TValue extends string>({
               display: 'flex',
               flexDirection: 'column',
               gap: 2,
-              left: 0,
               marginTop: 4,
               maxHeight: 280,
               overflowY: 'auto',
               padding: 4,
-              position: 'absolute',
-              right: 0,
-              top: '100%',
               zIndex: 21,
+              ...(isInModalBody
+                ? { position: 'relative' }
+                : { left: 0, position: 'absolute', right: 0, top: '100%' }),
             }}
           >
             {options.map((option) => {

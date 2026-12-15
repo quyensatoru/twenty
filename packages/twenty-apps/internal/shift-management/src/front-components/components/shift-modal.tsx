@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 
+import { ShiftModalBodyContext } from './shift-modal-body-context';
 import { SHIFT_TOKENS } from './shift-tokens';
 
 type ShiftModalProps = {
@@ -93,7 +94,9 @@ export const ShiftModal = ({
           overflowY: 'auto',
         }}
       >
-        {children}
+        <ShiftModalBodyContext.Provider value>
+          {children}
+        </ShiftModalBodyContext.Provider>
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         {footer}
