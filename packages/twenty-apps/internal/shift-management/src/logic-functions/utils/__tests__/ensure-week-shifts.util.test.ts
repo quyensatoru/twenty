@@ -110,8 +110,7 @@ const buildFakeClient = (state: FakeState): ApiClient => ({
       filter,
     ];
     const keyClause = clauses.find((clause) => 'generationKey' in clause) as
-      | { generationKey: { eq: string } | { in: string[] } }
-      | undefined;
+      { generationKey: { eq: string } | { in: string[] } } | undefined;
     // Like the API, soft-deleted rows only show when the filter names deletedAt.
     const wantsDeleted = clauses.some((clause) => 'deletedAt' in clause);
 
@@ -151,6 +150,23 @@ const buildFakeClient = (state: FakeState): ApiClient => ({
     };
   }),
   mutation: vi.fn(async (request: Record<string, unknown>) => {
+    if ('createShiftActivityLog' in request) {
+      return { createShiftActivityLog: { id: 'log' } };
+    }
+
+    if ('updateShift' in request) {
+      const { id, data } = (
+        request.updateShift as {
+          __args: { id: string; data: Partial<StoredShift> };
+        }
+      ).__args;
+      const updated = state.shifts.find((shift) => shift.id === id)!;
+
+      Object.assign(updated, data);
+
+      return { updateShift: updated };
+    }
+
     const { data } = (request.createShift as { __args: { data: StoredShift } })
       .__args;
 
@@ -516,6 +532,106 @@ describe('ensureWeekShifts', () => {
 
       expect(toppedUp.map((shift) => shift.date)).toContain('2026-12-09');
       expect(toppedUp).toHaveLength(5);
+    });
+
+    describe('when the fixed member of a slot is replaced', () => {
+      const replaceMemberB = ({ leaveFirst }: { leaveFirst: boolean }) => {
+        const freeRowsOfMemberB = () => {
+          for (const row of state.shifts.filter(
+            (shift) => shift.memberId === 'member-b',
+          )) {
+            Object.assign(row, {
+              status: 'UNFILLED',
+              memberId: null,
+              requestId: null,
+              originShiftId: null,
+            });
+          }
+        };
+
+        if (leaveFirst) {
+          state.members = [
+            buildMember('member-a'),
+            buildMember('member-b', false),
+          ];
+          freeRowsOfMemberB();
+        }
+
+        state.templates = [
+          buildTemplate({ fixedMemberIds: ['member-a', 'member-c'] }),
+        ];
+        state.members = [
+          buildMember('member-a'),
+          buildMember('member-b', false),
+          buildMember('member-c'),
+        ];
+
+        if (!leaveFirst) {
+          freeRowsOfMemberB();
+        }
+      };
+
+      it.each([
+        ['the old member left before the template changed', true],
+        ['the template changed before the old member left', false],
+      ])(
+        'hands the freed rows to the new fixed member when %s',
+        async (_label, leaveFirst) => {
+          replaceMemberB({ leaveFirst });
+
+          expect(
+            await ensureWeekShifts(client, WEEK_START, SUNDAY_BEFORE),
+          ).toEqual([]);
+          expect(
+            state.shifts.filter((shift) => shift.memberId === 'member-c'),
+          ).toHaveLength(5);
+          expect(
+            state.shifts.every(
+              (shift) => shift.status === 'UPCOMING' && shift.memberId !== null,
+            ),
+          ).toBe(true);
+          expect(state.shifts).toHaveLength(10);
+        },
+      );
+
+      it('leaves a row that has already started open', async () => {
+        replaceMemberB({ leaveFirst: false });
+
+        await ensureWeekShifts(
+          client,
+          WEEK_START,
+          new Date('2026-12-09T12:30:00Z'),
+        );
+
+        expect(
+          state.shifts
+            .filter((shift) => shift.memberId === 'member-c')
+            .map((shift) => shift.date),
+        ).toEqual(['2026-12-10', '2026-12-11']);
+      });
+
+      it('leaves an approved leave of a member who is still fixed open', async () => {
+        const [leaveRow] = rowsOn('2026-12-09').filter(
+          (shift) => shift.memberId === 'member-a',
+        );
+
+        Object.assign(leaveRow, {
+          status: 'UNFILLED',
+          memberId: null,
+          requestId: null,
+          originShiftId: null,
+        });
+        state.templates = [
+          buildTemplate({
+            fixedMemberIds: ['member-a', 'member-b', 'member-c'],
+          }),
+        ];
+        state.members.push(buildMember('member-c'));
+
+        await ensureWeekShifts(client, WEEK_START, SUNDAY_BEFORE);
+
+        expect(leaveRow).toMatchObject({ status: 'UNFILLED', memberId: null });
+      });
     });
 
     it('creates the rows of a fixed member added later', async () => {

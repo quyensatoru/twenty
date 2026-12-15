@@ -1,6 +1,10 @@
 import { WEEK_DAY_INDEXES_BY_DAY_KIND } from '../../constants/week-day-indexes-by-day-kind';
 import { type ApiClient } from '../../types/api-client';
 import { type ShiftRow } from '../../types/shift-row';
+import {
+  type RefillCandidateShift,
+  planFixedRowRefills,
+} from '../../utils/plan-fixed-row-refills.util';
 import { planFixedShifts } from '../../utils/plan-fixed-shifts.util';
 import { addDaysToIsoDate } from '../../utils/shift-calendar.util';
 import { createShift } from './create-shift.util';
@@ -12,6 +16,8 @@ import { listActiveSpecialDays } from './list-active-special-days.util';
 import { listActiveTemplates } from './list-active-templates.util';
 import { listShiftMembers } from './list-shift-members.util';
 import { listShiftsInRange } from './list-shifts-in-range.util';
+import { updateShift } from './update-shift.util';
+import { writeActivityLog } from './write-activity-log.util';
 
 const EXISTING_SHIFT_SELECTION = {
   shiftTemplateId: true,
@@ -20,21 +26,58 @@ const EXISTING_SHIFT_SELECTION = {
   source: true,
   status: true,
   originShiftId: true,
+  id: true,
+  requestId: true,
+  startTime: true,
+  endTime: true,
+  startsAt: true,
+  generationKey: true,
 };
 
-type ExistingShift = Pick<
-  ShiftRow,
-  | 'shiftTemplateId'
-  | 'date'
-  | 'memberId'
-  | 'source'
-  | 'status'
-  | 'originShiftId'
->;
+type ExistingShift = RefillCandidateShift;
 
 const LAST_WEEKDAY_INDEX = Math.max(...WEEK_DAY_INDEXES_BY_DAY_KIND.WEEKDAY);
 
-// Creates the fixed rows of one week that do not exist yet; safe to call from
+const refillFixedRows = async (
+  client: ApiClient,
+  {
+    templates,
+    existing,
+    now,
+  }: {
+    templates: Parameters<typeof planFixedRowRefills>[0]['templates'];
+    existing: ExistingShift[];
+    now: Date;
+  },
+): Promise<void> => {
+  const refills = planFixedRowRefills({ templates, existing, now });
+
+  for (const refill of refills) {
+    await updateShift(client, refill.shiftId, {
+      status: 'UPCOMING',
+      memberId: refill.memberId,
+    });
+
+    const row = existing.find((candidate) => candidate.id === refill.shiftId);
+
+    if (row !== undefined) {
+      Object.assign(row, { status: 'UPCOMING', memberId: refill.memberId });
+    }
+
+    await writeActivityLog(client, {
+      actorMemberId: null,
+      action: 'FIXED_SHIFT_REFILLED',
+      entity: 'shift',
+      entityId: refill.shiftId,
+      summary: `Fixed shift of member ${refill.previousMemberId} reassigned to fixed member ${refill.memberId}`,
+      oldValue: { memberId: null, status: 'UNFILLED' },
+      newValue: { memberId: refill.memberId, status: 'UPCOMING' },
+    });
+  }
+};
+
+// Creates the fixed rows of one week that do not exist yet, after handing
+// orphaned FIXED rows to the template's current fixed members; safe to call from
 // the tick and from lazy reads alike. Each row carries a unique generationKey
 // that soft-deleted rows keep holding: keys already held are skipped up front,
 // and when two calls race the refused insert is read as "already created".
@@ -63,14 +106,22 @@ export const ensureWeekShifts = async (
       member.isActive && member.memberId !== null ? [member.memberId] : [],
     ),
   );
+  const activeTemplates = templates.map((template) => ({
+    ...template,
+    fixedMemberIds: (template.fixedMemberIds ?? []).filter((memberId) =>
+      activeMemberIds.has(memberId),
+    ),
+  }));
+
+  await refillFixedRows(client, {
+    templates: activeTemplates,
+    existing,
+    now,
+  });
+
   const drafts = planFixedShifts({
     weekStart,
-    templates: templates.map((template) => ({
-      ...template,
-      fixedMemberIds: (template.fixedMemberIds ?? []).filter((memberId) =>
-        activeMemberIds.has(memberId),
-      ),
-    })),
+    templates: activeTemplates,
     existing,
     holidays,
   }).filter((draft) => Date.parse(draft.startsAt) > now.getTime());
