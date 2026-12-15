@@ -10,7 +10,10 @@ import {
   CS_SHIFT_SCHEDULE_ROUTE_PATH,
 } from '../../../constants/route-paths';
 import { type RequestMessage } from '../../../types/request-message';
-import { type ScheduleOverview } from '../../../types/schedule-overview';
+import {
+  type ScheduleEmptySlot,
+  type ScheduleOverview,
+} from '../../../types/schedule-overview';
 import { formatDayMonth } from '../../../utils/format-day-month.util';
 import { type ShiftTabKey } from '../../../utils/get-shift-tabs.util';
 import { type ShiftRole } from '../../../utils/resolve-shift-role.util';
@@ -83,6 +86,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
   const [memberFilter, setMemberFilter] = useState(ALL_MEMBERS_FILTER);
   const [modal, setModal] = useState<ScheduleModal>(null);
+  const [assignSlotKey, setAssignSlotKey] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   // State lags a fast double click; the ref refuses the second one at once.
   const busyRef = useRef(false);
@@ -395,6 +399,12 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
     const assignableMembers = data.members.filter(
       (member) => member.role === 'CS',
     );
+    const assignSlot = data.canManage
+      ? (slot: ScheduleEmptySlot) => {
+          setAssignSlotKey(slot.key);
+          setModal('assign');
+        }
+      : undefined;
 
     return (
       <div
@@ -423,7 +433,10 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
             emptySlots={data.emptySlots}
             isBusy={isBusy}
             canRemind={data.mode === 'WEEK'}
-            onAssign={() => setModal('assign')}
+            onAssign={() => {
+              setAssignSlotKey(null);
+              setModal('assign');
+            }}
             onRemind={() => void handlers.current.remindEmptySlots()}
           />
         ) : null}
@@ -458,6 +471,8 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
                   today={data.today}
                   holidayByDate={holidayByDate}
                   memberFilter={filter}
+                  emptySlots={data.emptySlots}
+                  onAssignSlot={assignSlot}
                   minWidth={880}
                 />
                 <ScheduleTable
@@ -467,6 +482,8 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
                   today={data.today}
                   holidayByDate={holidayByDate}
                   memberFilter={filter}
+                  emptySlots={data.emptySlots}
+                  onAssignSlot={assignSlot}
                   minWidth={520}
                 />
               </div>
@@ -515,6 +532,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
           <ScheduleAssignModal
             key="assign-modal"
             emptySlots={data.emptySlots}
+            initialSlotKey={assignSlotKey}
             members={assignableMembers}
             isBusy={isBusy}
             onSubmit={(input) => void handlers.current.assign(input)}

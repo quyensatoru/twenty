@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ScheduleItem } from '../../../../../types/schedule-overview';
+import {
+  type ScheduleEmptySlot,
+  type ScheduleItem,
+} from '../../../../../types/schedule-overview';
 import {
   buildMemberHoursBars,
   buildMonthWeeks,
   countMissingSeats,
   filterScheduleItems,
+  findItemEmptySlot,
   formatDayMonthTime,
   readLeadTime,
   readScheduleItemTone,
@@ -135,5 +139,66 @@ describe('month helpers', () => {
         { missingCount: 1 },
       ] as Parameters<typeof countMissingSeats>[0]),
     ).toBe(3);
+  });
+});
+
+describe('findItemEmptySlot', () => {
+  const slot = (overrides: Partial<ScheduleEmptySlot>): ScheduleEmptySlot => ({
+    key: 'template-morning|2026-12-16|slot',
+    shiftTemplateId: 'template-morning',
+    date: '2026-12-16',
+    templateName: 'Sáng',
+    templateCode: 'SAE-TT-TR',
+    startTime: '09:00',
+    endTime: '14:00',
+    missingCount: 1,
+    openShiftId: null,
+    isCancelled: false,
+    ...overrides,
+  });
+  const wholeSeat = slot({});
+  const openPiece = slot({
+    key: 'shift-open|09:00',
+    openShiftId: 'shift-open',
+  });
+  const find = (overrides: Partial<ScheduleItem>) =>
+    findItemEmptySlot({
+      item: item({
+        memberId: null,
+        memberName: null,
+        startTime: '09:00',
+        endTime: '14:00',
+        ...overrides,
+      }),
+      shiftTemplateId: 'template-morning',
+      date: '2026-12-16',
+      emptySlots: [wholeSeat, openPiece],
+    });
+
+  it('maps an Empty seat to the whole-seat slot', () => {
+    expect(find({ state: 'EMPTY', shiftId: null })).toBe(wholeSeat);
+  });
+
+  it('maps an Open row to its own open piece', () => {
+    expect(find({ state: 'OPEN', shiftId: 'shift-open' })).toBe(openPiece);
+  });
+
+  it('maps a freed piece to the open piece of its row', () => {
+    expect(
+      find({ state: 'EMPTY', shiftId: null, key: 'shift-open|freed|09:00' }),
+    ).toBe(openPiece);
+  });
+
+  it('gives no slot for a held, optional or started cell', () => {
+    expect(find({ state: 'UPCOMING' })).toBeNull();
+    expect(find({ state: 'OPTIONAL', shiftId: null })).toBeNull();
+    expect(
+      findItemEmptySlot({
+        item: item({ state: 'EMPTY', shiftId: null }),
+        shiftTemplateId: 'template-morning',
+        date: '2026-12-15',
+        emptySlots: [wholeSeat],
+      }),
+    ).toBeNull();
   });
 });

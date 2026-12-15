@@ -18,6 +18,7 @@ export type ScheduleAssignInput = {
 
 type ScheduleAssignModalProps = {
   emptySlots: ScheduleEmptySlot[];
+  initialSlotKey?: string | null;
   members: ScheduleMemberOption[];
   isBusy: boolean;
   onSubmit: (input: ScheduleAssignInput) => void;
@@ -26,12 +27,15 @@ type ScheduleAssignModalProps = {
 
 export const ScheduleAssignModal = ({
   emptySlots,
+  initialSlotKey = null,
   members,
   isBusy,
   onSubmit,
   onClose,
 }: ScheduleAssignModalProps) => {
-  const [slotKey, setSlotKey] = useState(emptySlots[0]?.key ?? '');
+  const [slotKey, setSlotKey] = useState(
+    initialSlotKey ?? emptySlots[0]?.key ?? '',
+  );
   const [memberId, setMemberId] = useState(members[0]?.memberId ?? '');
   const slot = emptySlots.find((candidate) => candidate.key === slotKey);
 

@@ -131,6 +131,50 @@ export const buildMemberHoursBars = ({
   };
 };
 
+const ASSIGNABLE_ITEM_STATES: ScheduleItemState[] = ['EMPTY', 'OPEN'];
+
+// The empty slot a manager assigns by clicking an Empty or Open cell item:
+// an open piece by its row, a whole seat by template, day and window.
+export const findItemEmptySlot = ({
+  item,
+  shiftTemplateId,
+  date,
+  emptySlots,
+}: {
+  item: ScheduleItem;
+  shiftTemplateId: string | null;
+  date: string;
+  emptySlots: ScheduleEmptySlot[];
+}): ScheduleEmptySlot | null => {
+  if (
+    shiftTemplateId === null ||
+    !ASSIGNABLE_ITEM_STATES.includes(item.state)
+  ) {
+    return null;
+  }
+
+  const candidates = emptySlots.filter(
+    (slot) =>
+      slot.shiftTemplateId === shiftTemplateId &&
+      slot.date === date &&
+      slot.startTime === item.startTime &&
+      slot.endTime === item.endTime,
+  );
+
+  return (
+    candidates.find(
+      (slot) =>
+        slot.openShiftId !== null &&
+        (slot.openShiftId === item.shiftId ||
+          item.key.startsWith(`${slot.openShiftId}|`)),
+    ) ??
+    (item.shiftId === null
+      ? candidates.find((slot) => slot.openShiftId === null)
+      : undefined) ??
+    null
+  );
+};
+
 export const countMissingSeats = (emptySlots: ScheduleEmptySlot[]): number =>
   emptySlots.reduce((total, slot) => total + slot.missingCount, 0);
 

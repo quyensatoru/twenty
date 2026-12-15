@@ -1,6 +1,7 @@
 import { t } from 'twenty-sdk/front-component';
 
 import {
+  type ScheduleEmptySlot,
   type ScheduleHoliday,
   type ScheduleItem,
   type ScheduleTable as ScheduleTableData,
@@ -21,6 +22,7 @@ import {
 } from './schedule-layout';
 import {
   filterScheduleItems,
+  findItemEmptySlot,
   readScheduleItemTone,
   type ScheduleTone,
 } from './utils/schedule-view.util';
@@ -132,6 +134,8 @@ type ScheduleTableProps = {
   holidayByDate: Map<string, ScheduleHoliday>;
   memberFilter: string | null;
   minWidth: number;
+  emptySlots?: ScheduleEmptySlot[];
+  onAssignSlot?: (slot: ScheduleEmptySlot) => void;
 };
 
 export const ScheduleTable = ({
@@ -142,6 +146,8 @@ export const ScheduleTable = ({
   holidayByDate,
   memberFilter,
   minWidth,
+  emptySlots = [],
+  onAssignSlot,
 }: ScheduleTableProps) => (
   <section style={{ ...SCHEDULE_CARD_STYLE, overflow: 'hidden' }}>
     <div
@@ -273,9 +279,39 @@ export const ScheduleTable = ({
                     style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
                   >
                     {filterScheduleItems(cell.items, memberFilter).map(
-                      (item) => (
-                        <ScheduleItemBox key={item.key} item={item} />
-                      ),
+                      (item) => {
+                        const slot =
+                          onAssignSlot === undefined
+                            ? null
+                            : findItemEmptySlot({
+                                item,
+                                shiftTemplateId: row.templateId,
+                                date: cell.date,
+                                emptySlots,
+                              });
+
+                        return slot === null ? (
+                          <ScheduleItemBox key={item.key} item={item} />
+                        ) : (
+                          <button
+                            key={item.key}
+                            type="button"
+                            title={t('Assign CS')}
+                            onClick={() => onAssignSlot?.(slot)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              cursor: 'pointer',
+                              fontFamily: 'inherit',
+                              padding: 0,
+                              textAlign: 'left',
+                              width: '100%',
+                            }}
+                          >
+                            <ScheduleItemBox item={item} />
+                          </button>
+                        );
+                      },
                     )}
                   </div>
                 </td>
