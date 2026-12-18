@@ -705,3 +705,6 @@ export const CS_SHIFT_PAGE_LAYOUT_WIDGET_UID =
 export const CS_SHIFT_FRONT_COMPONENT_UID =
   '43be1b64-a597-486a-a81a-fdc7fba9c7ac';
 export const CS_SHIFT_NAV_ITEM_UID = 'db7d6a04-1b4e-4de8-81d3-4e8d5011ac45';
+// Owned by the customer-support app, which must be installed first.
+export const CUSTOMER_SUPPORT_FOLDER_NAV_ITEM_UID =
+  '8b813dd2-9ef7-48b6-86c0-14501e6bc6e8';
