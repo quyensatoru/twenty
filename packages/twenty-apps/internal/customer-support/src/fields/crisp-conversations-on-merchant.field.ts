@@ -12,7 +12,7 @@ export default defineField({
   objectUniversalIdentifier: MERCHANT_OBJECT_UID,
   type: FieldType.RELATION,
   name: 'crispConversations',
-  label: 'Crisp conversations',
+  label: 'Chatwoot conversations',
   description: 'Support chats of this merchant',
   icon: 'IconMessage',
   isNullable: true,

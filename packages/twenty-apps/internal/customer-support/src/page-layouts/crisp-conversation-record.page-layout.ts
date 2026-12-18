@@ -17,7 +17,7 @@ import {
 // declared record page over its own side-effect one.
 export default definePageLayout({
   universalIdentifier: CRISP_CONVERSATION_RECORD_PAGE_LAYOUT_UID,
-  name: 'Crisp Conversation Record Page',
+  name: 'Chatwoot Conversation Record Page',
   type: PageLayoutType.RECORD_PAGE,
   objectUniversalIdentifier: CRISP_CONVERSATION_OBJECT_UID,
   tabs: [

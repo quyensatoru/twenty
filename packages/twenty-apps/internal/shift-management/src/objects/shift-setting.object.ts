@@ -241,7 +241,7 @@ export default defineObject({
         SHIFT_SETTING_REQUIRE_CRISP_NOTE_ON_CHECK_OUT_FIELD_UID,
       type: FieldType.BOOLEAN,
       name: 'requireCrispNoteOnCheckOut',
-      label: 'Require Crisp note on check-out',
+      label: 'Require Chatwoot note on check-out',
       description: 'Empty uses the code default',
       icon: 'IconToggleRight',
       isNullable: true,

@@ -277,7 +277,7 @@ describe('performCheckOut', () => {
     expect(await checkOut({ crispNotesConfirmed: false })).toMatchObject({
       success: false,
       error:
-        'Confirm that you have noted your open Crisp conversations before checking out.',
+        'Confirm that you have noted your open Chatwoot conversations before checking out.',
     });
     expect(mutations).toEqual([]);
   });

@@ -21,6 +21,7 @@ import { fetchShiftSettingRow } from './utils/fetch-shift-setting-row.util';
 import { isLogicFunctionHttpResponse } from './utils/http-response.util';
 import { listAllPages } from './utils/list-all-pages.util';
 import { listShiftsByIds } from './utils/list-shifts-by-ids.util';
+import { listWaitingNow } from './utils/list-waiting-customers.util';
 import { readShiftAccess } from './utils/read-shift-access.util';
 
 type QueryParameters = Record<string, string | undefined>;
@@ -45,25 +46,6 @@ const listPeriodWaits = ({
       and: [
         { customerMessageAt: { gte: startsAt } },
         { customerMessageAt: { lt: endsAt } },
-        ...(appName === null ? [] : [{ appName: { eq: appName } }]),
-      ],
-    },
-    orderBy: [{ customerMessageAt: 'AscNullsLast' }, { id: 'AscNullsLast' }],
-    selection: CRISP_RESPONSE_WAIT_SELECTION,
-  });
-
-const listWaitingNow = (
-  client: ApiClient,
-  appName: string | null,
-): Promise<CrispResponseWaitRow[]> =>
-  listAllPages<CrispResponseWaitRow>({
-    client,
-    queryName: 'crispResponseWaits',
-    filter: {
-      and: [
-        { level: { eq: 'PENDING' } },
-        { endedAt: { is: 'NULL' } },
-        { ignoredAt: { is: 'NULL' } },
         ...(appName === null ? [] : [{ appName: { eq: appName } }]),
       ],
     },

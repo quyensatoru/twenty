@@ -183,7 +183,7 @@ const ShopifyReviewImport = () => {
     >
       <span style={{ fontWeight: BC_TOKENS.fontWeightMedium }}>{t('Shopify reviews')}</span>
       <span style={{ color: BC_TOKENS.textSecondary, fontSize: BC_TOKENS.fontSizeSm }}>
-        {t('Shopify App Store review emails that reach Crisp are recorded on the VIP client automatically, and a review of 2 stars or less opens a task for the PIC. Import once to pick up the emails received before.')}
+        {t('Shopify App Store review emails that reach Chatwoot are recorded on the VIP client automatically, and a review of 2 stars or less opens a task for the PIC. Import once to pick up the emails received before.')}
       </span>
       <div>
         <Button
@@ -245,7 +245,7 @@ export const SettingsIntegrationsTab = ({
           value={`${Math.round(integrations.aiIssueThreshold * 100)}%`}
         />
         <Row
-          label={t('Client confirmation in Crisp')}
+          label={t('Client confirmation in Chatwoot')}
           value={
             !integrations.isCustomerConfirmEnabled
               ? t('Off')

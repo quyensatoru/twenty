@@ -25,7 +25,6 @@ import {
   CrispRulesCard,
   CrispSummaryCards,
   CrispToolbar,
-  CrispWaitingBanner,
 } from './crisp-sections';
 import {
   CrispMemberTable,
@@ -36,7 +35,7 @@ import { CrispWaitLists } from './crisp-wait-lists';
 import { readWeekMonth } from './utils/crisp-view.util';
 
 const DAYS_PER_WEEK = 7;
-// Keeps the waiting banner and the live cell close to now.
+// Keeps the live cell close to now.
 const REFRESH_INTERVAL_MS = 60_000;
 
 type CrispQuery = { weekStart: string; app: string };
@@ -359,13 +358,6 @@ export const CrispScreen = () => {
         onCurrent={() => handlers.current.showCurrentWeek()}
         onApp={(app) => handlers.current.selectApp(app)}
       />
-      {overview.waiting.length === 0 ? null : (
-        <CrispWaitingBanner
-          key="waiting"
-          waiting={overview.waiting}
-          verySlowReplyMinutes={verySlowReplyMinutes}
-        />
-      )}
       <CrispSummaryCards overview={overview} />
       <div
         style={{

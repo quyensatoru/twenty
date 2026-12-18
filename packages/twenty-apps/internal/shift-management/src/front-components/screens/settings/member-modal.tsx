@@ -171,11 +171,11 @@ export const MemberModal = ({
         />
       </ShiftField>
       <ShiftField
-        label={t('Name on Crisp')}
-        hint={t('The operator name shown on Crisp, the same on all 4 websites')}
+        label={t('Name on Chatwoot')}
+        hint={t('The operator name shown on Chatwoot, the same on all 4 websites')}
       >
         <ShiftTextInput
-          ariaLabel={t('Name on Crisp')}
+          ariaLabel={t('Name on Chatwoot')}
           value={form.crispName}
           onChange={(value) =>
             setForm((current) => ({ ...current, crispName: value }))

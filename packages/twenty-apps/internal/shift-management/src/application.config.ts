@@ -20,7 +20,7 @@ export default defineApplication({
   universalIdentifier: APPLICATION_UID,
   displayName: 'CS Shift',
   description:
-    'Weekly shift registration, attendance, leave and takeover requests, Crisp reply speed per shift, the monthly timesheet and Mattermost notifications for the CS team.',
+    'Weekly shift registration, attendance, leave and takeover requests, Chatwoot reply speed per shift, the monthly timesheet and Mattermost notifications for the CS team.',
   applicationVariables: {
     [MATTERMOST_BASE_URL_VARIABLE]: {
       universalIdentifier: MATTERMOST_BASE_URL_VARIABLE_UID,

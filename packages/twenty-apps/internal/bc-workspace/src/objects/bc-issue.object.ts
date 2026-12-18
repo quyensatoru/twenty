@@ -144,7 +144,7 @@ export default defineObject({
       universalIdentifier: BC_ISSUE_CUSTOMER_CONFIRMATION_FIELD_UID,
       name: 'customerConfirmation',
       label: 'Client confirmation',
-      description: 'Answer to the confirmation prompt sent in Crisp; empty when never asked',
+      description: 'Answer to the confirmation prompt sent in Chatwoot; empty when never asked',
       icon: 'IconMessageCheck',
       options: ISSUE_CUSTOMER_CONFIRMATION_OPTIONS,
     }),

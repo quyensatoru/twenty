@@ -74,7 +74,7 @@ export const MyShiftCheckOutPanel = ({
     </span>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <span style={MY_SHIFT_LABEL_STYLE}>
-        {t('Your Crisp conversations still open in this shift ({count})', {
+        {t('Your Chatwoot conversations still open in this shift ({count})', {
           count: conversations.length,
         })}
       </span>
@@ -146,11 +146,11 @@ export const MyShiftCheckOutPanel = ({
     <div style={{ alignItems: 'center', display: 'flex', gap: 10 }}>
       <ShiftCheckbox
         checked={isNoted}
-        ariaLabel={t('I have noted the pending conversations in Crisp')}
+        ariaLabel={t('I have noted the pending conversations in Chatwoot')}
         onChange={onToggleNoted}
       />
       <span onClick={onToggleNoted} style={{ cursor: 'pointer' }}>
-        {t('I have noted the pending conversations in Crisp')}
+        {t('I have noted the pending conversations in Chatwoot')}
       </span>
     </div>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

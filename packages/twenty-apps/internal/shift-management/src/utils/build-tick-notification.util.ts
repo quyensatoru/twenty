@@ -102,7 +102,7 @@ export const buildShiftTickNotification = ({
         member: {
           kind: 'CHECK_OUT_REMINDER',
           title: `Ca ${label} sắp kết thúc`,
-          body: `Còn ${Math.max(0, minutesBetween(now.toISOString(), endsAt))} phút. Note các conversation còn tồn vào Crisp rồi check-out.`,
+          body: `Còn ${Math.max(0, minutesBetween(now.toISOString(), endsAt))} phút. Note các conversation còn tồn vào Chatwoot rồi check-out.`,
           link: myShiftLink(shift),
         },
         managers: null,

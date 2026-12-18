@@ -3,12 +3,10 @@ import { IconChevronLeft, IconChevronRight } from 'twenty-ui/icon';
 
 import {
   type CrispOverview,
-  type CrispWaitingCustomer,
   type CrispWaitView,
 } from '../../../types/crisp-overview';
 import { formatDayMonth } from '../../../utils/format-day-month.util';
 import { ShiftButton } from '../../components/shift-button';
-import { ShiftExternalLink } from '../../components/shift-external-link';
 import { ShiftSelect } from '../../components/shift-select';
 import { ShiftStatCard } from '../../components/shift-stat-card';
 import { SHIFT_TOKENS } from '../../components/shift-tokens';
@@ -18,7 +16,6 @@ import {
   readAppLabel,
 } from '../../utils/app-label.util';
 import { MyShiftChip } from '../my-shift/my-shift-layout';
-import { readStoreLabel } from '../my-shift/utils/my-shift-view.util';
 import { readDayHeading } from '../register/register-labels';
 import { getIsoWeekNumber } from '../register/utils/registration-status.util';
 import { formatDayMonthTime } from '../schedule/utils/schedule-view.util';
@@ -86,7 +83,7 @@ export const CrispToolbar = ({
       }}
     >
       <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
-        {t('Crisp reply speed')}
+        {t('Chatwoot reply speed')}
       </h1>
       <span style={{ color: SHIFT_TOKENS.textSecondary, fontSize: 14 }}>
         {`${t('Week {weekNumber}', { weekNumber: getIsoWeekNumber(weekStart) })} · ${formatDayMonth(weekStart)} – ${formatDayMonth(weekEnd)}`}
@@ -125,8 +122,8 @@ export const CrispToolbar = ({
       </div>
       <span style={{ color: SHIFT_TOKENS.textSecondary, fontSize: 12 }}>
         {overview.crispSyncedAt === null
-          ? t('Synced from Crisp every 5 minutes · not synced yet')
-          : t('Synced from Crisp every 5 minutes · last {time}', {
+          ? t('Synced from Chatwoot every 5 minutes · not synced yet')
+          : t('Synced from Chatwoot every 5 minutes · last {time}', {
               time: formatDayMonthTime(overview.crispSyncedAt),
             })}
       </span>
@@ -155,94 +152,6 @@ export const CrispToolbar = ({
     </div>
   );
 };
-
-type CrispWaitingBannerProps = {
-  waiting: CrispWaitingCustomer[];
-  verySlowReplyMinutes: number;
-};
-
-// Spec 7.2: red while a customer waits, one line per waiting conversation.
-export const CrispWaitingBanner = ({
-  waiting,
-  verySlowReplyMinutes,
-}: CrispWaitingBannerProps) => (
-  <div
-    style={{
-      background: SHIFT_TOKENS.redSoft,
-      borderRadius: SHIFT_TOKENS.radius,
-      color: SHIFT_TOKENS.redText,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 8,
-      padding: '10px 14px',
-    }}
-  >
-    {waiting.map((customer, index) => (
-      <div
-        key={customer.id}
-        style={{
-          alignItems: 'center',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 10,
-        }}
-      >
-        <span
-          style={{
-            background: SHIFT_TOKENS.red,
-            borderRadius: '50%',
-            boxShadow: `0 0 0 3px ${SHIFT_TOKENS.redSoft}`,
-            flexShrink: 0,
-            height: 8,
-            width: 8,
-          }}
-        />
-        <span style={{ fontWeight: 600 }}>
-          {t('A customer has been waiting {minutes} min', {
-            minutes: customer.waitedMinutes,
-          })}
-        </span>
-        <span>
-          {[
-            readStoreLabel(customer.shopDomain, customer.appName),
-            readAppLabel(customer.appName),
-            readWaitShiftLabel(customer),
-            readWaitMemberNames(customer),
-          ].join(' · ')}
-        </span>
-        <div style={{ flex: 1 }} />
-        {index === 0 ? (
-          <span
-            key={
-              customer.waitedMinutes < verySlowReplyMinutes
-                ? 'alert-ahead'
-                : 'alert-passed'
-            }
-            style={{ fontSize: 12 }}
-          >
-            {customer.waitedMinutes < verySlowReplyMinutes
-              ? t(
-                  'At {minutes} min Mattermost alerts the CS and the managers',
-                  {
-                    minutes: verySlowReplyMinutes,
-                  },
-                )
-              : t('Past the {minutes} min Mattermost alert', {
-                  minutes: verySlowReplyMinutes,
-                })}
-          </span>
-        ) : null}
-        {customer.crispUrl === null ? null : (
-          <ShiftExternalLink
-            key="open"
-            href={customer.crispUrl}
-            label={t('Open on Crisp')}
-          />
-        )}
-      </div>
-    ))}
-  </div>
-);
 
 type CrispSummaryCardsProps = { overview: CrispOverview };
 
@@ -350,7 +259,7 @@ export const CrispRulesCard = ({ overview }: CrispRulesCardProps) => (
     >
       <li>
         {t(
-          'Messages from all 4 Crisp websites are pooled, then assigned by shift.',
+          'Messages from all 4 Chatwoot websites are pooled, then assigned by shift.',
         )}
       </li>
       <li>

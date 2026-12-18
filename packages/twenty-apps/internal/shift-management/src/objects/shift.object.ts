@@ -359,9 +359,9 @@ export default defineObject({
       universalIdentifier: SHIFT_CRISP_NOTES_CONFIRMED_FIELD_UID,
       type: FieldType.BOOLEAN,
       name: 'crispNotesConfirmed',
-      label: 'Crisp notes confirmed',
+      label: 'Chatwoot notes confirmed',
       description:
-        'Member confirmed their pending Crisp conversations at check-out',
+        'Member confirmed their pending Chatwoot conversations at check-out',
       icon: 'IconChecks',
       isNullable: false,
       defaultValue: false,

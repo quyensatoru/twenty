@@ -303,7 +303,7 @@ export const ConversationThreadPanel = ({
                 href={crispUrl}
                 icon={<IconExternalLink size={15} />}
               >
-                {t('Open in Crisp')}
+                {t('Open conversation')}
               </InboxButton>
             )}
             {headerActions}

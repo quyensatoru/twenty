@@ -81,7 +81,7 @@ export const SupportInbox = () => {
           days === undefined
             ? t('Sync started. New chats appear here in a moment.')
             : t(
-                'Importing the last {days} days from Crisp in the background.',
+                'Importing the last {days} days from Chatwoot in the background.',
                 {
                   days,
                 },

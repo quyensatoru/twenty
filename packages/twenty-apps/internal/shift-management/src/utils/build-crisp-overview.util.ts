@@ -102,6 +102,77 @@ const isAttributedShift = (
   memberId: string;
 } => shift.memberId !== null && !NON_ATTRIBUTED_STATUSES.includes(shift.status);
 
+export const toCrispWaitView = ({
+  wait,
+  shiftById,
+  memberNameById,
+}: {
+  wait: CrispResponseWaitRow;
+  shiftById: Map<string, CrispShiftRow>;
+  memberNameById: Map<string, string | null>;
+}): CrispWaitView => ({
+  id: wait.id,
+  appName: wait.appName,
+  shopDomain: wait.shopDomain,
+  customerMessageAt: wait.customerMessageAt,
+  endedAt: wait.endedAt,
+  endedBy: wait.endedBy,
+  waitMinutes: wait.waitMinutes,
+  level: wait.level,
+  isOutsideShift: wait.isOutsideShift,
+  members: (wait.memberIds ?? []).map((memberId) => ({
+    memberId,
+    name: memberNameById.get(memberId) ?? null,
+  })),
+  shifts: (wait.shiftIds ?? []).flatMap((shiftId) => {
+    const shift = shiftById.get(shiftId);
+
+    return shift === undefined
+      ? []
+      : [
+          {
+            id: shift.id,
+            date: shift.date,
+            memberId: shift.memberId,
+            templateName: shift.templateName,
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+          },
+        ];
+  }),
+  crispUrl: buildCrispConversationUrl(wait),
+});
+
+export type CrispWaitingCustomer = CrispWaitView & { waitedMinutes: number };
+
+// An outside-shift wait is nobody's and never alerts, so it is left out.
+export const buildWaitingCustomers = ({
+  waitingNow,
+  shiftById,
+  memberNameById,
+  now,
+}: {
+  waitingNow: CrispResponseWaitRow[];
+  shiftById: Map<string, CrispShiftRow>;
+  memberNameById: Map<string, string | null>;
+  now: Date;
+}): CrispWaitingCustomer[] =>
+  waitingNow
+    .filter(
+      (wait) =>
+        wait.ignoredAt === null &&
+        !wait.isOutsideShift &&
+        wait.customerMessageAt !== null,
+    )
+    .map((wait) => ({
+      ...toCrispWaitView({ wait, shiftById, memberNameById }),
+      waitedMinutes: Math.max(
+        0,
+        minutesBetween(wait.customerMessageAt ?? '', now.toISOString()),
+      ),
+    }))
+    .sort((left, right) => right.waitedMinutes - left.waitedMinutes);
+
 // The Crisp screen of one week or month (spec 7.2). A wait a manager excluded
 // counts nowhere; an outside-shift wait only in its own list and grid row.
 export const buildCrispOverview = ({
@@ -129,35 +200,8 @@ export const buildCrispOverview = ({
     memberId,
     name: memberNameById.get(memberId) ?? null,
   });
-  const toView = (wait: CrispResponseWaitRow): CrispWaitView => ({
-    id: wait.id,
-    appName: wait.appName,
-    shopDomain: wait.shopDomain,
-    customerMessageAt: wait.customerMessageAt,
-    endedAt: wait.endedAt,
-    endedBy: wait.endedBy,
-    waitMinutes: wait.waitMinutes,
-    level: wait.level,
-    isOutsideShift: wait.isOutsideShift,
-    members: (wait.memberIds ?? []).map(toPerson),
-    shifts: (wait.shiftIds ?? []).flatMap((shiftId) => {
-      const shift = shiftById.get(shiftId);
-
-      return shift === undefined
-        ? []
-        : [
-            {
-              id: shift.id,
-              date: shift.date,
-              memberId: shift.memberId,
-              templateName: shift.templateName,
-              startTime: shift.startTime,
-              endTime: shift.endTime,
-            },
-          ];
-    }),
-    crispUrl: buildCrispConversationUrl(wait),
-  });
+  const toView = (wait: CrispResponseWaitRow): CrispWaitView =>
+    toCrispWaitView({ wait, shiftById, memberNameById });
 
   const counted = waits.filter((wait) => wait.ignoredAt === null);
   const inShift = counted.filter((wait) => !wait.isOutsideShift);
@@ -283,21 +327,11 @@ export const buildCrispOverview = ({
       .sort(byNewest)
       .map(toView),
     outsideShiftWaits: [...outsideShift].sort(byNewest).map(toView),
-    // An outside-shift wait is nobody's and never alerts: no banner line.
-    waiting: waitingNow
-      .filter(
-        (wait) =>
-          wait.ignoredAt === null &&
-          !wait.isOutsideShift &&
-          wait.customerMessageAt !== null,
-      )
-      .map((wait) => ({
-        ...toView(wait),
-        waitedMinutes: Math.max(
-          0,
-          minutesBetween(wait.customerMessageAt ?? '', now.toISOString()),
-        ),
-      }))
-      .sort((left, right) => right.waitedMinutes - left.waitedMinutes),
+    waiting: buildWaitingCustomers({
+      waitingNow,
+      shiftById,
+      memberNameById,
+      now,
+    }),
   };
 };

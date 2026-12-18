@@ -91,11 +91,11 @@ const PATTERNS: Pattern[] = [
   },
   {
     pattern: /^Crisp message from the client$/,
-    render: (_match, t) => t('Crisp message from the client'),
+    render: (_match, t) => t('Chatwoot message from the client'),
   },
   {
     pattern: /^Crisp message from (.*)$/,
-    render: (match, t) => t('Crisp message from {name}', { name: match[1] }),
+    render: (match, t) => t('Chatwoot message from {name}', { name: match[1] }),
   },
   {
     pattern: /^Follow up on issue: (.*)$/s,

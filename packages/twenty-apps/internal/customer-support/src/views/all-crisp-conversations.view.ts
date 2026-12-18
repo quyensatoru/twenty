@@ -66,7 +66,7 @@ const COLUMNS = [
 
 export default defineView({
   universalIdentifier: ALL_CRISP_CONVERSATIONS_VIEW_UID,
-  name: 'Crisp conversations',
+  name: 'Chatwoot conversations',
   objectUniversalIdentifier: CRISP_CONVERSATION_OBJECT_UID,
   type: ViewType.TABLE,
   icon: 'IconMessage',

@@ -205,7 +205,7 @@ export const CustomerDetailsPanel = ({
             }}
           >
             <QuickAction
-              label={t('Crisp')}
+              label={t('Chat')}
               icon={<IconExternalLink size={16} />}
               href={
                 conversation.websiteId === null ||

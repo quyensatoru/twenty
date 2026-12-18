@@ -164,7 +164,7 @@ const AppsSection = ({
                     style={{ alignItems: 'center', color: BC_TOKENS.accent, display: 'inline-flex', flexShrink: 0, gap: spacing(1) }}
                   >
                     <IconExternalLink size={12} />
-                    {t('Open in Crisp')}
+                    {t('Open conversation')}
                   </a>
                 )}
                 {app.chat.preview !== null && (
@@ -200,7 +200,7 @@ const AppsSection = ({
           </BcNewTabLink>
           {chat.crispUrl !== null && (
             <BcNewTabLink href={chat.crispUrl} startIcon={<IconExternalLink size={12} />}>
-              {t('Open in Crisp')}
+              {t('Open conversation')}
             </BcNewTabLink>
           )}
           {chat.preview !== null && (

@@ -58,8 +58,8 @@ export const ReviewsToolbar = ({
     <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('Reviews')}</h1>
     <span style={{ color: SHIFT_TOKENS.textSecondary, fontSize: 12 }}>
       {overview.syncedAt === null
-        ? t('Read from the Shopify review emails in Crisp · not synced yet')
-        : t('Read from the Shopify review emails in Crisp · last {time}', {
+        ? t('Read from the Shopify review emails in Chatwoot · not synced yet')
+        : t('Read from the Shopify review emails in Chatwoot · last {time}', {
             time: formatDayMonthTime(overview.syncedAt),
           })}
     </span>

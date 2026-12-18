@@ -374,7 +374,7 @@ export const ConversationThreadPanel = ({
                   href={crispUrl}
                   icon={<IconExternalLink size={15} />}
                 >
-                  {t('Open in Crisp')}
+                  {t('Open conversation')}
                 </InboxButton>
               )}
               {headerActions}
@@ -577,7 +577,7 @@ export const ConversationThreadPanel = ({
                   }}
                 >
                   {t(
-                    'Read-only mirror. Reply from Crisp so the customer sees it.',
+                    'Read-only mirror. Reply from Chatwoot so the customer sees it.',
                   )}
                 </span>
               </div>
@@ -589,7 +589,7 @@ export const ConversationThreadPanel = ({
                   href={crispUrl}
                   trailingIcon={<IconExternalLink size={12} />}
                 >
-                  {t('Reply in Crisp')}
+                  {t('Open conversation')}
                 </InboxButton>
               ) : (
                 <InboxButton
@@ -597,7 +597,7 @@ export const ConversationThreadPanel = ({
                   href={crispUrl}
                   icon={<IconExternalLink size={15} />}
                 >
-                  {t('Reply in Crisp')}
+                  {t('Open conversation')}
                 </InboxButton>
               ))}
           </footer>

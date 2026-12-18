@@ -284,7 +284,7 @@ const AnalyticsBody = ({
           <BcKpiGrid minWidth={160}>
             {card(
               'bcInteractions',
-              t('Crisp, email, calls, review requests and meetings'),
+              t('Chatwoot, email, calls, review requests and meetings'),
             )}
             {card('followUpsCompleted', t('Completed follow-up tasks'))}
           </BcKpiGrid>

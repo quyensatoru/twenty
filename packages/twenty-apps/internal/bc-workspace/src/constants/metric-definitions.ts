@@ -56,7 +56,7 @@ export const METRIC_DEFINITIONS: Record<AnalyticsMetricKey, MetricText> = {
     label: 'Clients contacted',
     definition: 'Assigned clients who received BC-authored contact.',
     calculation:
-      'Distinct clients with a BC Crisp message, email or completed meeting while assigned to the BC. Calls and review requests count as interactions, CS-only replies never count.',
+      'Distinct clients with a BC Chatwoot message, email or completed meeting while assigned to the BC. Calls and review requests count as interactions, CS-only replies never count.',
     timeBasis: 'Contact date within the selected period.',
     filters:
       'Product: clients using the product. BC: contact by the selected BCs with clients they owned at the time.',
@@ -77,7 +77,7 @@ export const METRIC_DEFINITIONS: Record<AnalyticsMetricKey, MetricText> = {
     label: 'BC interactions',
     definition: 'BC-authored client contacts and logged consultations.',
     calculation:
-      'BC Crisp messages, emails, calls, review requests and completed meetings, counted once per source event and once when the same contact was logged twice in the same minute.',
+      'BC Chatwoot messages, emails, calls, review requests and completed meetings, counted once per source event and once when the same contact was logged twice in the same minute.',
     timeBasis: 'Contact date within the selected period.',
     filters:
       'Product: interactions tagged with the product, or untagged ones of clients using it. BC: interactions by the selected BCs.',

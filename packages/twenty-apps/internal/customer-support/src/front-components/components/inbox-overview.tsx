@@ -242,7 +242,7 @@ export const InboxOverview = ({
           </span>
           <span style={{ color: INBOX_TOKENS.textSecondary, fontSize: 13.5 }}>
             {t(
-              'Every Crisp chat, next to the merchant it belongs to. Pick a conversation to read it.',
+              'Every Chatwoot chat, next to the merchant it belongs to. Pick a conversation to read it.',
             )}
           </span>
         </div>
@@ -276,7 +276,7 @@ export const InboxOverview = ({
               />
               <StatCard
                 label={t('Resolved')}
-                hint={t('Closed in Crisp')}
+                hint={t('Closed in Chatwoot')}
                 value={counts?.resolved}
                 color="green"
                 icon={<IconCheck size={16} />}

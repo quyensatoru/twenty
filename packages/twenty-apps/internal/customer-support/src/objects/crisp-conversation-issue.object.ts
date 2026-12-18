@@ -11,7 +11,7 @@ export default defineObject({
   namePlural: 'crispConversationIssues',
   labelSingular: 'Conversation issue',
   labelPlural: 'Conversation issues',
-  description: 'Links a Crisp conversation to an issue',
+  description: 'Links a Chatwoot conversation to an issue',
   icon: 'IconLink',
   labelIdentifierFieldMetadataUniversalIdentifier:
     getSystemFieldUniversalIdentifier({

@@ -132,9 +132,9 @@ export const ConversationListPanel = ({
             </span>
             <span style={{ color: INBOX_TOKENS.textTertiary, fontSize: 11.5 }}>
               {isSyncing
-                ? t('Syncing with Crisp…')
+                ? t('Syncing with Chatwoot…')
                 : lastSyncedAt === null
-                  ? t('Live from Crisp')
+                  ? t('Live from Chatwoot')
                   : t('Live · checked {time}', {
                       time: formatRelativeTime(lastSyncedAt),
                     })}

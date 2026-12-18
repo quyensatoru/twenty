@@ -15,7 +15,7 @@ export default defineField({
   objectUniversalIdentifier: ISSUE_OBJECT_UID,
   type: FieldType.RELATION,
   name: 'crispConversations',
-  label: 'Crisp conversations',
+  label: 'Chatwoot conversations',
   description: 'Support chats that reported this issue',
   icon: 'IconMessage',
   isNullable: true,

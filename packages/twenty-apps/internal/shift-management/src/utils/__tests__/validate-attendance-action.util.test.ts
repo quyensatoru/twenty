@@ -312,7 +312,7 @@ describe('validateCheckOut', () => {
     expect(checkOut({ crispNotesConfirmed: false })).toEqual({
       ok: false,
       error:
-        'Confirm that you have noted your open Crisp conversations before checking out.',
+        'Confirm that you have noted your open Chatwoot conversations before checking out.',
     });
   });
 

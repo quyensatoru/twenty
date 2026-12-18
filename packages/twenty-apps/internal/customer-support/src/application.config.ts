@@ -37,7 +37,7 @@ export default defineApplication({
   universalIdentifier: APPLICATION_UID,
   displayName: 'Customer Support',
   description:
-    'Merchant master data shared across apps, the support inbox that mirrors every Crisp chat next to the merchant it belongs to, and the plan discount codes sent to each app.',
+    'Merchant master data shared across apps, the support inbox that mirrors every Chatwoot chat next to the merchant it belongs to, and the plan discount codes sent to each app.',
   applicationVariables: {
     [CRISP_PLUGIN_IDENTIFIER_VARIABLE]: {
       universalIdentifier: CRISP_PLUGIN_IDENTIFIER_VARIABLE_UID,

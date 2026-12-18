@@ -80,8 +80,8 @@ const SettingsMemberRow = ({
       <span style={{ gridColumn: '1 / -1', display: 'flex', gap: spacing(2) }}>
         <span style={{ flex: 1 }}>
           <BcTextInput
-            ariaLabel={t('Crisp operator names of {name}', { name: member.name })}
-            placeholder={t('Crisp operator names, comma separated')}
+            ariaLabel={t('Chatwoot operator names of {name}', { name: member.name })}
+            placeholder={t('Chatwoot operator names, comma separated')}
             value={operatorNames}
             onChange={setOperatorNames}
           />
@@ -249,7 +249,7 @@ export const SettingsTeamsTab = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: spacing(3), padding: spacing(4) }}>
       <span style={{ color: BC_TOKENS.textSecondary, fontSize: BC_TOKENS.fontSizeSm }}>
-        {t('BCs see the clients they own. Managers see every client of their team, unassigned clients and the financial figures. Crisp operator names let the CRM recognize a BC’s Crisp messages as BC contact.')}
+        {t('BCs see the clients they own. Managers see every client of their team, unassigned clients and the financial figures. Chatwoot operator names let the CRM recognize a BC’s Chatwoot messages as BC contact.')}
       </span>
       <div style={{ display: 'flex', gap: spacing(2) }}>
         <span style={{ flex: 1 }}>

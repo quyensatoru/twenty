@@ -264,7 +264,7 @@ describe('check-out route', () => {
     expect(result).toMatchObject({
       success: false,
       error:
-        'Confirm that you have noted your open Crisp conversations before checking out.',
+        'Confirm that you have noted your open Chatwoot conversations before checking out.',
     });
     expect(fakeClient.mutation).not.toHaveBeenCalled();
   });

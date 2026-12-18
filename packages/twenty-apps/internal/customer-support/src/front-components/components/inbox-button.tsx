@@ -11,7 +11,7 @@ type InboxButtonProps = {
   isDisabled?: boolean;
 };
 
-// One look for buttons and external links, so "Open in Crisp" (a link) and
+// One look for buttons and external links, so "Open conversation" (a link) and
 // "Sync now" (an action) sit side by side without drifting apart.
 export const InboxButton = ({
   children,

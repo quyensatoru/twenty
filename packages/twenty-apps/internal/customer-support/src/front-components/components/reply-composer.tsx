@@ -72,7 +72,7 @@ const CrispLink = ({ crispUrl }: { crispUrl: string }) => (
     href={crispUrl}
     target="_blank"
     rel="noreferrer"
-    title={t('Open in Crisp')}
+    title={t('Open conversation')}
     style={{
       alignItems: 'center',
       borderRadius: 8,
@@ -88,7 +88,7 @@ const CrispLink = ({ crispUrl }: { crispUrl: string }) => (
     }}
   >
     <IconExternalLink size={14} />
-    {t('Crisp')}
+    {t('Open conversation')}
   </a>
 );
 
@@ -126,7 +126,7 @@ const ReadOnlyNotice = ({
     </div>
     {crispUrl !== null && isCompact && (
       <InboxButton href={crispUrl} icon={<IconExternalLink size={15} />}>
-        {t('Open in Crisp')}
+        {t('Open conversation')}
       </InboxButton>
     )}
   </>

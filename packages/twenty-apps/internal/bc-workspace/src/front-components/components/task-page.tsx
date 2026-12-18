@@ -209,7 +209,7 @@ export const TaskPage = () => {
       kpi: 'CLIENT_CONFIRMED',
       label: t('Client confirmed'),
       value: kpis?.clientConfirmedOpen,
-      caption: t('Open tasks the client confirmed in Crisp'),
+      caption: t('Open tasks the client confirmed in Chatwoot'),
       tone: 'neutral',
     },
   ];

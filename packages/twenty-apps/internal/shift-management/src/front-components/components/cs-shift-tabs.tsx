@@ -17,7 +17,7 @@ const readShiftTabLabel = (tab: ShiftTabKey): string => {
     case 'attendance':
       return t('Attendance');
     case 'crisp':
-      return t('Crisp replies');
+      return t('Chatwoot replies');
     case 'requests':
       return t('Requests');
     case 'reviews':

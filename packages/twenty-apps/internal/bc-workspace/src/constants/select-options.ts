@@ -77,7 +77,7 @@ export const TASK_OUTCOME_STATUS_OPTIONS = [
 ] as const;
 
 export const ACTIVITY_TYPE_OPTIONS = [
-  { id: '4f77877b-a857-49a5-b04f-20a7f2278c3c', value: 'CRISP_MESSAGE', label: 'Crisp message', position: 0, color: 'blue' },
+  { id: '4f77877b-a857-49a5-b04f-20a7f2278c3c', value: 'CRISP_MESSAGE', label: 'Chatwoot message', position: 0, color: 'blue' },
   { id: 'e9d87e40-096a-4480-99f2-f598f5d40d55', value: 'EMAIL', label: 'Email', position: 1, color: 'sky' },
   { id: '0a374147-607d-4065-ab94-141b3fc695b4', value: 'MEETING', label: 'Meeting', position: 2, color: 'purple' },
   { id: 'c62dfa85-dea9-4381-a260-e1c696ab3d27', value: 'CALL', label: 'Phone call', position: 3, color: 'turquoise' },

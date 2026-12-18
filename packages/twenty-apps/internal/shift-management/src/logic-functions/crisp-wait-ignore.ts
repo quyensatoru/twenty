@@ -89,7 +89,7 @@ const handler = async (
       action: 'CRISP_WAIT_IGNORE',
       entity: 'crispResponseWait',
       entityId: wait.id,
-      summary: `Excluded a ${wait.waitMinutes ?? '?'}-minute ${wait.level} Crisp wait: ${reason}`,
+      summary: `Excluded a ${wait.waitMinutes ?? '?'}-minute ${wait.level} Chatwoot wait: ${reason}`,
       oldValue: { ignoredAt: null, ignoreReason: null, level: wait.level },
       newValue: patch,
     });

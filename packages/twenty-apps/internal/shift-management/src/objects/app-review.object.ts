@@ -23,7 +23,7 @@ export default defineObject({
   labelSingular: 'App Review',
   labelPlural: 'App Reviews',
   description:
-    'A Shopify App Store review, read from the review emails that land in Crisp',
+    'A Shopify App Store review, read from the review emails that land in Chatwoot',
   icon: 'IconStar',
   isSearchable: false,
   labelIdentifierFieldMetadataUniversalIdentifier:
@@ -99,7 +99,7 @@ export default defineObject({
       type: FieldType.DATE_TIME,
       name: 'publishedAt',
       label: 'Published at',
-      description: 'When the first review email reached Crisp',
+      description: 'When the first review email reached Chatwoot',
       icon: 'IconCalendarEvent',
       isNullable: true,
     },
@@ -109,7 +109,7 @@ export default defineObject({
       name: 'lastEmailAt',
       label: 'Last email at',
       description:
-        'When the email the row was last written from reached Crisp; an older email never overwrites it',
+        'When the email the row was last written from reached Chatwoot; an older email never overwrites it',
       icon: 'IconMail',
       isNullable: true,
     },

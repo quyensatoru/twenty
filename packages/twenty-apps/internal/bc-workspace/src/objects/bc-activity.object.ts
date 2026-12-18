@@ -120,7 +120,7 @@ export default defineObject({
         name: 'externalId',
         label: 'External ID',
         description:
-          'Source event id (Crisp message, meeting, webhook) that makes imports idempotent',
+          'Source event id (Chatwoot message, meeting, webhook) that makes imports idempotent',
         icon: 'IconKey',
       }),
       isUnique: true,

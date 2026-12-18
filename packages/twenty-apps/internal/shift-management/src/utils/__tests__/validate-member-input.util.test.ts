@@ -70,7 +70,7 @@ describe('validateMemberInput', () => {
   });
 
   it('rejects identities that are not text', () => {
-    expectError({ crispName: 5 }, /crisp name must be text/i);
+    expectError({ crispName: 5 }, /chatwoot name must be text/i);
     expectError({ mattermostUserId: {} }, /mattermost user id must be text/i);
   });
 

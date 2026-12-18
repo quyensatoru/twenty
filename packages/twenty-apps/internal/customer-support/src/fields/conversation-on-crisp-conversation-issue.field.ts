@@ -18,7 +18,7 @@ export default defineField({
   type: FieldType.RELATION,
   name: 'conversation',
   label: 'Conversation',
-  description: 'The linked Crisp conversation',
+  description: 'The linked Chatwoot conversation',
   icon: 'IconMessage',
   isNullable: false,
   relationTargetObjectMetadataUniversalIdentifier:

@@ -93,9 +93,9 @@ export const sendWaitAlerts = async ({
       kind: CRISP_WAIT_ALERT_KIND,
       title: `Khách chờ trả lời quá ${settings.verySlowReplyMinutes} phút`,
       body: [
-        `${wait.appName ?? 'Crisp'} · ${wait.shopDomain ?? 'Chưa rõ store'}`,
+        `${wait.appName ?? 'Chatwoot'} · ${wait.shopDomain ?? 'Chưa rõ store'}`,
         `Khách nhắn lúc ${formatIctDateTime(new Date(wait.customerMessageAt))}, đã chờ ${minutesBetween(wait.customerMessageAt, now.toISOString())} phút.`,
-        ...(crispUrl === null ? [] : [`Mở trên Crisp: ${crispUrl}`]),
+        ...(crispUrl === null ? [] : [`Mở hội thoại: ${crispUrl}`]),
       ].join('\n'),
       link: '#tab=crisp',
       includeCtvGroup: false,

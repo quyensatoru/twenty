@@ -6,10 +6,13 @@ import {
   CS_SHIFT_NOTIFICATIONS_MARK_READ_ROUTE_PATH,
   CS_SHIFT_NOTIFICATIONS_ROUTE_PATH,
 } from '../../constants/route-paths';
+import { SHIFT_SETTING_DEFAULTS } from '../../constants/shift-setting-defaults';
+import { type CrispWaitingCustomer } from '../../types/crisp-overview';
 import { type ShiftNotificationBellEntry } from '../../types/shift-notification-bell-entry';
 import { formatIctDateTime } from '../../utils/format-ict-date-time.util';
 import { getAppRoute, postAppRoute } from '../utils/post-app-route.util';
 import { readErrorText } from '../utils/read-error-text.util';
+import { NotificationBellWaitingList } from './notification-bell-waiting-list';
 import { SHIFT_TOKENS } from './shift-tokens';
 
 type NotificationBellProps = {
@@ -20,6 +23,8 @@ type BellResult = {
   success: true;
   notifications: ShiftNotificationBellEntry[];
   unreadCount: number;
+  waiting: CrispWaitingCustomer[];
+  thresholds: { slowReplyMinutes: number; verySlowReplyMinutes: number };
 };
 
 const REFRESH_INTERVAL_MILLISECONDS = 60_000;
@@ -32,6 +37,11 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
     ShiftNotificationBellEntry[]
   >([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [waiting, setWaiting] = useState<CrispWaitingCustomer[]>([]);
+  const [thresholds, setThresholds] = useState<BellResult['thresholds']>({
+    slowReplyMinutes: SHIFT_SETTING_DEFAULTS.slowReplyMinutes,
+    verySlowReplyMinutes: SHIFT_SETTING_DEFAULTS.verySlowReplyMinutes,
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestGeneration = useRef(0);
 
@@ -49,6 +59,8 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
 
       setNotifications(result.notifications);
       setUnreadCount(result.unreadCount);
+      setWaiting(result.waiting);
+      setThresholds(result.thresholds);
       setLoadError(null);
     } catch (error) {
       if (requestGeneration.current === generation) {
@@ -118,6 +130,8 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
     setIsOpen(!isOpen);
   };
 
+  const badgeCount = unreadCount + waiting.length;
+
   // The sandbox can keep a handler's first closure; read the latest through refs.
   const handlers = useRef({ openNotification, markAllRead, toggle });
 
@@ -128,8 +142,8 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
       <button
         type="button"
         aria-label={
-          unreadCount > 0
-            ? t('Notifications ({count} unread)', { count: unreadCount })
+          badgeCount > 0
+            ? t('Notifications ({count} unread)', { count: badgeCount })
             : t('Notifications')
         }
         title={t('Notifications')}
@@ -155,7 +169,7 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
         }}
       >
         <IconBell size={18} />
-        {unreadCount > 0 ? (
+        {badgeCount > 0 ? (
           <span
             key="unread-badge"
             aria-hidden
@@ -179,7 +193,7 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
               top: 0,
             }}
           >
-            {unreadCount > 9 ? '9+' : unreadCount}
+            {badgeCount > 9 ? '9+' : badgeCount}
           </span>
         ) : null}
       </button>
@@ -203,12 +217,12 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
               flexDirection: 'column',
               fontFamily: SHIFT_TOKENS.fontFamily,
               fontSize: 13,
-              maxHeight: 420,
+              maxHeight: 520,
               maxWidth: 'calc(100vw - 32px)',
               position: 'absolute',
               right: 0,
               top: 38,
-              width: 360,
+              width: 420,
               zIndex: 51,
             }}
           >
@@ -242,6 +256,14 @@ export const NotificationBell = ({ onOpenLink }: NotificationBellProps) => {
               ) : null}
             </div>
             <div style={{ overflowY: 'auto' }}>
+              {waiting.length > 0 ? (
+                <NotificationBellWaitingList
+                  key="bell-waiting"
+                  waiting={waiting}
+                  slowReplyMinutes={thresholds.slowReplyMinutes}
+                  verySlowReplyMinutes={thresholds.verySlowReplyMinutes}
+                />
+              ) : null}
               {loadError !== null ? (
                 <p
                   key="bell-error"

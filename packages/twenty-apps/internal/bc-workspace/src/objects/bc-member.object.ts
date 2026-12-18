@@ -46,9 +46,9 @@ export default defineObject({
     arrayField({
       universalIdentifier: BC_MEMBER_CRISP_OPERATOR_NAMES_FIELD_UID,
       name: 'crispOperatorNames',
-      label: 'Crisp operator names',
+      label: 'Chatwoot operator names',
       description:
-        'Names this person sends Crisp messages under, so their messages count as BC contact',
+        'Names this person sends Chatwoot messages under, so their messages count as BC contact',
       icon: 'IconMessageCircle',
     }),
     booleanField({

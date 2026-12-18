@@ -420,7 +420,7 @@ export const applyCustomerAnswer = async ({
       type: 'ISSUE_UPDATED',
       title:
         answer === 'CONFIRMED'
-          ? `Client confirmed the issue in Crisp: ${updated.title ?? ''}`
+          ? `Client confirmed the issue in Chatwoot: ${updated.title ?? ''}`
           : `Client said the issue needs no follow-up: ${updated.title ?? ''}`,
       direction: 'INBOUND',
       topic: 'ISSUE',
@@ -469,7 +469,7 @@ const raiseConfirmedIssueTask = async (
         action: isClosed ? 'REOPENED' : 'ESCALATED',
         from: isClosed ? task.status : task.priority,
         to: isClosed ? 'TODO' : 'HIGH',
-        note: 'Client confirmed the issue in Crisp',
+        note: 'Client confirmed the issue in Chatwoot',
         at: answeredAt,
       }),
     },

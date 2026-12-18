@@ -70,7 +70,7 @@ export const MyShiftCrispCard = ({
   onOpenTeam,
 }: MyShiftCrispCardProps) => (
   <MyShiftSideCard
-    title={t('Crisp replies this shift')}
+    title={t('Chatwoot replies this shift')}
     aside={
       <RegisterLinkButton
         label={t('See the whole team')}
@@ -156,7 +156,7 @@ export const MyShiftCrispCard = ({
                   textDecoration: 'none',
                 }}
               >
-                {t('Open Crisp')}
+                {t('Open conversation')}
               </a>
             )}
           </div>

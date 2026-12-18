@@ -340,7 +340,7 @@ export const AttendanceDrawer = ({
           key="crisp"
           style={{ color: SHIFT_TOKENS.greenText, fontSize: 12 }}
         >
-          {t('Crisp check: last reply of this shift at {time}', {
+          {t('Chatwoot check: last reply of this shift at {time}', {
             time: formatPunchTime(detail.lastCrispReplyAt, record.date),
           })}
         </span>

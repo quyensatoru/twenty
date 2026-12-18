@@ -443,7 +443,7 @@ export const RulesSection = ({
           'requireCrispNoteOnCheckOut',
           t('Require confirming open conversations were noted at check-out'),
           t(
-            'Shows the Crisp conversations of the CS still open during the shift',
+            'Shows the Chatwoot conversations of the CS still open during the shift',
           ),
           true,
         )}

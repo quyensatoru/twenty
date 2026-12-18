@@ -4,6 +4,7 @@ export type {
   CrispCellTone,
   CrispOverviewPerson,
   CrispOverviewShift,
+  CrispWaitingCustomer,
   CrispWaitView,
 } from '../utils/build-crisp-overview.util';
 
@@ -16,8 +17,6 @@ export type CrispShiftGrid = NonNullable<CrispOverviewBody['shiftGrid']>;
 export type CrispGridSlot = CrispShiftGrid['slots'][number];
 
 export type CrispGridCell = CrispGridSlot['cells'][number];
-
-export type CrispWaitingCustomer = CrispOverviewBody['waiting'][number];
 
 // GET /cs-shift/crisp
 export type CrispOverview = CrispOverviewBody & {

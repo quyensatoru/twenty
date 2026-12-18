@@ -168,7 +168,7 @@ export const handleCrispMessage = async (
     await recordActivity(client, {
       vipClientId: vipClient.id,
       type: 'CRISP_MESSAGE',
-      title: `Crisp message from ${message.senderName ?? 'BC'}`,
+      title: `Chatwoot message from ${message.senderName ?? 'BC'}`,
       summary: excerpt,
       direction: 'OUTBOUND',
       // Plan talk is what lets a later upgrade count as BC-influenced.
@@ -209,7 +209,7 @@ export const handleCrispMessage = async (
   await recordActivity(client, {
     vipClientId: vipClient.id,
     type: 'CRISP_MESSAGE',
-    title: 'Crisp message from the client',
+    title: 'Chatwoot message from the client',
     summary: excerpt,
     direction: 'INBOUND',
     isBcAuthored: false,

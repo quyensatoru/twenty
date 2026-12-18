@@ -94,7 +94,7 @@ export const MembersSection = ({
         headers={[
           t('Member'),
           t('Role'),
-          t('Name on Crisp'),
+          t('Name on Chatwoot'),
           'Mattermost',
           t('Fixed shifts'),
           ...(canEdit ? [''] : []),
@@ -142,7 +142,7 @@ export const MembersSection = ({
                 </SettingsCell>
                 <SettingsCell>
                   {member.warnings.includes('NO_CRISP_NAME') ? (
-                    <SettingsWarning key="missing" text={t('No Crisp name')} />
+                    <SettingsWarning key="missing" text={t('No Chatwoot name')} />
                   ) : (
                     <span key="name">{member.crispName ?? '—'}</span>
                   )}
@@ -186,7 +186,7 @@ export const MembersSection = ({
       </SettingsTable>
       <span style={{ color: SHIFT_TOKENS.textSecondary, fontSize: 12 }}>
         {t(
-          'One CS team for all 4 apps; each CS uses one Crisp name on all 4 websites. Workspace admins with no member row here are Admin.',
+          'One CS team for all 4 apps; each CS uses one Chatwoot name on all 4 websites. Workspace admins with no member row here are Admin.',
         )}
       </span>
     </SettingsSection>

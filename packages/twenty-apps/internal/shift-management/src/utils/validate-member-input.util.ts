@@ -47,7 +47,7 @@ export const validateMemberInput = (
   const mattermostUserId = readIdentity(candidate.mattermostUserId);
 
   if (crispName === undefined) {
-    return { ok: false, error: 'Crisp name must be text.' };
+    return { ok: false, error: 'Chatwoot name must be text.' };
   }
 
   if (mattermostUserId === undefined) {

@@ -126,7 +126,7 @@ export const ConnectionsSection = ({
       case 'NOT_SYNCED':
         return t('Not synced yet');
       case 'NO_DATA':
-        return t('No Crisp data');
+        return t('No Chatwoot data');
     }
   })();
   const crispLabel = crispState === 'SYNCING' ? t('Connected') : reviewsLabel;
@@ -146,17 +146,17 @@ export const ConnectionsSection = ({
         >
           <span style={DESCRIPTION_STYLE}>
             {t(
-              'Reviews of the 4 listings are read from the Shopify review emails that reach Crisp, on every Crisp sync. Display only.',
+              'Reviews of the 4 listings are read from the Shopify review emails that reach Chatwoot, on every Chatwoot sync. Display only.',
             )}
           </span>
         </ConnectionCard>
         <ConnectionCard
-          title="Crisp"
+          title="Chatwoot"
           status={{ label: crispLabel, tone: crispTone }}
         >
           <span style={DESCRIPTION_STYLE}>
             {t(
-              '4 websites (one per app), read from the Crisp messages the Customer Support app stores, every 5 minutes. Measures reply time per shift and counts open conversations at check-out.',
+              '4 websites (one per app), read from the Chatwoot messages the Customer Support app stores, every 5 minutes. Measures reply time per shift and counts open conversations at check-out.',
             )}
           </span>
           <span style={DESCRIPTION_STYLE}>
@@ -168,7 +168,7 @@ export const ConnectionsSection = ({
               time: formatInstant(connections.crispCursorAt),
             })}
             <br />
-            {t('Newest Crisp message: {time}', {
+            {t('Newest Chatwoot message: {time}', {
               time: formatInstant(connections.lastCrispDataAt),
             })}
           </span>

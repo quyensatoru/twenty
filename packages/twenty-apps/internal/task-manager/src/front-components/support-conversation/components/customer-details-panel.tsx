@@ -240,7 +240,7 @@ export const CustomerDetailsPanel = ({
             isDisabled={crispUrl === undefined}
             icon={<IconExternalLink size={13} />}
           >
-            {t('Open in Crisp')}
+            {t('Open conversation')}
           </InboxButton>
           <InboxButton
             size="small"
@@ -544,7 +544,7 @@ export const CustomerDetailsPanel = ({
             }}
           >
             <QuickAction
-              label={t('Crisp')}
+              label={t('Chat')}
               icon={<IconExternalLink size={16} />}
               href={
                 conversation.websiteId === null ||

@@ -46,7 +46,7 @@ export default defineApplication({
   universalIdentifier: APPLICATION_UID,
   displayName: 'BC Workspace',
   description:
-    'VIP client dashboard, balanced analytics and personal task management for Business Consultants, with AI issue detection from Crisp and usage-based upsell tasks.',
+    'VIP client dashboard, balanced analytics and personal task management for Business Consultants, with AI issue detection from Chatwoot and usage-based upsell tasks.',
   applicationVariables: {
     [INGEST_SECRET_VARIABLE]: {
       universalIdentifier: INGEST_SECRET_VARIABLE_UID,
@@ -66,7 +66,7 @@ export default defineApplication({
       universalIdentifier: AI_ISSUE_DETECTION_ENABLED_VARIABLE_UID,
       label: 'AI issue detection',
       description:
-        'Whether customer Crisp messages of VIP clients are classified by AI to open issues and tasks automatically.',
+        'Whether customer Chatwoot messages of VIP clients are classified by AI to open issues and tasks automatically.',
       type: FieldType.BOOLEAN,
       value: true,
     },
@@ -150,14 +150,14 @@ export default defineApplication({
       universalIdentifier: CUSTOMER_CONFIRM_ENABLED_VARIABLE_UID,
       label: 'Ask clients to confirm issues',
       description:
-        'Whether an AI-detected issue sends the client a Yes/No prompt in Crisp; Yes raises the task to High.',
+        'Whether an AI-detected issue sends the client a Yes/No prompt in Chatwoot; Yes raises the task to High.',
       type: FieldType.BOOLEAN,
       value: false,
     },
     [CUSTOMER_CONFIRM_COOLDOWN_HOURS_VARIABLE]: {
       universalIdentifier: CUSTOMER_CONFIRM_COOLDOWN_HOURS_VARIABLE_UID,
       label: 'Confirmation prompt cooldown (hours)',
-      description: 'Minimum hours between two confirmation prompts in one Crisp conversation.',
+      description: 'Minimum hours between two confirmation prompts in one Chatwoot conversation.',
       value: '6',
     },
     [CUSTOMER_CONFIRM_MAX_AGE_MINUTES_VARIABLE]: {

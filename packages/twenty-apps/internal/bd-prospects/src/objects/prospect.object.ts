@@ -90,7 +90,7 @@ export default defineObject({
       universalIdentifier: PROSPECT_CRISP_CHAT_FIELD_UID,
       type: FieldType.LINKS,
       name: 'crispChat',
-      label: 'Crisp Chat',
+      label: 'Chatwoot Chat',
       description:
         'Links opening this prospect’s merchant conversations in Support Inbox, updated when conversations change.',
       icon: 'IconMessage',
@@ -110,7 +110,7 @@ export default defineObject({
       universalIdentifier: PROSPECT_CRISP_CHECKED_AT_FIELD_UID,
       type: FieldType.DATE_TIME,
       name: 'crispCheckedAt',
-      label: 'Crisp checked at',
+      label: 'Chatwoot checked at',
       description:
         'When the conversation links and Email PIC were last rebuilt from stored CRM conversations.',
       icon: 'IconClock',

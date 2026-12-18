@@ -71,7 +71,7 @@ type ReplyWait = {
   endedBy: string | null;
 };
 
-// "Khớp Crisp": the last operator reply that ended a wait of this shift.
+// "Khớp Chatwoot": the last operator reply that ended a wait of this shift.
 export const findLastCrispReplyAt = (
   waits: ReplyWait[],
   shiftId: string,

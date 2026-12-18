@@ -203,8 +203,8 @@ const AppChatLink = ({ app }: { app: ClientAppEntry }) =>
           href={app.chat.crispUrl}
           target="_blank"
           rel="noreferrer"
-          aria-label={t('Open in Crisp')}
-          title={t('Open in Crisp')}
+          aria-label={t('Open conversation')}
+          title={t('Open conversation')}
           style={{ color: BC_TOKENS.textTertiary, display: 'inline-flex' }}
         >
           <IconExternalLink size={14} />
@@ -514,7 +514,7 @@ export const DashboardClientTable = ({
         <tr>
           {header(t('Client'), 'client', { minWidth: 240 })}
           {header(t('Product'), 'product')}
-          {header(t('Crisp'))}
+          {header(t('Chatwoot'))}
           {header(t('Plan'), 'plan')}
           {header(t('PIC'), 'pic')}
           {header(t('Last BC contact'), 'lastBcContact')}

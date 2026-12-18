@@ -28,10 +28,10 @@ export default defineObject({
   universalIdentifier: CRISP_RESPONSE_WAIT_OBJECT_UID,
   nameSingular: 'crispResponseWait',
   namePlural: 'crispResponseWaits',
-  labelSingular: 'Crisp Response Wait',
-  labelPlural: 'Crisp Response Waits',
+  labelSingular: 'Chatwoot Response Wait',
+  labelPlural: 'Chatwoot Response Waits',
   description:
-    'How long a customer waited for a Crisp reply, and which shift owned the wait',
+    'How long a customer waited for a Chatwoot reply, and which shift owned the wait',
   icon: 'IconHourglass',
   isSearchable: false,
   labelIdentifierFieldMetadataUniversalIdentifier:

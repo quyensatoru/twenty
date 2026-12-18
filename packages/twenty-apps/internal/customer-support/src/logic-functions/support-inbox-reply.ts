@@ -140,7 +140,7 @@ const handler = async (event: RoutePayload<ReplyBody>) =>
 
     if (!access.canUpdate) {
       throw new Error(
-        'Your role can only read chats. Ask an admin to give it edit access to Crisp Conversations to reply.',
+        'Your role can only read chats. Ask an admin to give it edit access to Chatwoot Conversations to reply.',
       );
     }
 
