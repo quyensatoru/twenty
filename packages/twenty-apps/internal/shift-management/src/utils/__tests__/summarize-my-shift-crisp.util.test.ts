@@ -86,7 +86,7 @@ describe('summarizeShiftCrisp', () => {
           id: 'waiting',
           shopDomain: 'greenline-bikes.myshopify.com',
           crispUrl:
-            'https://app.crisp.chat/website/website-1/inbox/session_conversation-2/',
+            'https://chat.insight-snap.app/bss/open?website=website-1&session=session_conversation-2',
         },
       ],
     });

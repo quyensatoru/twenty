@@ -10,6 +10,7 @@ import {
   AI_ISSUE_THRESHOLD_VARIABLE,
   CRISP_PLUGIN_IDENTIFIER_VARIABLE,
   CRISP_PLUGIN_KEY_VARIABLE,
+  CHATWOOT_API_TOKEN_VARIABLE,
   CUSTOMER_CONFIRM_ENABLED_VARIABLE,
   CUSTOMER_CONFIRM_COOLDOWN_HOURS_VARIABLE,
   CUSTOMER_CONFIRM_MAX_AGE_MINUTES_VARIABLE,
@@ -31,6 +32,7 @@ import {
   AI_ISSUE_THRESHOLD_VARIABLE_UID,
   CRISP_PLUGIN_IDENTIFIER_VARIABLE_UID,
   CRISP_PLUGIN_KEY_VARIABLE_UID,
+  CHATWOOT_API_TOKEN_VARIABLE_UID,
   CUSTOMER_CONFIRM_ENABLED_VARIABLE_UID,
   CUSTOMER_CONFIRM_COOLDOWN_HOURS_VARIABLE_UID,
   CUSTOMER_CONFIRM_MAX_AGE_MINUTES_VARIABLE_UID,
@@ -144,6 +146,13 @@ export default defineApplication({
       universalIdentifier: CRISP_PLUGIN_KEY_VARIABLE_UID,
       label: 'Crisp plugin key',
       description: 'Crisp plugin token key; needs website:conversation:messages write.',
+      isSecret: true,
+    },
+    [CHATWOOT_API_TOKEN_VARIABLE]: {
+      universalIdentifier: CHATWOOT_API_TOKEN_VARIABLE_UID,
+      label: 'S+ Chat API token',
+      description:
+        'Access token of the S+ Chat user the CRM acts as. When set, the confirm prompt goes to S+ Chat for every chat it holds; other chats stay on Crisp.',
       isSecret: true,
     },
     [CUSTOMER_CONFIRM_ENABLED_VARIABLE]: {

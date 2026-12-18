@@ -7,4 +7,4 @@ export const buildCrispConversationUrl = ({
 }): string | null =>
   websiteId === null || sessionId === null
     ? null
-    : `https://app.crisp.chat/website/${websiteId}/inbox/${sessionId}/`;
+    : `https://chat.insight-snap.app/bss/open?website=${encodeURIComponent(websiteId)}&session=${encodeURIComponent(sessionId)}`;

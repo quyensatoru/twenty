@@ -70,7 +70,7 @@ export const buildCrispConversationUrl = (
   conversation: CrispConversationNode,
 ): string | null =>
   conversation.websiteId !== null && conversation.sessionId !== null
-    ? `https://app.crisp.chat/website/${conversation.websiteId}/inbox/${conversation.sessionId}/`
+    ? `https://chat.insight-snap.app/bss/open?website=${encodeURIComponent(conversation.websiteId)}&session=${encodeURIComponent(conversation.sessionId)}`
     : null;
 
 export const readCrispMessage = (

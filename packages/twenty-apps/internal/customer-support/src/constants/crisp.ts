@@ -6,6 +6,21 @@ export const CRISP_PLAN_DATA_ENABLED_VARIABLE = 'CRISP_PLAN_DATA_ENABLED';
 export const CRISP_PLAN_DATA_DAILY_BUDGET_VARIABLE =
   'CRISP_PLAN_DATA_DAILY_BUDGET';
 
+// S+ Chat (self-hosted Chatwoot) replaces Crisp per product: a product with an
+// account id set reads and writes its chats there. Records keep the Crisp
+// website id, and imported chats keep their Crisp session id, so nothing the
+// CRM already linked changes. See utils/chatwoot-api.util.ts.
+export const CHATWOOT_API_TOKEN_VARIABLE = 'CHATWOOT_API_TOKEN';
+export const CHATWOOT_WEBHOOK_SECRET_VARIABLE = 'CHATWOOT_WEBHOOK_SECRET';
+
+export const getChatwootAccountIdVariable = (appName: string): string =>
+  `CHATWOOT_ACCOUNT_ID_${appName}`;
+
+export const getChatwootInboxIdsVariable = (appName: string): string =>
+  `CHATWOOT_INBOX_IDS_${appName}`;
+
+export const SUPPORT_CHAT_BASE_URL = 'https://chat.insight-snap.app';
+
 // One Crisp website per product. The key is the `app.name` of the product's
 // merchants, so a chat is matched against that product's merchants first.
 export const CRISP_WEBSITE_APP_NAMES = ['MIDA', 'BLOY', 'FRAUD', 'EU'] as const;
@@ -129,13 +144,16 @@ export const CRISP_MESSAGE_SENDER_OPTIONS = [
   },
 ] as const;
 
+// S+ Chat redirects to the chat it holds, or to the Crisp inbox for a chat it
+// does not (before the product moves), so one link works on both sides.
 export const buildCrispConversationUrl = ({
   websiteId,
   sessionId,
 }: {
   websiteId: string;
   sessionId: string;
-}): string => `https://app.crisp.chat/website/${websiteId}/inbox/${sessionId}/`;
+}): string =>
+  `${SUPPORT_CHAT_BASE_URL}/bss/open?website=${encodeURIComponent(websiteId)}&session=${encodeURIComponent(sessionId)}`;
 
 // Server-scoped claim so the public web hook resolver can map a delivery's
 // website back to the workspace that configured it.

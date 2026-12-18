@@ -183,7 +183,8 @@ describe('buildCrispOverview', () => {
     expect(overview.verySlowWaits[0]).toMatchObject({
       members: [{ memberId: 'cs-chieu', name: 'Lan Anh' }],
       shifts: [{ id: 'shift-chieu', templateName: 'Chiều' }],
-      crispUrl: 'https://app.crisp.chat/website/website-1/inbox/session_1/',
+      crispUrl:
+        'https://chat.insight-snap.app/bss/open?website=website-1&session=session_1',
     });
     expect(overview.outsideShiftWaits.map((view) => view.id)).toEqual([
       'outside',

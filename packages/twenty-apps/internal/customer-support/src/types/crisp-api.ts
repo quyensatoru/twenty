@@ -24,7 +24,7 @@ export type CrispConversationPayload = {
     type?: string;
     from?: string;
     excerpt?: string;
-    fingerprint?: number;
+    fingerprint?: number | string;
   };
   meta?: CrispConversationMeta;
 };
