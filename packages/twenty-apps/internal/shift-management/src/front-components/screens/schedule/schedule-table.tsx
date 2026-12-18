@@ -10,6 +10,7 @@ import { formatDayMonth } from '../../../utils/format-day-month.util';
 import { ShiftAvatar } from '../../components/shift-avatar';
 import { SHIFT_TOKENS } from '../../components/shift-tokens';
 import { readWeekdayLabel } from '../register/register-labels';
+import { type ScheduleEditItem } from './schedule-edit-modal';
 import {
   readHoursText,
   readScheduleItemStatus,
@@ -23,6 +24,7 @@ import {
 import {
   filterScheduleItems,
   findItemEmptySlot,
+  isEditableScheduleItem,
   readScheduleItemTone,
   type ScheduleTone,
 } from './utils/schedule-view.util';
@@ -136,7 +138,18 @@ type ScheduleTableProps = {
   minWidth: number;
   emptySlots?: ScheduleEmptySlot[];
   onAssignSlot?: (slot: ScheduleEmptySlot) => void;
+  onEditItem?: (item: ScheduleEditItem) => void;
 };
+
+const ITEM_BUTTON_STYLE = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  padding: 0,
+  textAlign: 'left',
+  width: '100%',
+} as const;
 
 export const ScheduleTable = ({
   title,
@@ -148,6 +161,7 @@ export const ScheduleTable = ({
   minWidth,
   emptySlots = [],
   onAssignSlot,
+  onEditItem,
 }: ScheduleTableProps) => (
   <section style={{ ...SCHEDULE_CARD_STYLE, overflow: 'hidden' }}>
     <div
@@ -290,23 +304,50 @@ export const ScheduleTable = ({
                                 emptySlots,
                               });
 
-                        return slot === null ? (
-                          <ScheduleItemBox key={item.key} item={item} />
-                        ) : (
+                        if (slot !== null) {
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              title={t('Assign CS')}
+                              onClick={() => onAssignSlot?.(slot)}
+                              style={ITEM_BUTTON_STYLE}
+                            >
+                              <ScheduleItemBox item={item} />
+                            </button>
+                          );
+                        }
+
+                        if (
+                          onEditItem === undefined ||
+                          !isEditableScheduleItem(item) ||
+                          item.shiftId === null ||
+                          item.memberId === null ||
+                          item.startTime === null ||
+                          item.endTime === null
+                        ) {
+                          return <ScheduleItemBox key={item.key} item={item} />;
+                        }
+
+                        const editItem: ScheduleEditItem = {
+                          shiftId: item.shiftId,
+                          memberId: item.memberId,
+                          memberName: item.memberName,
+                          date: cell.date,
+                          templateId: row.templateId,
+                          startTime: item.startTime,
+                          endTime: item.endTime,
+                          source: item.source,
+                        };
+
+                        // The click closure can outlive a refresh; a new key remounts it.
+                        return (
                           <button
-                            key={item.key}
+                            key={`${item.key}|${item.memberId}|${item.startTime}|${item.endTime}`}
                             type="button"
-                            title={t('Assign CS')}
-                            onClick={() => onAssignSlot?.(slot)}
-                            style={{
-                              background: 'none',
-                              border: 'none',
-                              cursor: 'pointer',
-                              fontFamily: 'inherit',
-                              padding: 0,
-                              textAlign: 'left',
-                              width: '100%',
-                            }}
+                            title={t('Edit shift')}
+                            onClick={() => onEditItem(editItem)}
+                            style={ITEM_BUTTON_STYLE}
                           >
                             <ScheduleItemBox item={item} />
                           </button>

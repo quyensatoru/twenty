@@ -48,6 +48,7 @@ export const CS_SHIFT_REVIEWS_SYNC_NOW_ROUTE_PATH =
   '/cs-shift/reviews/sync-now';
 export const CS_SHIFT_SCHEDULE_ROUTE_PATH = '/cs-shift/schedule';
 export const CS_SHIFT_SCHEDULE_ASSIGN_ROUTE_PATH = '/cs-shift/schedule/assign';
+export const CS_SHIFT_SCHEDULE_EDIT_ROUTE_PATH = '/cs-shift/schedule/edit';
 export const CS_SHIFT_SCHEDULE_ADD_OT_ROUTE_PATH = '/cs-shift/schedule/add-ot';
 export const CS_SHIFT_SCHEDULE_REMIND_ROUTE_PATH = '/cs-shift/schedule/remind';
 export const CS_SHIFT_CANCEL_SEEN_ROUTE_PATH = '/cs-shift/schedule/cancel-seen';

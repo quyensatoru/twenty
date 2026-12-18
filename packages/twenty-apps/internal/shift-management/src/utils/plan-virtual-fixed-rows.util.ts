@@ -7,7 +7,7 @@ import { addDaysToIsoDate } from './shift-calendar.util';
 
 const LAST_DAY_OFFSET = 6;
 
-const PLANNED_SHIFT_ID_PREFIX = 'planned|';
+export const PLANNED_SHIFT_ID_PREFIX = 'planned|';
 
 const toPlannedRow = (draft: ShiftDraft): ShiftRow => ({
   ...draft,

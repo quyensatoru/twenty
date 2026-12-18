@@ -6,6 +6,7 @@ import {
   type ScheduleMonthDay,
 } from '../../../../types/schedule-overview';
 import { formatDayMonth } from '../../../../utils/format-day-month.util';
+import { PLANNED_SHIFT_ID_PREFIX } from '../../../../utils/plan-virtual-fixed-rows.util';
 import { buildIctMonthCalendar } from '../../../../utils/shift-calendar.util';
 import {
   formatMinutesOfDay,
@@ -14,13 +15,7 @@ import {
 } from '../../../../utils/shift-time.util';
 
 export type ScheduleTone =
-  | 'ok'
-  | 'late'
-  | 'miss'
-  | 'live'
-  | 'plan'
-  | 'empty'
-  | 'optional';
+  'ok' | 'late' | 'miss' | 'live' | 'plan' | 'empty' | 'optional';
 
 export const readScheduleItemTone = (
   state: ScheduleItemState,
@@ -46,6 +41,13 @@ export const readScheduleItemTone = (
       return 'optional';
   }
 };
+
+// Planned rows of later weeks are not stored yet, so there is nothing to edit.
+export const isEditableScheduleItem = (item: ScheduleItem): boolean =>
+  item.state === 'UPCOMING' &&
+  item.memberId !== null &&
+  item.shiftId !== null &&
+  !item.shiftId.startsWith(PLANNED_SHIFT_ID_PREFIX);
 
 // A member filter keeps that member's own segments; the gaps belong to nobody.
 export const filterScheduleItems = (

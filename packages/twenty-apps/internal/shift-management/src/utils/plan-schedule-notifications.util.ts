@@ -143,3 +143,68 @@ export const planNotSubmittedReminder = ({
   dedupeKey: `schedule-remind-registration:${weekStart}:${formatIctMinuteKey(now)}`,
   actorMemberId,
 });
+
+const formatEditedShift = (shift: AssignedShift): string =>
+  `${shift.templateName ?? shift.templateCode ?? 'Ca'} ${shift.startTime ?? ''}–${shift.endTime ?? ''} ${formatDayLabel(shift.date)}`;
+
+// A manager's schedule edit, told to whoever it touches: the CS who lost the
+// shift, the CS who got it, or the same CS whose slot or hours moved. `after`
+// is null when the CS was taken off and nobody holds it now.
+export const planEditNotices = ({
+  before,
+  after,
+  actorMemberId,
+  now,
+}: {
+  before: AssignedShift & { memberId: string };
+  after: (AssignedShift & { memberId: string }) | null;
+  actorMemberId: string;
+  now: Date;
+}): PlannedNotification[] => {
+  const keySuffix = `${before.id}:${now.getTime()}`;
+  const base = { includeCtvGroup: false, actorMemberId };
+
+  if (after === null || after.memberId !== before.memberId) {
+    return [
+      {
+        ...base,
+        kind: 'SHIFT_UNASSIGNED',
+        title: `Bạn không còn ca ${before.templateName ?? before.templateCode ?? ''} ${formatDayLabel(before.date)}`,
+        body: `Quản lý đã bỏ bạn khỏi ca ${formatEditedShift(before)}.`,
+        link: '#tab=my-shift',
+        recipients: [before.memberId],
+        dedupeKey: `edit-unassign:${keySuffix}`,
+      },
+      ...(after === null
+        ? []
+        : [
+            {
+              ...base,
+              kind: 'SHIFT_ASSIGNED',
+              title: `Bạn được gán ca ${after.templateName ?? after.templateCode ?? ''} ${formatDayLabel(after.date)}`,
+              body: `Quản lý đã gán bạn vào ca ${formatEditedShift(after)}.`,
+              link: `#tab=my-shift&shift=${after.id}`,
+              recipients: [after.memberId],
+              dedupeKey: `edit-assign:${keySuffix}`,
+            },
+          ]),
+    ];
+  }
+
+  const beforeLabel = formatEditedShift(before);
+  const afterLabel = formatEditedShift(after);
+
+  return beforeLabel === afterLabel
+    ? []
+    : [
+        {
+          ...base,
+          kind: 'SHIFT_EDITED',
+          title: `Ca ${formatDayLabel(before.date)} của bạn đã được sửa`,
+          body: `Quản lý đã đổi ca ${beforeLabel} thành ${afterLabel}.`,
+          link: `#tab=my-shift&shift=${after.id}`,
+          recipients: [after.memberId],
+          dedupeKey: `edit:${keySuffix}`,
+        },
+      ];
+};

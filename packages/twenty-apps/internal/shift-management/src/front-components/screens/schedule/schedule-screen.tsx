@@ -6,6 +6,7 @@ import {
   CS_SHIFT_REQUEST_CLAIM_ROUTE_PATH,
   CS_SHIFT_SCHEDULE_ADD_OT_ROUTE_PATH,
   CS_SHIFT_SCHEDULE_ASSIGN_ROUTE_PATH,
+  CS_SHIFT_SCHEDULE_EDIT_ROUTE_PATH,
   CS_SHIFT_SCHEDULE_REMIND_ROUTE_PATH,
   CS_SHIFT_SCHEDULE_ROUTE_PATH,
 } from '../../../constants/route-paths';
@@ -34,6 +35,11 @@ import {
   type ScheduleAssignInput,
 } from './schedule-assign-modal';
 import { EmptySlotsBanner, LateCancelBanners } from './schedule-banners';
+import {
+  ScheduleEditModal,
+  type ScheduleEditInput,
+  type ScheduleEditItem,
+} from './schedule-edit-modal';
 import { ScheduleMonthCalendar } from './schedule-month-calendar';
 import { ScheduleOtModal, type ScheduleOtInput } from './schedule-ot-modal';
 import { MemberHoursCard, RegistrationSideCard } from './schedule-side-cards';
@@ -47,15 +53,14 @@ type ScheduleScreenProps = {
 };
 
 type ScheduleQuery =
-  | { mode: 'WEEK'; weekStart: string }
-  | { mode: 'MONTH'; month: string };
+  { mode: 'WEEK'; weekStart: string } | { mode: 'MONTH'; month: string };
 
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; overview: ScheduleOverview };
 
-type ScheduleModal = 'assign' | 'ot' | null;
+type ScheduleModal = 'assign' | 'ot' | 'edit' | null;
 
 type ScheduleRemindResult = { success: true; sentCount: number };
 
@@ -87,6 +92,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
   const [memberFilter, setMemberFilter] = useState(ALL_MEMBERS_FILTER);
   const [modal, setModal] = useState<ScheduleModal>(null);
   const [assignSlotKey, setAssignSlotKey] = useState<string | null>(null);
+  const [editItem, setEditItem] = useState<ScheduleEditItem | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   // State lags a fast double click; the ref refuses the second one at once.
   const busyRef = useRef(false);
@@ -288,6 +294,28 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
       await refresh();
     });
 
+  const editShift = (input: ScheduleEditInput) =>
+    runAction(async () => {
+      const result = await postAppRoute<{
+        success: true;
+        warnings?: RequestMessage[];
+      }>(CS_SHIFT_SCHEDULE_EDIT_ROUTE_PATH, input);
+
+      setModal(null);
+      void enqueueSnackbar({
+        variant: 'success',
+        message: [
+          input.memberId === null
+            ? t('Removed the CS from the shift.')
+            : t('Shift updated.'),
+          ...(result.warnings ?? []).map((warning) =>
+            t(warning.message, warning.values),
+          ),
+        ].join(' '),
+      });
+      await refresh();
+    });
+
   const viewRegistration = (registrationWeek: string) => {
     if (role === 'CS') {
       onOpenTab('register');
@@ -309,6 +337,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
     remindNotSubmitted,
     assign,
     addOt,
+    editShift,
     viewRegistration,
     onOpenTab,
   });
@@ -323,6 +352,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
     remindNotSubmitted,
     assign,
     addOt,
+    editShift,
     viewRegistration,
     onOpenTab,
   };
@@ -405,6 +435,12 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
           setModal('assign');
         }
       : undefined;
+    const openEdit = data.canManage
+      ? (item: ScheduleEditItem) => {
+          setEditItem(item);
+          setModal('edit');
+        }
+      : undefined;
 
     return (
       <div
@@ -473,6 +509,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
                   memberFilter={filter}
                   emptySlots={data.emptySlots}
                   onAssignSlot={assignSlot}
+                  onEditItem={openEdit}
                   minWidth={880}
                 />
                 <ScheduleTable
@@ -484,6 +521,7 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
                   memberFilter={filter}
                   emptySlots={data.emptySlots}
                   onAssignSlot={assignSlot}
+                  onEditItem={openEdit}
                   minWidth={520}
                 />
               </div>
@@ -536,6 +574,23 @@ export const ScheduleScreen = ({ role, onOpenTab }: ScheduleScreenProps) => {
             members={assignableMembers}
             isBusy={isBusy}
             onSubmit={(input) => void handlers.current.assign(input)}
+            onClose={() => setModal(null)}
+          />
+        ) : null}
+        {modal === 'edit' &&
+        data.canManage &&
+        editItem !== null &&
+        data.tables !== null ? (
+          <ScheduleEditModal
+            key={`edit-modal-${editItem.shiftId}`}
+            item={editItem}
+            members={assignableMembers}
+            templates={{
+              weekday: data.tables.weekday.rows,
+              weekend: data.tables.weekend.rows,
+            }}
+            isBusy={isBusy}
+            onSubmit={(input) => void handlers.current.editShift(input)}
             onClose={() => setModal(null)}
           />
         ) : null}
