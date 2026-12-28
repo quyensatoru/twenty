@@ -1,7 +1,10 @@
 import { type ShiftMemberRow } from '../types/shift-member-row';
 import { type ShiftSettings } from '../types/shift-settings';
 import { buildCrispResponseWaitName } from './build-record-names.util';
-import { parseReviewEmail } from './parse-review-email.util';
+import {
+  parseReviewEmail,
+  parseReviewRemovalEmail,
+} from './parse-review-email.util';
 import { minutesBetween } from './shift-instant.util';
 
 export type WaitLevel = 'PENDING' | 'OK' | 'SLOW' | 'VERY_SLOW';
@@ -127,7 +130,8 @@ const isCustomerMessage = (message: WaitMessage): boolean =>
   message.sender === 'USER' &&
   message.messageType !== 'note' &&
   message.messageType !== 'event' &&
-  parseReviewEmail(message.text) === null;
+  parseReviewEmail(message.text) === null &&
+  parseReviewRemovalEmail(message.text) === null;
 
 const readEndedBy = (message: WaitMessage): WaitEndedBy | null => {
   if (isResolvedEvent(message)) {

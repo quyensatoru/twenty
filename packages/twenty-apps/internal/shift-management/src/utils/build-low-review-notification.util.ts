@@ -44,7 +44,9 @@ export const buildLowReviewNotification = (
     review.body === ''
       ? 'Khách chỉ chấm sao, không viết nội dung.'
       : review.body,
-    `${review.appName} · ${review.shopDomain}`,
+    [review.appName, review.shopDomain]
+      .filter((part) => part !== '')
+      .join(' · '),
     `Xem trên App Store: ${review.reviewUrl}`,
   ].join('\n'),
   link: '#tab=reviews',

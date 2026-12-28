@@ -24,7 +24,16 @@ type ReviewState = {
   // The email the fields above were last written from.
   lastEmailAt: string | null;
   crispMessageId: string | null;
+  // Stars of the publish email; null when only updates were ever read.
+  originalRating: number | null;
+  // When the stars crossed 5★; null counts the review at publishedAt.
+  ratingCountedAt: string | null;
 };
+
+const FIVE_STARS = 5;
+
+const crossesFiveStars = (before: number, after: number): boolean =>
+  (before === FIVE_STARS) !== (after === FIVE_STARS);
 
 // The API hands dates back in its own ISO format.
 const toIso = (value: string | null): string | null =>
@@ -50,6 +59,8 @@ const readStateOfRow = (row: AppReviewRow): ReviewState => ({
   publishedAt: toIso(row.publishedAt),
   lastEmailAt: toIso(row.lastEmailAt ?? row.publishedAt),
   crispMessageId: row.crispMessageId,
+  originalRating: row.originalRating,
+  ratingCountedAt: toIso(row.ratingCountedAt),
 });
 
 const readStateOfEmail = ({ review, message }: ReviewEmail): ReviewState => ({
@@ -64,7 +75,16 @@ const readStateOfEmail = ({ review, message }: ReviewEmail): ReviewState => ({
   publishedAt: toIso(message.sentAt),
   lastEmailAt: toIso(message.sentAt),
   crispMessageId: message.id,
+  originalRating: review.isUpdate ? null : review.rating,
+  ratingCountedAt: null,
 });
+
+// An email without a title only guesses the app, so it never replaces one
+// already stored (a manager may have picked it).
+const mergeAppName = (state: ReviewState, { review }: ReviewEmail): string =>
+  review.listingName === '' && state.appName !== ''
+    ? state.appName
+    : review.appName;
 
 // The email that wrote the row, or an update newer than it, refreshes the row.
 // An update that parsed to no text keeps the stored text. Any other email
@@ -83,6 +103,12 @@ const applyEmail = (state: ReviewState, email: ReviewEmail): ReviewState => {
     return {
       ...state,
       ...emailState,
+      appName: mergeAppName(state, email),
+      originalRating: state.originalRating ?? emailState.originalRating,
+      ratingCountedAt:
+        !isSameEmail && crossesFiveStars(state.rating, review.rating)
+          ? toIso(message.sentAt)
+          : state.ratingCountedAt,
       body:
         review.isUpdate && review.body === '' ? state.body : emailState.body,
       isUpdate: review.isUpdate || state.isUpdate,
@@ -91,12 +117,26 @@ const applyEmail = (state: ReviewState, email: ReviewEmail): ReviewState => {
   }
 
   const sentAt = toIso(message.sentAt);
+  const withOriginal =
+    review.isUpdate || state.originalRating !== null
+      ? state
+      : { ...state, originalRating: review.rating };
 
   return state.publishedAt === null ||
     (sentAt !== null && Date.parse(sentAt) < Date.parse(state.publishedAt))
-    ? { ...state, publishedAt: sentAt }
-    : state;
+    ? { ...withOriginal, publishedAt: sentAt }
+    : withOriginal;
 };
+
+// Rows updated before the star history existed: the last update is the only
+// crossing left to date.
+const fillRatingCountedAt = (state: ReviewState): ReviewState =>
+  state.isUpdate &&
+  state.ratingCountedAt === null &&
+  state.originalRating !== null &&
+  crossesFiveStars(state.originalRating, state.rating)
+    ? { ...state, ratingCountedAt: state.lastEmailAt }
+    : state;
 
 // What the emails of ONE review (one externalId) decide to store, given the
 // row stored for it (null when none). The emails are folded oldest to newest
@@ -122,9 +162,11 @@ export const planAppReviewWrite = ({
 
   const [firstEmail, ...laterEmails] = sorted;
   const before = existing === null ? null : readStateOfRow(existing);
-  const after = (before === null ? laterEmails : sorted).reduce(
-    applyEmail,
-    before ?? readStateOfEmail(firstEmail),
+  const after = fillRatingCountedAt(
+    (before === null ? laterEmails : sorted).reduce(
+      applyEmail,
+      before ?? readStateOfEmail(firstEmail),
+    ),
   );
 
   if (existing === null) {

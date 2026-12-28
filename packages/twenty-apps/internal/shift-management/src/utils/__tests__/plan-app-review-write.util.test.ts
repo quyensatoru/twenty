@@ -58,6 +58,12 @@ const STORED: AppReviewRow = {
   lastEmailAt: ORIGINAL.message.sentAt,
   reviewUrl: 'https://apps.shopify.com/partner/reviews/2452669',
   crispMessageId: 'message-1',
+  originalRating: 2,
+  ratingCountedAt: null,
+  removedAt: null,
+  csMemberId: null,
+  bonusDecision: null,
+  isDeductionExempt: false,
 };
 
 // The row after the original and both updates were applied.
@@ -68,6 +74,7 @@ const STORED_AFTER_UPDATE_2: AppReviewRow = {
   isUpdate: true,
   lastEmailAt: UPDATE_2.message.sentAt,
   crispMessageId: 'message-3',
+  ratingCountedAt: UPDATE_2.message.sentAt,
 };
 
 describe('planAppReviewWrite', () => {
@@ -86,6 +93,8 @@ describe('planAppReviewWrite', () => {
         lastEmailAt: '2026-12-05T20:18:26.184Z',
         reviewUrl: 'https://apps.shopify.com/partner/reviews/2452669',
         crispMessageId: 'message-1',
+        originalRating: 2,
+        ratingCountedAt: null,
       },
       firstEmail: ORIGINAL,
     });
@@ -154,6 +163,7 @@ describe('planAppReviewWrite', () => {
         isUpdate: true,
         lastEmailAt: UPDATE_2.message.sentAt,
         crispMessageId: 'message-3',
+        ratingCountedAt: UPDATE_2.message.sentAt,
       },
     });
   });
@@ -197,6 +207,7 @@ describe('planAppReviewWrite', () => {
         body: 'Slow again.',
         lastEmailAt: UPDATE_3.message.sentAt,
         crispMessageId: 'message-4',
+        ratingCountedAt: UPDATE_3.message.sentAt,
       },
     };
 
@@ -307,6 +318,48 @@ describe('planAppReviewWrite', () => {
           publishedAt: '2026-12-05T20:18:26.184+00:00',
           lastEmailAt: '2026-12-06T03:18:26.184+07:00',
         },
+      }),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('keeps the first stars and dates the moment the review reached 5★', () => {
+    expect(
+      planAppReviewWrite({
+        emails: [ORIGINAL, UPDATE_1, UPDATE_2],
+        existing: null,
+      }),
+    ).toMatchObject({
+      data: { originalRating: 2, ratingCountedAt: UPDATE_2.message.sentAt },
+    });
+  });
+
+  it('fills the star history of a row updated before it was kept', () => {
+    expect(
+      planAppReviewWrite({
+        emails: [ORIGINAL, UPDATE_2],
+        existing: {
+          ...STORED_AFTER_UPDATE_2,
+          originalRating: null,
+          ratingCountedAt: null,
+        },
+      }),
+    ).toEqual({
+      kind: 'update',
+      id: 'review-1',
+      data: { originalRating: 2, ratingCountedAt: UPDATE_2.message.sentAt },
+    });
+  });
+
+  it('never replaces the stored app with a guess from an email without a title', () => {
+    expect(
+      planAppReviewWrite({
+        emails: [
+          email('message-1', ORIGINAL.message.sentAt, {
+            appName: '',
+            listingName: '',
+          }),
+        ],
+        existing: { ...STORED, appName: 'FRAUD' },
       }),
     ).toEqual({ kind: 'none' });
   });

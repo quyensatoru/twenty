@@ -610,6 +610,7 @@ describe('runCrispWaitSync', () => {
       reviews: 1,
       created: 1,
       updated: 0,
+      removed: 0,
       notified: 0,
     });
     expect(store.waits).toEqual([]);
@@ -667,6 +668,7 @@ describe('runCrispWaitSync', () => {
       reviews: 0,
       created: 0,
       updated: 0,
+      removed: 0,
       notified: 0,
     });
     expect(store.waits).toMatchObject([

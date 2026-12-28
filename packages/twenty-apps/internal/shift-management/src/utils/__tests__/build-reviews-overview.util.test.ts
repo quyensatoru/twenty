@@ -26,6 +26,12 @@ const review = (
   lastEmailAt: publishedAt,
   reviewUrl: `https://apps.shopify.com/partner/reviews/${id}`,
   crispMessageId: `message-${id}`,
+  originalRating: null,
+  ratingCountedAt: null,
+  removedAt: null,
+  csMemberId: null,
+  bonusDecision: null,
+  isDeductionExempt: false,
   ...patch,
 });
 

@@ -5,6 +5,8 @@ import { listAllCrispRecords } from './read-crisp-records.util';
 // .../reviews/<id>/locate. parseReviewEmail makes the real decision; this only
 // keeps the read small.
 const REVIEW_LINK_PATTERN = '%apps.shopify.com/%reviews/%';
+// A removal email has no review link.
+const REMOVED_REVIEW_PATTERN = '%deleted their review%';
 
 // The crispMessage rows sent since `from` that link to a Shopify review.
 export const listReviewEmailMessages = (
@@ -15,7 +17,12 @@ export const listReviewEmailMessages = (
     filter: {
       and: [
         { sentAt: { gte: from } },
-        { text: { ilike: REVIEW_LINK_PATTERN } },
+        {
+          or: [
+            { text: { ilike: REVIEW_LINK_PATTERN } },
+            { text: { ilike: REMOVED_REVIEW_PATTERN } },
+          ],
+        },
       ],
     },
     orderBy: [{ sentAt: 'AscNullsLast' }, { id: 'AscNullsLast' }],

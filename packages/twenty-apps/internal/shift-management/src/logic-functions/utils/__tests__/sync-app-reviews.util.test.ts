@@ -74,18 +74,32 @@ const client: ApiClient = {
   query: async (request) => {
     const [name, definition] = Object.entries(request)[0] as [
       string,
-      { __args?: { filter?: { externalId?: { in: string[] } } } },
+      {
+        __args?: {
+          filter?: {
+            externalId?: { in: string[] };
+            shopDomain?: { eq: string };
+          };
+        };
+      },
     ];
 
     calls.push(`query:${name}`);
 
     const externalIds = definition.__args?.filter?.externalId?.in ?? [];
+    const shopDomain = definition.__args?.filter?.shopDomain?.eq;
 
     return {
       [name]: {
         edges: store.reviews
-          .filter((review) => externalIds.includes(review.externalId ?? ''))
-          .map((node) => ({ node: { ...node } })),
+          .filter(
+            (review) =>
+              externalIds.includes(review.externalId ?? '') ||
+              (shopDomain !== undefined && review.shopDomain === shopDomain),
+          )
+          .map((node) => ({
+            node: { ...node, removedAt: node.removedAt ?? null },
+          })),
         pageInfo: { hasNextPage: false, endCursor: null },
       },
     };
@@ -148,6 +162,7 @@ describe('syncAppReviews', () => {
       reviews: 1,
       created: 1,
       updated: 0,
+      removed: 0,
       notified: 0,
     });
     expect(store.reviews).toEqual([
@@ -164,9 +179,29 @@ describe('syncAppReviews', () => {
         lastEmailAt: '2026-12-08T02:50:00.000Z',
         reviewUrl: 'https://apps.shopify.com/partner/reviews/2452669',
         crispMessageId: 'message-1',
+        originalRating: 5,
+        ratingCountedAt: null,
       },
     ]);
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('marks the newest review of a store removed, once', async () => {
+    await sync([message('message-1', reviewEmail({ rating: 2 }))]);
+
+    const removal = message(
+      'message-2',
+      `Blue Kettle deleted their review of MIDA Replay,
+Heatmap & Insight:
+
+blue-kettle.myshopify.com
+( https://blue-kettle.myshopify.com )`,
+      '2026-12-08T02:55:00.000Z',
+    );
+
+    expect(await sync([removal])).toMatchObject({ created: 0, removed: 1 });
+    expect(store.reviews[0].removedAt).toBe('2026-12-08T02:55:00.000Z');
+    expect(await sync([removal])).toMatchObject({ removed: 0 });
   });
 
   it('skips ordinary messages without reading any review', async () => {
@@ -179,6 +214,7 @@ describe('syncAppReviews', () => {
       reviews: 0,
       created: 0,
       updated: 0,
+      removed: 0,
       notified: 0,
     });
     expect(calls).toEqual([]);
@@ -229,6 +265,7 @@ describe('syncAppReviews', () => {
       reviews: 2,
       created: 0,
       updated: 0,
+      removed: 0,
       notified: 0,
     });
     expect(store.reviews).toEqual(stored);
@@ -359,6 +396,12 @@ describe('syncAppReviews', () => {
       lastEmailAt: '2026-12-08T02:50:00.000Z',
       reviewUrl: 'https://apps.shopify.com/partner/reviews/2452669',
       crispMessageId: 'message-1',
+      originalRating: null,
+      ratingCountedAt: null,
+      removedAt: null,
+      csMemberId: null,
+      bonusDecision: null,
+      isDeductionExempt: false,
     };
 
     const summary = await sync([
@@ -414,6 +457,7 @@ describe('syncAppReviews', () => {
         reviews: 3,
         created: 0,
         updated: 0,
+        removed: 0,
         notified: 0,
       });
       expect(mutationNames()).toEqual([]);
@@ -466,6 +510,7 @@ describe('syncAppReviews', () => {
 
       expect(await sync([original, update1, update2, update3])).toMatchObject({
         updated: 1,
+        removed: 0,
         notified: 0,
       });
       expect(mutationNames()).toEqual(['mutation:updateAppReview']);

@@ -416,7 +416,7 @@ export const runCrispWaitSync = async (
     cursorAt: previousCursor.at,
     cursorId: previousCursor.id,
     syncedAt: now.toISOString(),
-    reviews: { reviews: 0, created: 0, updated: 0, notified: 0 },
+    reviews: { reviews: 0, created: 0, updated: 0, removed: 0, notified: 0 },
     reviewError: null,
   };
   let settingId = settingRow?.id ?? null;
@@ -442,6 +442,7 @@ export const runCrispWaitSync = async (
         reviews: summary.reviews.reviews + reviews.reviews,
         created: summary.reviews.created + reviews.created,
         updated: summary.reviews.updated + reviews.updated,
+        removed: summary.reviews.removed + reviews.removed,
         notified: summary.reviews.notified + reviews.notified,
       };
     } catch (error) {

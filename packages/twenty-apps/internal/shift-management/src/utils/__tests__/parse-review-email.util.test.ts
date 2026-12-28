@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseReviewEmail } from '../parse-review-email.util';
+import {
+  parseReviewEmail,
+  parseReviewRemovalEmail,
+} from '../parse-review-email.util';
 
 // crispMessage 07be787e-281d-568b-aca5-8c24a11060e8 (prod, stars only)
 const FRAUD_STARS_ONLY = `**[MIDA Fraud Filter, Bot Blocker] Review by Krescend published**
@@ -176,6 +179,45 @@ Go to review
 
 Shopify App Store logo`;
 
+// Shape of an email mirrored through Chatwoot: no title line, the body first,
+// and the shop link on the domain line.
+const CHATWOOT_BLOY = `Chloe and Sam were both very helpful with resolving our
+issue. Thank you very much!
+
+New review from Blue Kettle :
+
+blue-kettle.myshopify.com ( https://blue-kettle.myshopify.com ) 
+
+★★★★★
+5 stars out of 5
+
+Chloe and Sam were both very helpful with resolving
+our issue. Thank you very much!
+
+Reply to review 
+( https://apps.shopify.com/partner/reviews/2461431 )
+
+To unsubscribe from this group and stop receiving emails from it, send an email to support+unsubscribe@bloy.io.`;
+
+const CHATWOOT_REMOVED = `Setting up rewards is simple.
+
+A Little Kettle Shop deleted their review of BLOY
+Loyalty Points & Rewards:
+
+little-kettle.myshopify.com 
+( https://little-kettle.myshopify.com )
+
+★★★★★
+5 stars out of 5
+
+Setting up rewards is simple.
+
+This review has been removed from the Shopify App
+Store.
+
+View all reviews 
+( https://apps.shopify.com/bloy-loyalty#adp-reviews )`;
+
 const withListing = (listing: string): string | undefined =>
   parseReviewEmail(
     FRAUD_STARS_ONLY.replace('MIDA Fraud Filter, Bot Blocker', listing),
@@ -264,6 +306,43 @@ describe('parseReviewEmail', () => {
     'Some Other App',
   ])('keeps the listing name %s as the app name', (listing) => {
     expect(withListing(listing)).toBe(listing);
+  });
+
+  it('reads an email without a title line and tells BLOY from its address', () => {
+    expect(parseReviewEmail(CHATWOOT_BLOY)).toEqual({
+      appName: 'BLOY',
+      listingName: '',
+      storeName: 'Blue Kettle',
+      shopDomain: 'blue-kettle.myshopify.com',
+      rating: 5,
+      body: 'Chloe and Sam were both very helpful with resolving our issue. Thank you very much!',
+      isUpdate: false,
+      externalId: '2461431',
+      reviewUrl: 'https://apps.shopify.com/partner/reviews/2461431',
+    });
+  });
+
+  it('leaves the app empty for the address the MIDA apps share', () => {
+    expect(
+      parseReviewEmail(CHATWOOT_BLOY.replace('@bloy.io', '@mida-app.io'))
+        ?.appName,
+    ).toBe('');
+  });
+
+  it('reads an updated review without a title line', () => {
+    expect(
+      parseReviewEmail(UPDATED.slice(UPDATED.indexOf('Updated review'))),
+    ).toMatchObject({ isUpdate: true, rating: 2, storeName: 'Fast Wheels' });
+  });
+
+  it('tells a removal apart from a new review', () => {
+    expect(parseReviewEmail(CHATWOOT_REMOVED)).toBeNull();
+    expect(parseReviewRemovalEmail(CHATWOOT_BLOY)).toBeNull();
+    expect(parseReviewRemovalEmail(CHATWOOT_REMOVED)).toEqual({
+      appName: 'BLOY',
+      storeName: 'A Little Kettle Shop',
+      shopDomain: 'little-kettle.myshopify.com',
+    });
   });
 
   it('returns null for an ordinary customer message', () => {

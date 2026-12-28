@@ -7,7 +7,11 @@ import {
   buildLowReviewNotification,
   shouldNotifyLowReview,
 } from '../../utils/build-low-review-notification.util';
-import { parseReviewEmail } from '../../utils/parse-review-email.util';
+import {
+  parseReviewEmail,
+  parseReviewRemovalEmail,
+  type ReviewRemoval,
+} from '../../utils/parse-review-email.util';
 import {
   planAppReviewWrite,
   type ReviewEmail,
@@ -20,6 +24,7 @@ export type AppReviewSyncSummary = {
   reviews: number;
   created: number;
   updated: number;
+  removed: number;
   notified: number;
 };
 
@@ -113,6 +118,53 @@ const createReview = async (
   }
 };
 
+// The email names the store and the app only, so it lands on that store's
+// newest review that was still up when the email came.
+const markReviewRemoved = async (
+  client: ApiClient,
+  removal: ReviewRemoval,
+  sentAt: string,
+): Promise<boolean> => {
+  const rows = (
+    await listAllPages<AppReviewRow>({
+      client,
+      queryName: 'appReviews',
+      filter: { shopDomain: { eq: removal.shopDomain } },
+      orderBy: [{ publishedAt: 'DescNullsLast' }, { id: 'DescNullsLast' }],
+      selection: APP_REVIEW_SELECTION,
+    })
+  ).filter(
+    (row) => (row.appName ?? '') === '' || row.appName === removal.appName,
+  );
+  const removedAt = Date.parse(sentAt);
+
+  if (
+    rows.some(
+      (row) =>
+        row.removedAt !== null && Date.parse(row.removedAt) === removedAt,
+    )
+  ) {
+    return false;
+  }
+
+  const target = rows.find(
+    (row) =>
+      row.removedAt === null &&
+      row.publishedAt !== null &&
+      Date.parse(row.publishedAt) <= removedAt,
+  );
+
+  if (target === undefined) {
+    return false;
+  }
+
+  await updateReview(client, target.id, {
+    removedAt: new Date(removedAt).toISOString(),
+  });
+
+  return true;
+};
+
 // Stores the Shopify review emails among `messages` as appReview rows, one per
 // externalId. Rereading the same messages writes nothing and notifies nobody:
 // the notice is keyed on the review, and an update never notices again.
@@ -130,12 +182,9 @@ export const syncAppReviews = async ({
     reviews: emails.length,
     created: 0,
     updated: 0,
+    removed: 0,
     notified: 0,
   };
-
-  if (emails.length === 0) {
-    return summary;
-  }
 
   const emailsByExternalId = new Map<string, ReviewEmail[]>();
 
@@ -201,6 +250,21 @@ export const syncAppReviews = async ({
     if (followUp.kind === 'update') {
       await updateReview(client, followUp.id, followUp.data);
       summary.updated += 1;
+    }
+  }
+
+  for (const message of messages) {
+    const removal = parseReviewRemovalEmail(message.text);
+
+    if (
+      removal !== null &&
+      (await markReviewRemoved(
+        client,
+        removal,
+        message.sentAt ?? message.createdAt,
+      ))
+    ) {
+      summary.removed += 1;
     }
   }
 

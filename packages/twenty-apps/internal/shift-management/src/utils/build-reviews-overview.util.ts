@@ -4,7 +4,17 @@ import { type ReviewRatingFilter } from './read-reviews-query.util';
 
 const STAR_LEVELS = [5, 4, 3, 2, 1] as const;
 
-export type ReviewView = Omit<AppReviewRow, 'crispMessageId' | 'lastEmailAt'>;
+export type ReviewView = Omit<
+  AppReviewRow,
+  | 'crispMessageId'
+  | 'lastEmailAt'
+  | 'originalRating'
+  | 'ratingCountedAt'
+  | 'removedAt'
+  | 'csMemberId'
+  | 'bonusDecision'
+  | 'isDeductionExempt'
+>;
 
 export type ReviewsOverview = {
   summary: {
