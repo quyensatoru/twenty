@@ -162,7 +162,7 @@ const PayoutTable = ({
                     ...BODY_CELL_STYLE,
                     color: SHIFT_TOKENS.textSecondary,
                     fontSize: 12,
-                    minWidth: 220,
+                    minWidth: 140,
                     textAlign: 'left',
                     whiteSpace: 'normal',
                   }}

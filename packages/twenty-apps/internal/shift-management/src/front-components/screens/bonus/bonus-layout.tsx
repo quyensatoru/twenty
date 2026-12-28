@@ -10,7 +10,7 @@ export const HEADER_CELL_STYLE: CSSProperties = {
   color: SHIFT_TOKENS.textSecondary,
   fontSize: 12,
   fontWeight: 500,
-  padding: '9px 12px',
+  padding: '9px 8px',
   textAlign: 'right',
   whiteSpace: 'nowrap',
 };
@@ -19,7 +19,7 @@ export const BODY_CELL_STYLE: CSSProperties = {
   borderBottom: `1px solid ${SHIFT_TOKENS.borderLight}`,
   fontSize: 13,
   fontVariantNumeric: 'tabular-nums',
-  padding: '10px 12px',
+  padding: '10px 8px',
   textAlign: 'right',
   whiteSpace: 'nowrap',
 };
