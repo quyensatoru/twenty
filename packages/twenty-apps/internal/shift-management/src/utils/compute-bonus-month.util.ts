@@ -31,7 +31,12 @@ import {
 } from './bonus-item-rules.util';
 import { getScheduledMinutes, getTodayIct } from './shift-time.util';
 
-export type BonusMember = { memberId: string; memberName: string | null };
+export type BonusMember = {
+  memberId: string;
+  memberName: string | null;
+  // An active CS: always on the payout table, and needs an FHRT to close.
+  isListed: boolean;
+};
 
 export type BonusClosedMonth = { month: string; snapshot: BonusSnapshot };
 
@@ -536,16 +541,21 @@ const listAbsentShifts = ({
   });
 };
 
-const readFhrtState = (
-  isBc: boolean,
-  averageSeconds: number | null,
-): BonusFhrtState => {
+const readFhrtState = ({
+  isBc,
+  isListed,
+  averageSeconds,
+}: {
+  isBc: boolean;
+  isListed: boolean;
+  averageSeconds: number | null;
+}): BonusFhrtState => {
   if (isBc) {
     return 'NOT_REQUIRED';
   }
 
   if (averageSeconds === null) {
-    return 'MISSING';
+    return isListed ? 'MISSING' : 'NOT_REQUIRED';
   }
 
   return averageSeconds < FHRT_LIMIT_SECONDS ? 'PASSED' : 'FAILED';
@@ -590,37 +600,44 @@ export const computeBonusMonth = (input: BonusMonthInput): BonusMonthResult => {
     input.disputes,
   );
 
-  const sheets = inputs.map((member): BonusMemberSheet => {
+  const sheets = inputs.flatMap((member): BonusMemberSheet[] => {
     const memberLines = lines.filter(
       (line) => line.memberId === member.memberId,
     );
-    const fhrtState = readFhrtState(member.isBc, member.averageSeconds);
+
+    if (!member.isListed && !member.isBc && memberLines.length === 0) {
+      return [];
+    }
+
+    const fhrtState = readFhrtState(member);
     const totalBonus =
       member.isPolicyViolation || fhrtState === 'FAILED'
         ? 0
         : sumColumns(memberLines, BONUS_COLUMNS);
     const totalDeduction = sumColumns(memberLines, DEDUCTION_COLUMNS);
 
-    return {
-      memberId: member.memberId,
-      memberName: member.memberName,
-      isBc: member.isBc,
-      columns: Object.fromEntries(
-        [...BONUS_COLUMNS, ...DEDUCTION_COLUMNS].map((column) => [
-          column,
-          sumColumns(memberLines, [column]),
-        ]),
-      ) as Record<BonusColumn, number>,
-      totalBonus,
-      totalDeduction,
-      net: totalBonus + totalDeduction,
-      midaSeconds: member.midaSeconds,
-      bloySeconds: member.bloySeconds,
-      averageSeconds: member.averageSeconds,
-      fhrtState,
-      isPolicyViolation: member.isPolicyViolation,
-      kpiMisses: reviewResult.missesByMemberId.get(member.memberId) ?? [],
-    };
+    return [
+      {
+        memberId: member.memberId,
+        memberName: member.memberName,
+        isBc: member.isBc,
+        columns: Object.fromEntries(
+          [...BONUS_COLUMNS, ...DEDUCTION_COLUMNS].map((column) => [
+            column,
+            sumColumns(memberLines, [column]),
+          ]),
+        ) as Record<BonusColumn, number>,
+        totalBonus,
+        totalDeduction,
+        net: totalBonus + totalDeduction,
+        midaSeconds: member.midaSeconds,
+        bloySeconds: member.bloySeconds,
+        averageSeconds: member.averageSeconds,
+        fhrtState,
+        isPolicyViolation: member.isPolicyViolation,
+        kpiMisses: reviewResult.missesByMemberId.get(member.memberId) ?? [],
+      },
+    ];
   });
 
   const monthReviews = input.reviews.filter(

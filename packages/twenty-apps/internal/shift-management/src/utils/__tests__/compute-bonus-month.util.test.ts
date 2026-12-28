@@ -95,7 +95,7 @@ const compute = (patch: Partial<BonusMonthInput> = {}) =>
   computeBonusMonth({
     month: MONTH,
     config: resolveBonusConfig(patch.month ?? MONTH, []),
-    members: [{ memberId: 'cs-1', memberName: 'Chloe' }],
+    members: [{ memberId: 'cs-1', memberName: 'Chloe', isListed: true }],
     memberInputs: { 'cs-1': passed },
     reviews: [],
     items: [],
@@ -237,8 +237,8 @@ describe('bad reviews', () => {
     const { members } = compute({
       month: '2026-12',
       members: [
-        { memberId: 'cs-1', memberName: 'Chloe' },
-        { memberId: 'cs-2', memberName: 'Emma' },
+        { memberId: 'cs-1', memberName: 'Chloe', isListed: true },
+        { memberId: 'cs-2', memberName: 'Emma', isListed: true },
       ],
       memberInputs: { 'cs-1': passed, 'cs-2': passed },
       reviews: [raised],
@@ -266,6 +266,7 @@ describe('FHRT', () => {
   const members = ['a', 'b', 'c', 'd', 'e'].map((memberId) => ({
     memberId,
     memberName: memberId,
+    isListed: true,
   }));
   const seconds = (value: number) => ({
     midaSeconds: value,
@@ -418,6 +419,23 @@ describe('violations', () => {
       compute({ shifts, disputes: [{ ...dispute, status: 'ACCEPTED' }] })
         .members[0].net,
     ).toBe(0);
+  });
+});
+
+describe('who is on the table', () => {
+  it('lists every active CS, and others only when something counts for them', () => {
+    const { members, todo } = compute({
+      members: [
+        { memberId: 'cs-1', memberName: 'Chloe', isListed: true },
+        { memberId: 'left', memberName: 'Emma', isListed: false },
+        { memberId: 'manager', memberName: 'Tom', isListed: false },
+      ],
+      memberInputs: {},
+      items: [buildItem({ memberId: 'left' })],
+    });
+
+    expect(members.map((member) => member.memberId)).toEqual(['cs-1', 'left']);
+    expect(todo.missingFhrtMemberIds).toEqual(['cs-1']);
   });
 });
 
