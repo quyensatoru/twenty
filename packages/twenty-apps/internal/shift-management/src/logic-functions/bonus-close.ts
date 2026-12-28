@@ -50,13 +50,12 @@ const handler = async (
     const { row, months, config, result } = await loadBonusMonth(client, month);
     const isClosed = row !== null && row.closedAt !== null;
 
-    if (isClosing === isClosed) {
-      return {
-        success: false,
-        error: isClosing
-          ? 'This month is already closed.'
-          : 'This month is not closed.',
-      };
+    if (isClosing && isClosed) {
+      return { success: false, error: 'This month is already closed.' };
+    }
+
+    if (!isClosing && !isClosed) {
+      return { success: false, error: 'This month is not closed.' };
     }
 
     if (isClosing && !hasMonthEnded(month, now)) {

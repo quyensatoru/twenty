@@ -159,14 +159,18 @@ const handler = async (
       };
     }
 
-    if ((await findSameSubject(client, data, existing?.id ?? null)) !== null) {
-      return {
-        success: false,
-        error:
-          data.reviewId === null
-            ? 'This absence is already logged.'
-            : 'This review already has a request.',
-      };
+    const sameSubject = await findSameSubject(
+      client,
+      data,
+      existing?.id ?? null,
+    );
+
+    if (sameSubject !== null && data.reviewId === null) {
+      return { success: false, error: 'This absence is already logged.' };
+    }
+
+    if (sameSubject !== null) {
+      return { success: false, error: 'This review already has a request.' };
     }
 
     const now = new Date().toISOString();
