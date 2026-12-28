@@ -3,6 +3,9 @@ import { defineApplicationRole } from 'twenty-sdk/define';
 import {
   APP_REVIEW_OBJECT_UID,
   APP_RUNTIME_ROLE_UID,
+  BONUS_DISPUTE_OBJECT_UID,
+  BONUS_ITEM_OBJECT_UID,
+  BONUS_MONTH_OBJECT_UID,
   CRISP_CONVERSATION_OBJECT_UID,
   CRISP_MESSAGE_OBJECT_UID,
   CRISP_RESPONSE_WAIT_OBJECT_UID,
@@ -66,6 +69,9 @@ export default defineApplicationRole({
       SHIFT_ACTIVITY_LOG_OBJECT_UID,
       SHIFT_NOTIFICATION_OBJECT_UID,
       APP_REVIEW_OBJECT_UID,
+      BONUS_ITEM_OBJECT_UID,
+      BONUS_DISPUTE_OBJECT_UID,
+      BONUS_MONTH_OBJECT_UID,
     ].map((objectUniversalIdentifier) => ({
       objectUniversalIdentifier,
       ...fullAccess,

@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { SHIFT_SETTING_NAME } from '../../constants/shift-setting-name';
 import appReview from '../app-review.object';
+import bonusDispute from '../bonus-dispute.object';
+import bonusItem from '../bonus-item.object';
+import bonusMonth from '../bonus-month.object';
 import crispResponseWait from '../crisp-response-wait.object';
 import monthlyTimesheet from '../monthly-timesheet.object';
 import shiftActivityLog from '../shift-activity-log.object';
@@ -17,6 +20,9 @@ import specialDay from '../special-day.object';
 
 const OBJECTS = [
   appReview,
+  bonusDispute,
+  bonusItem,
+  bonusMonth,
   crispResponseWait,
   monthlyTimesheet,
   shift,

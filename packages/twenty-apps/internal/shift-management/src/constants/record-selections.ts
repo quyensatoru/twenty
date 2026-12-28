@@ -367,4 +367,56 @@ export const APP_REVIEW_SELECTION = {
   lastEmailAt: true,
   reviewUrl: true,
   crispMessageId: true,
+  originalRating: true,
+  ratingCountedAt: true,
+  removedAt: true,
+  csMemberId: true,
+  bonusDecision: true,
+  isDeductionExempt: true,
+} as const;
+
+export const BONUS_ITEM_SELECTION = {
+  id: true,
+  kind: true,
+  status: true,
+  memberId: true,
+  occurredOn: true,
+  appName: true,
+  shopDomain: true,
+  chatUrl: true,
+  note: true,
+  oldPlanPrice: true,
+  newPlanPrice: true,
+  trialEndsOn: true,
+  reviewId: true,
+  shiftId: true,
+  quantity: true,
+  manualAmount: true,
+  submittedById: true,
+  decidedById: true,
+  decidedAt: true,
+  decisionNote: true,
+  createdAt: true,
+} as const;
+
+export const BONUS_DISPUTE_SELECTION = {
+  id: true,
+  lineKey: true,
+  month: true,
+  memberId: true,
+  reason: true,
+  status: true,
+  reply: true,
+  resolvedById: true,
+  resolvedAt: true,
+} as const;
+
+export const BONUS_MONTH_SELECTION = {
+  id: true,
+  month: true,
+  configPatch: true,
+  memberInputs: true,
+  snapshot: true,
+  closedAt: true,
+  closedById: true,
 } as const;

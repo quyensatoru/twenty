@@ -56,3 +56,13 @@ export const CS_SHIFT_MY_SHIFT_ROUTE_PATH = '/cs-shift/my-shift';
 // Called by the Mattermost outgoing webhook, not by the front.
 export const CS_SHIFT_MATTERMOST_COMMAND_ROUTE_PATH =
   '/cs-shift/mattermost-command';
+export const CS_SHIFT_BONUS_ROUTE_PATH = '/cs-shift/bonus';
+export const CS_SHIFT_BONUS_REVIEW_SAVE_ROUTE_PATH =
+  '/cs-shift/bonus/review-save';
+export const CS_SHIFT_BONUS_ITEM_SAVE_ROUTE_PATH = '/cs-shift/bonus/item-save';
+export const CS_SHIFT_BONUS_ITEM_DECIDE_ROUTE_PATH =
+  '/cs-shift/bonus/item-decide';
+export const CS_SHIFT_BONUS_DISPUTE_ROUTE_PATH = '/cs-shift/bonus/dispute';
+export const CS_SHIFT_BONUS_MONTH_SAVE_ROUTE_PATH =
+  '/cs-shift/bonus/month-save';
+export const CS_SHIFT_BONUS_CLOSE_ROUTE_PATH = '/cs-shift/bonus/close';

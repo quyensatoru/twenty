@@ -1,6 +1,9 @@
 import { FieldType } from 'twenty-sdk/define';
 
 import appReviewObject from '../../../objects/app-review.object';
+import bonusDisputeObject from '../../../objects/bonus-dispute.object';
+import bonusItemObject from '../../../objects/bonus-item.object';
+import bonusMonthObject from '../../../objects/bonus-month.object';
 import crispResponseWaitObject from '../../../objects/crisp-response-wait.object';
 import monthlyTimesheetObject from '../../../objects/monthly-timesheet.object';
 import shiftActivityLogObject from '../../../objects/shift-activity-log.object';
@@ -19,6 +22,9 @@ type Row = Record<string, unknown>;
 
 const OBJECTS = [
   appReviewObject,
+  bonusDisputeObject,
+  bonusItemObject,
+  bonusMonthObject,
   crispResponseWaitObject,
   monthlyTimesheetObject,
   shiftActivityLogObject,
