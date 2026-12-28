@@ -1,9 +1,5 @@
 import { type ApiClient } from '../../types/api-client';
-
-type PlainRecord = Record<string, unknown>;
-
-const isPlainRecord = (value: unknown): value is PlainRecord =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+import { isPlainRecord } from '../../utils/is-plain-record.util';
 
 // Twenty answers a NULL text field with '' in query nodes and mutation results
 // alike. Only a record's own fields change: composite parts (FULL_NAME) and
