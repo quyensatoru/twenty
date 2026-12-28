@@ -228,10 +228,17 @@ export const BonusScreen = () => {
       await postAppRoute(CS_SHIFT_BONUS_REVIEW_SAVE_ROUTE_PATH, body);
     }, t('The review is added.'));
 
-  const saveItem = (body: Record<string, unknown>) =>
-    void runAction(async () => {
-      await postAppRoute(CS_SHIFT_BONUS_ITEM_SAVE_ROUTE_PATH, body);
-    }, t('Saved.'));
+  const saveItem = (body: Record<string, unknown>, itemMonth: string) =>
+    void runAction(
+      async () => {
+        await postAppRoute(CS_SHIFT_BONUS_ITEM_SAVE_ROUTE_PATH, body);
+      },
+      itemMonth === month
+        ? t('Saved.')
+        : t('Saved. It counts in {month}.', {
+            month: formatMonthHeading(itemMonth),
+          }),
+    );
 
   const decideItem = (
     line: BonusLine,
@@ -506,7 +513,9 @@ export const BonusScreen = () => {
             preset={modal.preset}
             isBusy={isBusy}
             onClose={closeModal}
-            onSubmit={(body) => handlers.current.saveItem(body)}
+            onSubmit={(body, itemMonth) =>
+              handlers.current.saveItem(body, itemMonth)
+            }
           />
         );
       case 'REVIEW':

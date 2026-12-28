@@ -9,6 +9,7 @@ import { type BonusScreenOverview } from '../../../types/bonus-screen-overview';
 import {
   BONUS_ITEM_KINDS,
   computeUpsellAmount,
+  getBonusItemMonth,
   getTrialEndDate,
   isViolationKind,
   VIOLATION_ITEM_KINDS,
@@ -27,6 +28,7 @@ import {
   readAppLabel,
   REVIEW_APP_FILTER_VALUES,
 } from '../../utils/app-label.util';
+import { formatMonthHeading } from '../../utils/format-month-heading.util';
 import { readLineKindLabel } from './bonus-labels';
 import { formatMoney } from './utils/bonus-view.util';
 
@@ -45,7 +47,7 @@ type BonusItemModalProps = {
   preset?: BonusItemPreset;
   isBusy: boolean;
   onClose: () => void;
-  onSubmit: (body: Record<string, unknown>) => void;
+  onSubmit: (body: Record<string, unknown>, itemMonth: string) => void;
 };
 
 type Form = {
@@ -172,25 +174,37 @@ export const BonusItemModal = ({
     (isAbsence && (manualAmount ?? 0) <= 0) ||
     (isViolation && !isAbsence && (quantity ?? 0) < 1);
 
+  const itemMonth =
+    form.occurredOn === ''
+      ? overview.month
+      : (getBonusItemMonth({
+          kind: form.kind,
+          occurredOn: form.occurredOn,
+          trialEndsOn: form.trialEndsOn === '' ? null : form.trialEndsOn,
+        }) ?? overview.month);
+
   const submit = () =>
-    onSubmit({
-      id: item?.id ?? null,
-      kind: form.kind,
-      memberId: form.memberId,
-      occurredOn: form.occurredOn,
-      appName: isAbsence ? null : form.appName,
-      shopDomain: form.shopDomain,
-      chatUrl: form.chatUrl,
-      note: form.note,
-      oldPlanPrice,
-      newPlanPrice,
-      trialEndsOn:
-        isUpsell && form.trialEndsOn !== '' ? form.trialEndsOn : null,
-      reviewId: form.reviewId,
-      shiftId: source.shiftId ?? null,
-      quantity: quantity ?? 1,
-      manualAmount,
-    });
+    onSubmit(
+      {
+        id: item?.id ?? null,
+        kind: form.kind,
+        memberId: form.memberId,
+        occurredOn: form.occurredOn,
+        appName: isAbsence ? null : form.appName,
+        shopDomain: form.shopDomain,
+        chatUrl: form.chatUrl,
+        note: form.note,
+        oldPlanPrice,
+        newPlanPrice,
+        trialEndsOn:
+          isUpsell && form.trialEndsOn !== '' ? form.trialEndsOn : null,
+        reviewId: form.reviewId,
+        shiftId: source.shiftId ?? null,
+        quantity: quantity ?? 1,
+        manualAmount,
+      },
+      itemMonth,
+    );
 
   const handlers = useRef({ change, submit, onClose });
 
@@ -240,6 +254,16 @@ export const BonusItemModal = ({
         >
           <span style={{ color: SHIFT_TOKENS.textSecondary, flex: 1 }}>
             {t('Amount: {amount}', { amount: formatMoney(readAmount()) })}
+            {itemMonth === overview.month ? null : (
+              <span
+                key="month"
+                style={{ color: SHIFT_TOKENS.orange, display: 'block' }}
+              >
+                {t('Counts in {month}', {
+                  month: formatMonthHeading(itemMonth),
+                })}
+              </span>
+            )}
           </span>
           <ShiftButton onClick={() => handlers.current.onClose()}>
             {t('Cancel')}
