@@ -5,11 +5,14 @@ import {
   parseShopifyReviewEmail,
   type ShopifyReviewEmail,
 } from '../../utils/shopify-review-email.util';
+import { findReplacedReview, inferReviewAppName } from '../../utils/review-app-name.util';
 import { buildLowReviewTaskKey } from '../../utils/trigger-keys.util';
 import { recordActivity } from './activity-store.util';
 import { upsertAutoTask } from './auto-task.util';
 import { findVipClientByShopDomain } from './automation-records.util';
 import { ingestReview } from './ingest-review.util';
+import { listAllRecords } from './list-all-records.util';
+import { listVipMerchants } from './plan-snapshot-store.util';
 import { BC_REVIEW_SELECTION } from './record-selections';
 import { findFirstRecord, updateRecord } from './record-store.util';
 
@@ -19,6 +22,17 @@ export type ShopifyReviewOutcome =
   | { outcome: 'ignored'; reason: string }
   | { outcome: 'review'; vipClientId: string; reviewId: string; isNew: boolean };
 
+const findStoredReview = (
+  client: ApiClient,
+  externalId: string,
+): Promise<BcReviewRecord | null> =>
+  findFirstRecord<BcReviewRecord>({
+    client,
+    objectNamePlural: 'bcReviews',
+    filter: { externalId: { eq: externalId } },
+    selection: BC_REVIEW_SELECTION,
+  });
+
 // Shopify gives an edited review a new id and removes the old one, so the
 // client's latest review of that app takes the new id instead of counting twice.
 const adoptReplacedReview = async (
@@ -26,24 +40,20 @@ const adoptReplacedReview = async (
   vipClientId: string,
   review: ShopifyReviewEmail,
 ): Promise<BcReviewRecord | null> => {
-  const current = await findFirstRecord<BcReviewRecord>({
-    client,
-    objectNamePlural: 'bcReviews',
-    filter: { externalId: { eq: review.reviewId } },
-    selection: BC_REVIEW_SELECTION,
-  });
-
-  if (current !== null) {
+  if ((await findStoredReview(client, review.reviewId)) !== null) {
     return null;
   }
 
-  const previous = await findFirstRecord<BcReviewRecord>({
-    client,
-    objectNamePlural: 'bcReviews',
-    filter: { vipClientId: { eq: vipClientId }, appName: { eq: review.appName } },
-    selection: BC_REVIEW_SELECTION,
-    orderBy: [{ publishedAt: 'DescNullsLast' }],
-  });
+  const previous = findReplacedReview(
+    await listAllRecords<BcReviewRecord>({
+      client,
+      pluralName: 'bcReviews',
+      filter: { vipClientId: { eq: vipClientId } },
+      selection: BC_REVIEW_SELECTION,
+      orderBy: [{ publishedAt: 'DescNullsLast' }],
+    }),
+    review.appName,
+  );
 
   if (previous === null) {
     return null;
@@ -59,9 +69,25 @@ const adoptReplacedReview = async (
   return previous;
 };
 
+// The shop's merchants may not be linked to the client yet.
+const readAppNameFromMerchants = async (
+  client: ApiClient,
+  vipClient: VipClientRecord,
+): Promise<string | null> =>
+  inferReviewAppName(
+    await listVipMerchants(client, {
+      or: [
+        { vipClientId: { eq: vipClient.id } },
+        ...(vipClient.shopDomain === null
+          ? []
+          : [{ name: { ilike: vipClient.shopDomain.replace(/[\\%_]/g, '\\$&') } }]),
+      ],
+    }),
+  );
+
 export const ingestShopifyReview = async ({
   client,
-  review,
+  review: email,
   receivedAt,
   vipClient,
   shouldCreateTask,
@@ -72,14 +98,23 @@ export const ingestShopifyReview = async ({
   vipClient: VipClientRecord;
   shouldCreateTask: boolean;
 }): Promise<ShopifyReviewOutcome> => {
+  // An app already on the review, maybe corrected by hand, beats a guess.
+  const knownAppName =
+    email.appName ??
+    (await findStoredReview(client, email.reviewId))?.appName ??
+    (await readAppNameFromMerchants(client, vipClient));
   const replaced =
-    review.kind === 'UPDATED' ? await adoptReplacedReview(client, vipClient.id, review) : null;
+    email.kind === 'UPDATED'
+      ? await adoptReplacedReview(client, vipClient.id, { ...email, appName: knownAppName })
+      : null;
+  const review = { ...email, appName: knownAppName ?? replaced?.appName ?? null };
   const result = await ingestReview({
     client,
     vipClient,
+    isAppOptional: true,
     body: {
       reviewId: review.reviewId,
-      appName: review.appName,
+      appName: review.appName ?? undefined,
       rating: review.rating,
       publishedAt: receivedAt,
       reviewUrl: review.reviewUrl,
@@ -94,7 +129,7 @@ export const ingestShopifyReview = async ({
     await recordActivity(client, {
       vipClientId: vipClient.id,
       type: 'REVIEW',
-      title: `Review for ${review.appName} changed from ${replaced.rating ?? '?'}★ to ${review.rating}★`,
+      title: `Review${review.appName === null ? '' : ` for ${review.appName}`} changed from ${replaced.rating ?? '?'}★ to ${review.rating}★`,
       summary: review.body,
       direction: 'INBOUND',
       topic: 'REVIEW',

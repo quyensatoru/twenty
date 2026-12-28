@@ -78,6 +78,38 @@ Go to review
 
 ${FOOTER}`;
 
+// Mirrored through Chatwoot: no title line, the body first, and the shop link
+// on the domain line.
+const CHATWOOT_BLOY = `${'Chloe and Sam were both very helpful with our issue. '.repeat(12)}
+
+New review from Blue
+Kettle :
+
+blue-kettle.myshopify.com ( https://blue-kettle.myshopify.com ) 
+
+★★★★★
+5 stars out of 5
+
+Chloe and Sam were both very helpful with
+our issue.
+
+Reply to review 
+( https://apps.shopify.com/partner/reviews/2461431 )
+
+To unsubscribe from this group and stop receiving emails from it, send an email to support+unsubscribe@bloy.io.`;
+
+const CHATWOOT_REMOVED = `A Little Kettle Shop deleted their review of BLOY
+Loyalty Points & Rewards:
+
+little-kettle.myshopify.com 
+( https://little-kettle.myshopify.com )
+
+★★★★★
+5 stars out of 5
+
+This review has been removed from the Shopify App
+Store.`;
+
 describe('parseShopifyReviewEmail', () => {
   it('reads a published review with its body unwrapped', () => {
     expect(parseShopifyReviewEmail(PUBLISHED_WITH_BODY)).toEqual({
@@ -120,6 +152,39 @@ describe('parseShopifyReviewEmail', () => {
 
     expect(withListing('MIDA EU Withdrawal Button ')).toBe('EU');
     expect(withListing('Some Other App')).toBeUndefined();
+  });
+
+  it('reads an email without a title line and tells BLOY from its address', () => {
+    expect(looksLikeShopifyReviewEmail(CHATWOOT_BLOY)).toBe(true);
+    expect(parseShopifyReviewEmail(CHATWOOT_BLOY)).toEqual({
+      kind: 'PUBLISHED',
+      reviewId: '2461431',
+      appName: 'BLOY',
+      listingName: null,
+      rating: 5,
+      shopDomain: 'blue-kettle.myshopify.com',
+      reviewerName: 'Blue Kettle',
+      body: 'Chloe and Sam were both very helpful with our issue.',
+      reviewUrl: 'https://apps.shopify.com/partner/reviews/2461431',
+    });
+  });
+
+  it('leaves the app empty for the address the MIDA apps share', () => {
+    const review = parseShopifyReviewEmail(CHATWOOT_BLOY.replace('@bloy.io', '@mida-app.io'));
+
+    expect(review?.reviewId).toBe('2461431');
+    expect(review?.appName).toBeNull();
+  });
+
+  it('reads an updated review without a title line', () => {
+    expect(
+      parseShopifyReviewEmail(UPDATED.slice(UPDATED.indexOf('Updated review'))),
+    ).toMatchObject({ kind: 'UPDATED', rating: 2, reviewerName: 'Fast Wheels' });
+  });
+
+  it('does not take a removal for a review', () => {
+    expect(looksLikeShopifyReviewEmail(CHATWOOT_REMOVED)).toBe(false);
+    expect(parseShopifyReviewEmail(CHATWOOT_REMOVED)).toBeNull();
   });
 
   it('skips ordinary chat messages', () => {

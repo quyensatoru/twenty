@@ -5,6 +5,8 @@ export const buildReviewEmailFilter = (
     or: [
       { text: { ilike: '%] Review by %published%' } },
       { text: { ilike: '%] Review updated by %' } },
+      { text: { ilike: '%New review from%apps.shopify.com/%reviews/%' } },
+      { text: { ilike: '%Updated review from%apps.shopify.com/%reviews/%' } },
     ],
   };
 

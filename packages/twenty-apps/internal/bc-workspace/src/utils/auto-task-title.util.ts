@@ -34,6 +34,6 @@ export const buildLowReviewTaskTitle = ({
   appName,
   rating,
 }: {
-  appName: string;
+  appName: string | null;
   rating: number;
 }): string => joinTitle(['LOW REVIEW', appName, `${rating}★`]);

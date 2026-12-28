@@ -22,13 +22,14 @@ export const ingestReview = async ({
   client,
   body,
   vipClient,
+  isAppOptional = false,
 }: {
   client: ApiClient;
   body: IngestReviewBody;
   vipClient: VipClientRecord;
+  isAppOptional?: boolean;
 }): Promise<Record<string, unknown>> => {
   const reviewId = requireIngestString(body.reviewId, 'reviewId');
-  const appName = requireIngestString(body.appName, 'appName').toUpperCase();
   const rating = requireIngestNumber(body.rating, 'rating');
   const publishedAt = requireIngestDate(body.publishedAt, 'publishedAt');
   const reviewUrl = readDirectReviewUrl(body.reviewUrl);
@@ -37,6 +38,16 @@ export const ingestReview = async ({
     throw new Error('Invalid rating: expected 1 to 5.');
   }
 
+  const existing = await findFirstRecord<BcReviewRecord>({
+    client,
+    objectNamePlural: 'bcReviews',
+    filter: { externalId: { eq: reviewId } },
+    selection: BC_REVIEW_SELECTION,
+  });
+  const appName =
+    isAppOptional && body.appName === undefined
+      ? (existing?.appName ?? null)
+      : requireIngestString(body.appName, 'appName').toUpperCase();
   const attribution = decideReviewAttribution({
     activities: await listBcActivitiesBefore({
       client,
@@ -61,12 +72,6 @@ export const ingestReview = async ({
     source: 'INGEST',
     vipClientId: vipClient.id,
   };
-  const existing = await findFirstRecord<BcReviewRecord>({
-    client,
-    objectNamePlural: 'bcReviews',
-    filter: { externalId: { eq: reviewId } },
-    selection: BC_REVIEW_SELECTION,
-  });
 
   if (existing !== null) {
     await updateRecord({
@@ -90,7 +95,7 @@ export const ingestReview = async ({
   await recordActivity(client, {
     vipClientId: vipClient.id,
     type: 'REVIEW',
-    title: `${rating}★ review published for ${appName}`,
+    title: `${rating}★ review published${appName === null ? '' : ` for ${appName}`}`,
     summary: body.body ?? null,
     direction: 'INBOUND',
     topic: 'REVIEW',
