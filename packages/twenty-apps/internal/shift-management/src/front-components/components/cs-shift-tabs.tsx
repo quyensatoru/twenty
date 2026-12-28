@@ -24,6 +24,8 @@ const readShiftTabLabel = (tab: ShiftTabKey): string => {
       return t('Reviews');
     case 'timesheet':
       return t('Monthly timesheet');
+    case 'bonus':
+      return t('Bonus');
     case 'settings':
       return t('Settings');
     case 'my-shift':

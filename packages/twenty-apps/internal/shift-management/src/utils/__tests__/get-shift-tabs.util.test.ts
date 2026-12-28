@@ -10,6 +10,7 @@ describe('getShiftTabs', () => {
     'requests',
     'reviews',
     'timesheet',
+    'bonus',
     'settings',
   ];
 
@@ -21,7 +22,7 @@ describe('getShiftTabs', () => {
     expect(getShiftTabs('ADMIN')).toEqual(MANAGER_TABS);
   });
 
-  it('gives a CS the member tabs, attendance to read, their own timesheet last, and no settings', () => {
+  it('gives a CS the member tabs, attendance to read, their own timesheet and bonus last, and no settings', () => {
     expect(getShiftTabs('CS')).toEqual([
       'my-shift',
       'register',
@@ -31,6 +32,7 @@ describe('getShiftTabs', () => {
       'reviews',
       'requests',
       'timesheet',
+      'bonus',
     ]);
   });
 

@@ -17,6 +17,7 @@ import { NotificationBell } from './components/notification-bell';
 import { ShiftButton } from './components/shift-button';
 import { ShiftStateMessage } from './components/shift-state-message';
 import { AttendanceScreen } from './screens/attendance/attendance-screen';
+import { BonusScreen } from './screens/bonus/bonus-screen';
 import { CrispScreen } from './screens/crisp/crisp-screen';
 import { MyShiftScreen } from './screens/my-shift/my-shift-screen';
 import { RegisterScreen } from './screens/register/register-screen';
@@ -233,6 +234,10 @@ const CsShift = () => {
 
         if (activeTab === 'reviews') {
           return <ReviewsScreen key="reviews" />;
+        }
+
+        if (activeTab === 'bonus') {
+          return <BonusScreen key="bonus" />;
         }
 
         return activeTab === 'timesheet' ? (

@@ -309,7 +309,7 @@ export const ReviewsSideColumn = ({
       }}
     >
       {t(
-        'Reviews are for reading only. They are never attached to a CS and never count in the monthly timesheet.',
+        'This list is for reading only. A manager gives each review to a CS in the Bonus tab.',
       )}
     </div>
   </>
