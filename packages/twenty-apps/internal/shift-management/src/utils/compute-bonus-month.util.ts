@@ -66,14 +66,17 @@ const TOP_FHRT_SIZE = 3;
 const MINUTES_PER_HOUR = 60;
 const NON_ATTENDANCE_STATUSES = ['CANCELLED', 'OPEN', 'UNFILLED'];
 
-const BONUS_COLUMNS: readonly BonusColumn[] = [
+export const BONUS_COLUMNS: readonly BonusColumn[] = [
   'REVIEW',
   'FHRT',
   'UPSELL',
   'TESTIMONIAL',
   'BAD_REVIEW_HANDLING',
 ];
-const DEDUCTION_COLUMNS: readonly BonusColumn[] = ['BAD_REVIEW', 'VIOLATION'];
+export const DEDUCTION_COLUMNS: readonly BonusColumn[] = [
+  'BAD_REVIEW',
+  'VIOLATION',
+];
 
 const EMPTY_INPUT: BonusMemberInput = {
   midaSeconds: null,
@@ -81,7 +84,7 @@ const EMPTY_INPUT: BonusMemberInput = {
   isPolicyViolation: false,
 };
 
-const EMPTY_LINE_FIELDS = {
+export const EMPTY_LINE_FIELDS = {
   date: null,
   appName: null,
   label: null,
@@ -112,7 +115,7 @@ export const isReviewDecided = (
   review: Pick<AppReviewRow, 'csMemberId' | 'bonusDecision'>,
 ): boolean => review.csMemberId !== null || review.bonusDecision !== null;
 
-const readKpi = (config: BonusConfig, appName: string | null) => {
+export const readKpi = (config: BonusConfig, appName: string | null) => {
   switch (appName) {
     case 'BLOY':
       return config.kpiBloy;
@@ -125,7 +128,10 @@ const readKpi = (config: BonusConfig, appName: string | null) => {
   }
 };
 
-const readReviewAmount = (config: BonusConfig, length: number): number => {
+export const readReviewAmount = (
+  config: BonusConfig,
+  length: number,
+): number => {
   if (length < REVIEW_MEDIUM_MIN_LENGTH) {
     return config.reviewShortAmount;
   }
@@ -135,7 +141,7 @@ const readReviewAmount = (config: BonusConfig, length: number): number => {
     : config.reviewLongAmount;
 };
 
-const readBadReviewDeduction = (
+export const readBadReviewDeduction = (
   config: BonusConfig,
   rating: number,
 ): number => {
@@ -444,22 +450,39 @@ const buildAttendanceLines = ({
     ];
   });
 
-const buildFhrtLines = (
-  averages: { memberId: string; averageSeconds: number }[],
+// Equal averages share a rank; amount is 0 outside the paid ones.
+export const rankFhrt = <TEntry extends { averageSeconds: number }>(
+  averages: TEntry[],
   config: BonusConfig,
-): BonusLine[] => {
+): (TEntry & { rank: number; amount: number })[] => {
   const amounts = [
     config.topFhrtFirstAmount,
     config.topFhrtSecondAmount,
     config.topFhrtThirdAmount,
   ];
 
-  return averages.flatMap(({ memberId, averageSeconds }) => {
+  return averages.map((entry) => {
     const rank =
-      averages.filter((other) => other.averageSeconds < averageSeconds).length +
-      1;
+      averages.filter((other) => other.averageSeconds < entry.averageSeconds)
+        .length + 1;
 
-    return rank > TOP_FHRT_SIZE || averageSeconds >= TOP_FHRT_MAX_SECONDS
+    return {
+      ...entry,
+      rank,
+      amount:
+        rank > TOP_FHRT_SIZE || entry.averageSeconds >= TOP_FHRT_MAX_SECONDS
+          ? 0
+          : amounts[rank - 1],
+    };
+  });
+};
+
+const buildFhrtLines = (
+  averages: { memberId: string; averageSeconds: number }[],
+  config: BonusConfig,
+): BonusLine[] =>
+  rankFhrt(averages, config).flatMap(({ memberId, rank, amount }) =>
+    amount === 0
       ? []
       : [
           {
@@ -468,13 +491,12 @@ const buildFhrtLines = (
             memberId,
             column: 'FHRT' as const,
             kind: 'TOP_FHRT' as const,
-            baseAmount: amounts[rank - 1],
-            amount: amounts[rank - 1],
+            baseAmount: amount,
+            amount,
             rank,
           },
-        ];
-  });
-};
+        ],
+  );
 
 const attachDisputes = (
   lines: BonusLine[],
@@ -561,7 +583,7 @@ const readFhrtState = ({
   return averageSeconds < FHRT_LIMIT_SECONDS ? 'PASSED' : 'FAILED';
 };
 
-const sumColumns = (
+export const sumColumns = (
   lines: BonusLine[],
   columns: readonly BonusColumn[],
 ): number =>

@@ -229,7 +229,7 @@ const handler = async (
         body: [
           kindName,
           data.note,
-          'Nếu thấy chưa đúng, mở tab Thưởng để khiếu nại.',
+          'Nếu thấy chưa đúng, mở Performance để khiếu nại.',
         ]
           .filter((part) => part !== null)
           .join('\n'),

@@ -58,6 +58,13 @@ const handler = async (
       return { success: false, error: 'This month is not closed.' };
     }
 
+    if (!isClosing && row?.snapshot?.isImported === true) {
+      return {
+        success: false,
+        error: 'This month was copied from the old sheet and stays closed.',
+      };
+    }
+
     if (isClosing && !hasMonthEnded(month, now)) {
       return { success: false, error: 'This month has not ended yet.' };
     }
@@ -105,7 +112,7 @@ const handler = async (
     if (isClosing) {
       await notifyBonus(client, {
         title: `Đã chốt bảng thưởng ${formatMonthName(month)}`,
-        body: 'Mở tab Thưởng để xem chi tiết các khoản của bạn.',
+        body: 'Mở Performance để xem chi tiết các khoản của bạn.',
         recipients: result.members.map((member) => member.memberId),
         dedupeKey: `close:${month}:${now.toISOString()}`,
         actorMemberId: access.workspaceMemberId,

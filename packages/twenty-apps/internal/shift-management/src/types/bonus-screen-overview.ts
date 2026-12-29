@@ -36,6 +36,7 @@ export type BonusScreenOverview = {
   canManage: boolean;
   hasMonthEnded: boolean;
   closedAt: string | null;
+  isImported: boolean;
   config: BonusConfig;
   // The caller's own only for a CS.
   members: BonusMemberSheet[];

@@ -11,6 +11,7 @@ import {
 } from '../types/bonus-screen-overview';
 import { getBonusItemMonth } from '../utils/bonus-item-rules.util';
 import { getReviewBonusDate } from '../utils/compute-bonus-month.util';
+import { readFormerMemberName } from '../utils/former-member.util';
 import { readErrorMessage } from '../utils/read-error-message.util';
 import { roleMeetsAccessLevel } from '../utils/resolve-shift-role.util';
 import { getIctMonthValue } from '../utils/shift-calendar.util';
@@ -110,6 +111,7 @@ const handler = async (
       canManage,
       hasMonthEnded: hasMonthEnded(month, now),
       closedAt,
+      isImported: snapshot?.isImported === true,
       config: canManage
         ? sheet.config
         : {
@@ -142,10 +144,13 @@ const handler = async (
           )
         : [],
       people: canManage
-        ? [...loaded.memberNameById].map(([memberId, memberName]) => ({
-            memberId,
-            memberName,
-          }))
+        ? [...loaded.memberNameById]
+            .filter(
+              ([memberId]) =>
+                readFormerMemberName(memberId) === null ||
+                loaded.reviews.some((review) => review.csMemberId === memberId),
+            )
+            .map(([memberId, memberName]) => ({ memberId, memberName }))
         : [],
       badReviewOptions: badReviews.map((review) => ({
         id: review.id,

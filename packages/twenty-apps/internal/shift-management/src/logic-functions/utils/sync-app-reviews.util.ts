@@ -16,8 +16,12 @@ import {
   planAppReviewWrite,
   type ReviewEmail,
 } from '../../utils/plan-app-review-write.util';
+import { MILLISECONDS_PER_DAY } from '../../utils/shift-time.util';
 import { listAllPages } from './list-all-pages.util';
 import { notify } from './notify.util';
+
+// The sheet dates a review by the day someone copied it.
+const SAME_REVIEW_DAYS = 3;
 
 export type AppReviewSyncSummary = {
   // Review emails found among the messages.
@@ -118,6 +122,33 @@ const createReview = async (
   }
 };
 
+// Reviews copied from the old sheet have no Shopify id, so an email about one
+// takes over that store's row instead of adding the review a second time.
+const findReviewWithoutId = async (
+  client: ApiClient,
+  { review, message }: ReviewEmail,
+): Promise<AppReviewRow | null> =>
+  (
+    await listAllPages<AppReviewRow>({
+      client,
+      queryName: 'appReviews',
+      filter: { shopDomain: { eq: review.shopDomain } },
+      orderBy: [{ publishedAt: 'DescNullsLast' }, { id: 'DescNullsLast' }],
+      selection: APP_REVIEW_SELECTION,
+    })
+  ).find(
+    (row) =>
+      (row.externalId ?? '') === '' &&
+      ((row.appName ?? '') === '' ||
+        review.appName === '' ||
+        row.appName === review.appName) &&
+      row.publishedAt !== null &&
+      (review.isUpdate
+        ? Date.parse(row.publishedAt) <= Date.parse(message.sentAt)
+        : Math.abs(Date.parse(row.publishedAt) - Date.parse(message.sentAt)) <=
+          SAME_REVIEW_DAYS * MILLISECONDS_PER_DAY),
+  ) ?? null;
+
 // The email names the store and the app only, so it lands on that store's
 // newest review that was still up when the email came.
 const markReviewRemoved = async (
@@ -205,10 +236,24 @@ export const syncAppReviews = async ({
   );
 
   for (const [externalId, group] of emailsByExternalId) {
-    const plan = planAppReviewWrite({
-      emails: group,
-      existing: storedByExternalId.get(externalId) ?? null,
-    });
+    const stored = storedByExternalId.get(externalId) ?? null;
+    const adopted =
+      stored === null ? await findReviewWithoutId(client, group[0]) : null;
+
+    if (adopted !== null) {
+      const adoption = planAppReviewWrite({ emails: group, existing: adopted });
+
+      await updateReview(client, adopted.id, {
+        ...(adoption.kind === 'update' ? adoption.data : {}),
+        externalId,
+        reviewUrl: group[0].review.reviewUrl,
+      });
+      summary.updated += 1;
+
+      continue;
+    }
+
+    const plan = planAppReviewWrite({ emails: group, existing: stored });
 
     if (plan.kind === 'update') {
       await updateReview(client, plan.id, plan.data);

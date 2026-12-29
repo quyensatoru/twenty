@@ -8,6 +8,7 @@ import {
   type BonusMonthRow,
 } from '../../types/bonus-rows';
 import { type BonusScreenOverview } from '../../types/bonus-screen-overview';
+import { resolveBonusConfig } from '../../utils/resolve-bonus-config.util';
 import {
   buildShiftMember,
   buildWorkedShift,
@@ -253,6 +254,29 @@ describe('bonus-get', () => {
     expect(overview.members.map((member) => member.memberId)).toEqual(['cs-1']);
     expect(overview.lines.map((line) => line.key)).toEqual(['review:review-1']);
     expect(JSON.stringify(overview)).not.toContain('cs-2');
+  });
+});
+
+describe('a month copied from the old sheet', () => {
+  it('cannot be reopened', async () => {
+    Object.assign(store.bonusMonths[0], {
+      closedAt: '2026-12-01T00:00:00.000Z',
+      snapshot: {
+        config: resolveBonusConfig('2026-11', []),
+        members: [],
+        lines: [],
+        isImported: true,
+      },
+    });
+
+    const result = await post(bonusClose, {
+      month: '2026-11',
+      action: 'REOPEN',
+    });
+
+    expect(result.success).toBe(false);
+    expect(months()[0].closedAt).not.toBeNull();
+    expect((await get('2026-11')).isImported).toBe(true);
   });
 });
 

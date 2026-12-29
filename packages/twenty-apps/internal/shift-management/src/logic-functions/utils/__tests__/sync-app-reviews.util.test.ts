@@ -521,4 +521,66 @@ blue-kettle.myshopify.com
       });
     });
   });
+
+  describe('with a review copied from the old sheet', () => {
+    const fromSheet = {
+      id: 'sheet-1',
+      appName: 'MIDA',
+      externalId: null,
+      storeName: 'Blue Kettle',
+      shopDomain: 'blue-kettle.myshopify.com',
+      rating: 5,
+      body: 'Great replays.',
+      isUpdate: false,
+      publishedAt: '2026-12-07T05:00:00.000Z',
+      lastEmailAt: null,
+      reviewUrl: null,
+      crispMessageId: null,
+      originalRating: 5,
+      ratingCountedAt: null,
+      removedAt: null,
+      csMemberId: 'cs-1',
+      bonusDecision: null,
+      isDeductionExempt: false,
+    } satisfies AppReviewRow;
+
+    it('gives that row the Shopify id and keeps its CS', async () => {
+      store.reviews.push({ ...fromSheet });
+
+      await sync([
+        message('message-1', reviewEmail({ body: 'Great replays.' })),
+      ]);
+
+      expect(store.reviews).toHaveLength(1);
+      expect(store.reviews[0]).toMatchObject({
+        id: 'sheet-1',
+        externalId: '2452669',
+        csMemberId: 'cs-1',
+      });
+    });
+
+    it('follows a later change of stars', async () => {
+      store.reviews.push({
+        ...fromSheet,
+        rating: 2,
+        publishedAt: '2026-10-01T05:00:00.000Z',
+      });
+
+      await sync([message('message-1', reviewEmail({ kind: 'updated' }))]);
+
+      expect(store.reviews).toHaveLength(1);
+      expect(store.reviews[0].rating).toBe(5);
+    });
+
+    it('adds a new review of the same store as its own', async () => {
+      store.reviews.push({
+        ...fromSheet,
+        publishedAt: '2026-10-01T05:00:00.000Z',
+      });
+
+      await sync([message('message-1', reviewEmail())]);
+
+      expect(store.reviews).toHaveLength(2);
+    });
+  });
 });

@@ -26,6 +26,7 @@ export type BonusLineKind =
 
 export type BonusUnpaidReason =
   | 'KPI_NOT_MET'
+  | 'NO_APP'
   | 'PENDING'
   | 'REJECTED'
   | 'CANCELLED'
@@ -87,6 +88,8 @@ export type BonusSnapshot = {
   config: BonusConfig;
   members: BonusMemberSheet[];
   lines: BonusLine[];
+  // Amounts copied from the old sheet: never computed again, never reopened.
+  isImported?: boolean;
 };
 
 export type BonusAbsentShift = {
