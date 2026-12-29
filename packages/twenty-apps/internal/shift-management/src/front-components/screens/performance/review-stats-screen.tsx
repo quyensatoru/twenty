@@ -82,6 +82,7 @@ const CountCells = ({
           ...BODY_CELL_STYLE,
           color: count === 0 ? SHIFT_TOKENS.textTertiary : 'inherit',
           fontWeight: isStrong || index === months.length ? 600 : 400,
+          ...(index === months.length ? { paddingRight: 16 } : {}),
         }}
       >
         {count === 0 ? '—' : count}

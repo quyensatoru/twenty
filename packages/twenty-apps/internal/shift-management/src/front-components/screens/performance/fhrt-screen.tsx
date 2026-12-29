@@ -226,15 +226,17 @@ export const FhrtScreen = ({ onOpenPayout }: { onOpenPayout: () => void }) => {
         <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
           {t('First human response time')}
         </h1>
-        <ShiftSelect
-          ariaLabel={t('Month')}
-          value={selected.month}
-          options={months.map((month) => ({
-            value: month.month,
-            label: formatMonthHeading(month.month),
-          }))}
-          onChange={setMonthValue}
-        />
+        <div style={{ width: 170 }}>
+          <ShiftSelect
+            ariaLabel={t('Month')}
+            value={selected.month}
+            options={months.map((month) => ({
+              value: month.month,
+              label: formatMonthHeading(month.month),
+            }))}
+            onChange={setMonthValue}
+          />
+        </div>
         {selected.isClosed ? null : (
           <ShiftTag key="open" label={t('Provisional')} tone="yellow" />
         )}
