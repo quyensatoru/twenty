@@ -80,6 +80,11 @@ export const countRemaining = (
 ): Record<BonusStepKey, number> => {
   const { todo } = overview;
 
+  // The old sheet settled these months; whatever it left blank stays blank.
+  if (overview.isImported) {
+    return { REVIEWS: 0, ITEMS: 0, DISPUTES: 0, CLOSE: 0 };
+  }
+
   return {
     REVIEWS: overview.reviews.filter(isReviewUnsettled).length,
     ITEMS:
@@ -174,3 +179,38 @@ export const buildBonusCsv = (
       '',
     ],
   ]);
+
+export type MemberLineCounts = {
+  bloy: number;
+  mida: number;
+  fraud: number;
+  otherApp: number;
+  badReviews: number;
+  violations: number;
+};
+
+const KPI_APPS = ['BLOY', 'MIDA', 'FRAUD'];
+
+export const countMemberLines = (
+  lines: BonusLine[],
+  memberId: string,
+): MemberLineCounts => {
+  const own = lines.filter((line) => line.memberId === memberId);
+  const fiveStars = own.filter((line) => line.kind === 'FIVE_STAR_REVIEW');
+  const countApp = (appName: string): number =>
+    fiveStars.filter((line) => line.appName === appName).length;
+
+  return {
+    bloy: countApp('BLOY'),
+    mida: countApp('MIDA'),
+    fraud: countApp('FRAUD'),
+    otherApp: fiveStars.filter((line) => !KPI_APPS.includes(line.appName ?? ''))
+      .length,
+    badReviews: own.filter(
+      (line) => line.kind === 'BAD_REVIEW' && line.amount < 0,
+    ).length,
+    violations: own
+      .filter((line) => line.column === 'VIOLATION' && line.amount < 0)
+      .reduce((total, line) => total + (line.quantity ?? 1), 0),
+  };
+};

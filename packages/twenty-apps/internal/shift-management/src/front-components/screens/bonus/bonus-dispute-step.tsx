@@ -36,7 +36,7 @@ export const BonusDisputeStep = ({
         title={t('Waiting for your answer ({count})', {
           count: pending.length,
         })}
-        hint={t('A CS disputes a deduction from their own Bonus tab.')}
+        hint={t('A CS disputes a deduction from their own Payout tab.')}
       >
         {pending.length === 0 ? (
           <BonusEmpty key="empty" message={t('No open dispute.')} />

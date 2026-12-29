@@ -72,6 +72,8 @@ export const readUnpaidTag = (
       return null;
     case 'KPI_NOT_MET':
       return { label: t('KPI not met'), tone: 'orange' };
+    case 'NO_APP':
+      return { label: t('App not recorded'), tone: 'orange' };
     case 'PENDING':
       return { label: t('Waiting for approval'), tone: 'yellow' };
     case 'REJECTED':

@@ -1,5 +1,3 @@
-import { type ShiftTabKey } from '../../utils/get-shift-tabs.util';
-
 export type HashRoute = {
   tab: string | null;
   // The request form to open on the requests tab ('leave', 'attendance-fix').
@@ -52,8 +50,7 @@ export const buildHashRoute = (route: Partial<HashRoute>): string => {
 
 // A link can name a tab the caller's role does not have (a manager's link
 // opened by a CS): that lands on the role's first tab.
-export const pickActiveTab = (
-  tabs: readonly ShiftTabKey[],
+export const pickActiveTab = <TTab extends string>(
+  tabs: readonly TTab[],
   requestedTab: string | null,
-): ShiftTabKey | null =>
-  tabs.find((tab) => tab === requestedTab) ?? tabs[0] ?? null;
+): TTab | null => tabs.find((tab) => tab === requestedTab) ?? tabs[0] ?? null;

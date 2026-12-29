@@ -7,7 +7,6 @@ export type ShiftTabKey =
   | 'requests'
   | 'reviews'
   | 'timesheet'
-  | 'bonus'
   | 'settings'
   | 'my-shift'
   | 'register'
@@ -20,7 +19,6 @@ const MANAGEMENT_TABS: readonly ShiftTabKey[] = [
   'requests',
   'reviews',
   'timesheet',
-  'bonus',
   'settings',
 ];
 
@@ -35,7 +33,6 @@ const MEMBER_TABS: readonly ShiftTabKey[] = [
   'requests',
   // Own row only: confirm or dispute it (spec 2.2, spec 9 step 3).
   'timesheet',
-  'bonus',
 ];
 
 export const getShiftTabs = (role: ShiftRole): ShiftTabKey[] =>

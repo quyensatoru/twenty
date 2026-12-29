@@ -27,7 +27,7 @@ export const BonusToolbar = ({
   <div
     style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 12 }}
   >
-    <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('Bonus')}</h1>
+    <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{t('Payout')}</h1>
     <div style={{ alignItems: 'center', display: 'flex', gap: 4 }}>
       <ShiftButton
         ariaLabel={t('Previous month')}
@@ -57,7 +57,11 @@ export const BonusToolbar = ({
         }}
       >
         <IconLock size={12} />
-        {t('Closed {time}', { time: formatDayMonthTime(overview.closedAt) })}
+        {overview.isImported
+          ? t('Closed, copied from the old sheet')
+          : t('Closed {time}', {
+              time: formatDayMonthTime(overview.closedAt),
+            })}
       </span>
     )}
     <div style={{ flex: 1 }} />

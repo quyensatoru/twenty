@@ -19,6 +19,7 @@ import {
   HEADER_CELL_STYLE,
   readAmountColor,
 } from './bonus-layout';
+import { BonusReconcileTable } from './bonus-reconcile-table';
 import {
   type BonusStepKey,
   countRemaining,
@@ -287,9 +288,10 @@ export const BonusCloseStep = ({
             },
           ]),
     ];
-  const lateReviewCount = isClosed
-    ? overview.reviews.filter(isReviewUnsettled).length
-    : 0;
+  const lateReviewCount =
+    isClosed && !overview.isImported
+      ? overview.reviews.filter(isReviewUnsettled).length
+      : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -349,7 +351,7 @@ export const BonusCloseStep = ({
             >
               {t('Export CSV')}
             </ShiftButton>
-            {isClosed ? (
+            {overview.isImported ? null : isClosed ? (
               <ShiftButton
                 key="reopen"
                 isDisabled={isBusy}
@@ -373,6 +375,12 @@ export const BonusCloseStep = ({
         }
       >
         <PayoutTable members={overview.members} onOpenMember={onOpenMember} />
+      </BonusSection>
+      <BonusSection
+        title={t('Figures to check against')}
+        hint={t('How many of each the amounts above come from.')}
+      >
+        <BonusReconcileTable overview={overview} />
       </BonusSection>
     </div>
   );

@@ -98,11 +98,18 @@ const readNoteTexts = (action: 'REJECT' | 'KEEP' | 'DISPUTE') => {
   }
 };
 
-export const BonusScreen = () => {
+export const BonusScreen = ({
+  opensConfig = false,
+}: {
+  // Coming from the rules, to change them.
+  opensConfig?: boolean;
+}) => {
   const [month, setMonth] = useState(() => getIctMonthValue(new Date()));
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
   const [step, setStep] = useState<BonusStepKey>('REVIEWS');
-  const [modal, setModal] = useState<Modal | null>(null);
+  const [modal, setModal] = useState<Modal | null>(
+    opensConfig ? { kind: 'CONFIG' } : null,
+  );
   const [csvExport, setCsvExport] = useState<CsvExport | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   // State lags a fast double click; the ref refuses the second one at once.

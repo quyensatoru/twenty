@@ -1,19 +1,26 @@
 import { MetadataApiClient } from 'twenty-client-sdk/metadata';
 
-import { CS_SHIFT_PAGE_LAYOUT_UID } from '../../constants/universal-identifiers';
+import {
+  CS_SHIFT_PAGE_LAYOUT_UID,
+  PERFORMANCE_PAGE_LAYOUT_UID,
+} from '../../constants/universal-identifiers';
 
 type PageLayoutNode = {
   id?: string | null;
   universalIdentifier?: string | null;
 };
 
-let cachedPagePath: string | null = null;
+const pagePathCache = new Map<string, string>();
 
 // The host routes a page by its workspace row id, which an app only knows
 // through the universalIdentifier. A failure answers '' and is not cached, so
 // the link falls back to the CRM home and the next call retries.
-export const resolveCsShiftPagePath = async (): Promise<string> => {
-  if (cachedPagePath !== null) {
+const resolvePagePath = async (
+  universalIdentifier: string,
+): Promise<string> => {
+  const cachedPagePath = pagePathCache.get(universalIdentifier);
+
+  if (cachedPagePath !== undefined) {
     return cachedPagePath;
   }
 
@@ -33,22 +40,29 @@ export const resolveCsShiftPagePath = async (): Promise<string> => {
       },
     });
     const pageLayoutId = getPageLayouts?.find(
-      (pageLayout) =>
-        pageLayout.universalIdentifier === CS_SHIFT_PAGE_LAYOUT_UID,
+      (pageLayout) => pageLayout.universalIdentifier === universalIdentifier,
     )?.id;
 
     if (typeof pageLayoutId !== 'string' || pageLayoutId.length === 0) {
       return '';
     }
 
-    cachedPagePath = `/page/${pageLayoutId}`;
+    const pagePath = `/page/${pageLayoutId}`;
 
-    return cachedPagePath;
+    pagePathCache.set(universalIdentifier, pagePath);
+
+    return pagePath;
   } catch {
     return '';
   }
 };
 
+export const resolveCsShiftPagePath = (): Promise<string> =>
+  resolvePagePath(CS_SHIFT_PAGE_LAYOUT_UID);
+
+export const resolvePerformancePagePath = (): Promise<string> =>
+  resolvePagePath(PERFORMANCE_PAGE_LAYOUT_UID);
+
 export const resetCsShiftPagePathCache = (): void => {
-  cachedPagePath = null;
+  pagePathCache.clear();
 };

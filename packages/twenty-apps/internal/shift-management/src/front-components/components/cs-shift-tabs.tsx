@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react';
 import { t } from 'twenty-sdk/front-component';
 
 import { type ShiftTabKey } from '../../utils/get-shift-tabs.util';
-import { SHIFT_TOKENS } from './shift-tokens';
+import { ShiftTabBar } from './shift-tab-bar';
 
 type CsShiftTabsProps = {
   tabs: readonly ShiftTabKey[];
@@ -24,8 +23,6 @@ const readShiftTabLabel = (tab: ShiftTabKey): string => {
       return t('Reviews');
     case 'timesheet':
       return t('Monthly timesheet');
-    case 'bonus':
-      return t('Bonus');
     case 'settings':
       return t('Settings');
     case 'my-shift':
@@ -41,53 +38,11 @@ export const CsShiftTabs = ({
   tabs,
   activeTab,
   onSelect,
-}: CsShiftTabsProps) => {
-  const [hoveredTab, setHoveredTab] = useState<ShiftTabKey | null>(null);
-  // The sandbox can keep a handler's first closure; read the latest through a ref.
-  const onSelectRef = useRef(onSelect);
-
-  onSelectRef.current = onSelect;
-
-  return (
-    <nav
-      aria-label="CS Shift"
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}
-    >
-      {tabs.map((tab) => {
-        const isActive = tab === activeTab;
-
-        return (
-          <button
-            key={tab}
-            type="button"
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => onSelectRef.current(tab)}
-            onMouseEnter={() => setHoveredTab(tab)}
-            onMouseLeave={() => setHoveredTab(null)}
-            style={{
-              alignItems: 'center',
-              background: 'transparent',
-              border: 'none',
-              borderBottom: `2px solid ${
-                isActive ? SHIFT_TOKENS.textPrimary : 'transparent'
-              }`,
-              color:
-                isActive || hoveredTab === tab
-                  ? SHIFT_TOKENS.textPrimary
-                  : SHIFT_TOKENS.textSecondary,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              fontFamily: SHIFT_TOKENS.fontFamily,
-              fontSize: 13,
-              fontWeight: 500,
-              height: 40,
-              padding: '0 2px',
-            }}
-          >
-            {readShiftTabLabel(tab)}
-          </button>
-        );
-      })}
-    </nav>
-  );
-};
+}: CsShiftTabsProps) => (
+  <ShiftTabBar
+    ariaLabel="CS Shift"
+    tabs={tabs.map((tab) => ({ key: tab, label: readShiftTabLabel(tab) }))}
+    activeTab={activeTab}
+    onSelect={onSelect}
+  />
+);

@@ -8,6 +8,7 @@ import { createAppClient } from './utils/create-app-client.util';
 import { isLogicFunctionHttpResponse } from './utils/http-response.util';
 import { readShiftAccess } from './utils/read-shift-access.util';
 import { readShiftSettings } from './utils/read-shift-settings.util';
+import { resolvePerformancePagePath } from './utils/resolve-cs-shift-page-path.util';
 
 // What the shell needs to start: the caller's role and tabs, plus the rules
 // every screen reads. A caller with no role gets the 403, which the shell
@@ -23,12 +24,19 @@ const handler = async (
       return access;
     }
 
+    const [settings, performancePagePath] = await Promise.all([
+      readShiftSettings(createAppClient()),
+      resolvePerformancePagePath(),
+    ]);
+
     return {
       success: true,
       workspaceMemberId: access.workspaceMemberId,
       role: access.role,
       member: access.member,
-      settings: await readShiftSettings(createAppClient()),
+      settings,
+      // Bonus notifications still open CS Shift, which forwards them there.
+      performancePagePath,
       tabs: getShiftTabs(access.role),
     };
   } catch (error) {

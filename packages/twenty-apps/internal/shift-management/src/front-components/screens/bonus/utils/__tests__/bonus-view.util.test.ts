@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { type BonusLine } from '../../../../../types/bonus-sheet';
+import { EMPTY_LINE_FIELDS } from '../../../../../utils/compute-bonus-month.util';
 import {
   buildBonusCsv,
+  countMemberLines,
   formatFhrtSeconds,
   formatMoney,
   parseFhrtSeconds,
@@ -78,5 +81,46 @@ describe('buildBonusCsv', () => {
     expect(rows[1]).toContain('Chloe,CS,900000,1000000,54000,0,150000,2104000');
     expect(rows[1]).toContain('a; b');
     expect(rows[3]).toContain('Tổng,,1800000');
+  });
+});
+
+describe('countMemberLines', () => {
+  const line = (patch: Partial<BonusLine>): BonusLine => ({
+    ...EMPTY_LINE_FIELDS,
+    key: 'line',
+    memberId: 'cs-1',
+    column: 'REVIEW',
+    kind: 'FIVE_STAR_REVIEW',
+    amount: 0,
+    baseAmount: 0,
+    ...patch,
+  });
+
+  it('counts what a member did, not what was paid', () => {
+    const counts = countMemberLines(
+      [
+        line({ appName: 'BLOY' }),
+        line({ appName: 'BLOY', memberId: 'cs-2' }),
+        line({ appName: null }),
+        line({ kind: 'BAD_REVIEW', column: 'BAD_REVIEW', amount: -50_000 }),
+        line({ kind: 'BAD_REVIEW', column: 'BAD_REVIEW', amount: 0 }),
+        line({
+          kind: 'NOT_RESOLVED',
+          column: 'VIOLATION',
+          amount: -60_000,
+          quantity: 3,
+        }),
+      ],
+      'cs-1',
+    );
+
+    expect(counts).toEqual({
+      bloy: 1,
+      mida: 0,
+      fraud: 0,
+      otherApp: 1,
+      badReviews: 1,
+      violations: 3,
+    });
   });
 });
