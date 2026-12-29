@@ -4,6 +4,7 @@
 //   yarn import:bonus-sheet --remote mida-dev --file sheet.xlsx [--apply]
 //     [--closed-through 2026-11] [--member "Chloe=<workspaceMember id>"]
 //
+// --member "Emma=" keeps someone by name only, without a CRM account.
 // --remote is a name from `twenty remote`; without it TWENTY_API_URL and
 // TWENTY_API_KEY are read.
 import { readFileSync } from 'node:fs';
@@ -36,6 +37,15 @@ const { values: options } = parseArgs({
     'closed-through': { type: 'string', default: '2026-11' },
     member: { type: 'string', multiple: true, default: [] },
   },
+});
+
+const namedByHand = options.member.map((entry) => {
+  const separator = entry.lastIndexOf('=');
+
+  return {
+    name: entry.slice(0, separator),
+    memberId: entry.slice(separator + 1),
+  };
 });
 
 const readTarget = (): { apiUrl: string; apiKey: string } => {
@@ -154,14 +164,6 @@ const listPeople = async (): Promise<SheetPerson[]> => {
       'memberId crispName',
     ),
   ]);
-  const namedByHand = options.member.map((entry) => {
-    const separator = entry.lastIndexOf('=');
-
-    return {
-      name: entry.slice(0, separator),
-      memberId: entry.slice(separator + 1),
-    };
-  });
   const candidates = members.map((member) => {
     const fullName =
       `${member.name?.firstName ?? ''} ${member.name?.lastName ?? ''}`.trim();
@@ -263,9 +265,18 @@ const run = async (): Promise<void> => {
 
   printPlan(plan);
 
-  if (plan.unmatchedCurrentNames.length > 0) {
+  const unansweredNames = plan.unmatchedCurrentNames.filter(
+    (name) =>
+      !namedByHand.some(
+        (entry) =>
+          entry.memberId === '' &&
+          entry.name.toLowerCase() === name.toLowerCase(),
+      ),
+  );
+
+  if (unansweredNames.length > 0) {
     throw new Error(
-      `CS đang làm nhưng chưa khớp thành viên CRM: ${plan.unmatchedCurrentNames.join(', ')}. Thêm --member "Tên=<id>".`,
+      `CS đang làm nhưng chưa khớp thành viên CRM: ${unansweredNames.join(', ')}. Thêm --member "Tên=<id>", hoặc "Tên=" nếu chỉ giữ theo tên.`,
     );
   }
 

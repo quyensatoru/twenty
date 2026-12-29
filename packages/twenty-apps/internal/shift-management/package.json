@@ -17,7 +17,7 @@
     "lint": "oxlint -c .oxlintrc.json .",
     "lint:fix": "oxlint --fix -c .oxlintrc.json .",
     "test": "vitest run",
-    "import:bonus-sheet": "vite-node scripts/import-bonus-sheet.ts --",
+    "import:bonus-sheet": "npx vite-node scripts/import-bonus-sheet.ts --",
     "i18n:extract": "node scripts/extract-translations.mjs"
   },
   "devDependencies": {
