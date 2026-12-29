@@ -66,3 +66,6 @@ export const CS_SHIFT_BONUS_DISPUTE_ROUTE_PATH = '/cs-shift/bonus/dispute';
 export const CS_SHIFT_BONUS_MONTH_SAVE_ROUTE_PATH =
   '/cs-shift/bonus/month-save';
 export const CS_SHIFT_BONUS_CLOSE_ROUTE_PATH = '/cs-shift/bonus/close';
+export const PERFORMANCE_RULES_ROUTE_PATH = '/cs-shift/performance/rules';
+export const PERFORMANCE_REVIEWS_ROUTE_PATH = '/cs-shift/performance/reviews';
+export const PERFORMANCE_FHRT_ROUTE_PATH = '/cs-shift/performance/fhrt';
