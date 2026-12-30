@@ -47,11 +47,19 @@ export default defineApplicationRole({
     { objectUniversalIdentifier: PROSPECT_OBJECT_UID, ...readWrite },
     { objectUniversalIdentifier: UPSELL_DEAL_OBJECT_UID, ...readWrite },
     { objectUniversalIdentifier: MERCHANT_OBJECT_UID, ...readWrite },
-    // The import page is capped by this role as well as by the member's own.
+    // The BD pages are capped by this role as well as by the member's own.
     { objectUniversalIdentifier: PARTNER_OBJECT_UID, ...readWrite },
     { objectUniversalIdentifier: OUTREACH_OBJECT_UID, ...readWrite },
-    { objectUniversalIdentifier: CALL_OBJECT_UID, ...readOnly },
+    { objectUniversalIdentifier: CALL_OBJECT_UID, ...readWrite },
     ...[
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.note,
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.noteTarget,
+    ].map(({ universalIdentifier }) => ({
+      objectUniversalIdentifier: universalIdentifier,
+      ...readWrite,
+    })),
+    ...[
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workspaceMember,
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.message,
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.messageParticipant,
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.messageChannelMessageAssociation,
