@@ -23,8 +23,10 @@ export const EXPORT_PROSPECTS_FRONT_COMPONENT_UID =
   '3607ce9d-c071-48da-9644-c65560af2156';
 export const EXPORT_PAGE_NAV_ITEM_UID = '936ad957-352a-4cb4-97a5-468e6abf77f6';
 export const EXPORT_PAGE_LAYOUT_UID = 'e4079a6e-bd15-4c7a-bd54-182a4bf50eca';
-export const EXPORT_PAGE_LAYOUT_TAB_UID = '21a750d3-25d7-456a-a10c-f45122dddf8c';
-export const EXPORT_PAGE_LAYOUT_WIDGET_UID = '9da57ae4-15d0-4f74-8e06-988f80eec7ae';
+export const EXPORT_PAGE_LAYOUT_TAB_UID =
+  '21a750d3-25d7-456a-a10c-f45122dddf8c';
+export const EXPORT_PAGE_LAYOUT_WIDGET_UID =
+  '9da57ae4-15d0-4f74-8e06-988f80eec7ae';
 export const UPSELL_DEAL_OBJECT_UID = 'b5675faa-44ec-4be9-b84d-da289df52547';
 
 export const PROSPECT_DOMAIN_FIELD_UID = '9ca60f80-6a7f-4589-92a9-ff99f04e4d66';
@@ -55,8 +57,7 @@ export const PROSPECT_LINKEDIN_FIELD_UID =
   'ca1c303b-f240-4224-8c60-bec22a158846';
 export const PROSPECT_LINKEDIN_CHECKED_AT_FIELD_UID =
   'e368d1b4-5c1b-4715-a143-a9170e043e67';
-export const LINKEDIN_VIEW_FIELD_UID =
-  '568e0144-e158-426d-bd3f-7dd6c7ff159d';
+export const LINKEDIN_VIEW_FIELD_UID = '568e0144-e158-426d-bd3f-7dd6c7ff159d';
 
 // Crisp enrichment: the BD-readable columns plus the timestamp the daily
 // cron uses to pick stale prospects.
@@ -82,8 +83,7 @@ export const SERPER_API_KEY_VARIABLE_UID =
 // Batch switches, editable from Settings without touching the schedule.
 export const ENRICH_ENABLED_VARIABLE_UID =
   'ff518c7d-589e-4199-ba33-fa27ee37f694';
-export const ENRICH_HOUR_VARIABLE_UID =
-  '3097302f-a63d-41c2-ad09-aaacc3318db4';
+export const ENRICH_HOUR_VARIABLE_UID = '3097302f-a63d-41c2-ad09-aaacc3318db4';
 export const ENRICH_PROSPECT_LINKEDIN_LOGIC_FUNCTION_UID =
   '161191b3-f31f-450d-80e9-5d630605cc58';
 export const ENRICH_PROSPECT_LINKEDIN_MANUAL_LOGIC_FUNCTION_UID =
@@ -213,4 +213,50 @@ export const UPSELL_DEAL_RECORD_PAGE_WIDGETS = {
   fields: '948ff006-485b-4fb1-b8e9-d33adc817165',
   notes: 'a339ca5c-abcf-45c8-b8ec-d4f22ccf7c7a',
   timeline: '48982735-f31a-474f-945c-9c67c590416f',
+} as const;
+
+// Partners (agencies, tech partners, affiliates)
+export const PARTNER_OBJECT_UID = 'baf2160b-9507-49f7-af42-e899ee95c23a';
+export const PARTNER_NAME_FIELD_UID = 'ba3b1aa5-e068-479f-9e26-9754b9f5a64c';
+export const PARTNER_WEBSITE_FIELD_UID = '7681159f-aed3-417a-b6c7-8deb107844cf';
+export const PARTNER_CONTACT_NAME_FIELD_UID =
+  '0d63b11f-fc0c-4b5b-b16f-e63cc66e3b59';
+export const PARTNER_JOB_TITLE_FIELD_UID =
+  'de625c96-1913-4f5f-b598-0b90fda706b3';
+export const PARTNER_EMAIL_FIELD_UID = '2ba60d8e-b105-4eb4-86cc-60a27f063d06';
+export const PARTNER_LINKEDIN_FIELD_UID =
+  '9e567bf5-477f-4da7-b057-2b67e4538db0';
+export const PARTNER_TYPE_FIELD_UID = 'd31c27b5-d089-4352-b6e2-33464fbe7fea';
+export const PARTNER_STATUS_FIELD_UID = '5b9b834b-45dc-4439-830f-01b0889f4384';
+export const PARTNER_NEXT_FOLLOW_UP_AT_FIELD_UID =
+  '1eee7d92-0570-40b5-8ad9-1591fec8051b';
+export const PARTNER_IS_REGISTERED_FIELD_UID =
+  '1ac1c402-0bd6-44ca-866d-16b676007c5e';
+export const PARTNER_IMPORTED_AT_FIELD_UID =
+  '38658216-1d1b-4615-ae0e-14adf2477925';
+export const OWNER_ON_PARTNER_FIELD_UID =
+  '6581d3f0-6afd-4a40-8855-b155f8e7da69';
+export const OWNED_PARTNERS_ON_MEMBER_FIELD_UID =
+  'd8e35f85-cb04-4143-85df-5e03e4d9b95b';
+export const PARTNER_PIPELINE_VIEW_UID = '2f68876f-d469-4b50-b12e-186c486409a4';
+export const PARTNER_FOLLOW_UP_VIEW_UID =
+  '11cb1a6d-e855-4e48-96e1-e62344d8d1e1';
+export const ALL_PARTNERS_VIEW_UID = 'd1605878-43cb-4e32-a251-26de7cc2560f';
+export const PARTNER_FIELDS_VIEW_UID = '53c8e0cf-96e5-4066-a4c9-2e71074e2d04';
+export const PARTNER_PIPELINE_NAV_ITEM_UID =
+  'fd3e9f3b-2fc6-4d85-a418-c48e3a390220';
+export const PARTNER_RECORD_PAGE_LAYOUT_UID =
+  '87b0a99c-0345-4972-9036-af65dec3997a';
+export const PARTNER_RECORD_PAGE_TABS = {
+  home: '249d9b32-c614-4603-a63a-05e130235ed1',
+  tasks: '73f82d0d-f0ef-4154-91f4-75658d941c07',
+  timeline: '43110bb9-1f39-4864-9a55-cbb9df638af7',
+  files: 'a51f4bdf-ff7c-4dc6-8fa6-5d0c421c0630',
+} as const;
+export const PARTNER_RECORD_PAGE_WIDGETS = {
+  fields: 'edc37e19-ce35-4ca2-9f68-bb74262c4547',
+  notes: '4f076e0b-f11f-4fb9-a438-2ae777f9905f',
+  tasks: 'af5b649f-bdd7-40c3-acc6-bd32df1c30f8',
+  timeline: '38edb707-3776-4df7-a25f-9d6100fd3c86',
+  files: '9a5aa74a-c31d-41f9-9010-5af4b65e86ca',
 } as const;
