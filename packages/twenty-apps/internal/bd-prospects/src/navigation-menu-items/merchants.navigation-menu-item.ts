@@ -4,18 +4,18 @@ import {
 } from 'twenty-sdk/define';
 
 import {
-  ALL_PROSPECTS_NAV_ITEM_UID,
-  ALL_PROSPECTS_VIEW_UID,
   BD_FOLDER_NAV_ITEM_UID,
+  MERCHANTS_PAGE_LAYOUT_UID,
+  MERCHANTS_PAGE_NAV_ITEM_UID,
 } from '../constants/universal-identifiers';
 
 export default defineNavigationMenuItem({
-  universalIdentifier: ALL_PROSPECTS_NAV_ITEM_UID,
-  name: 'High-Value Prospects',
-  icon: 'IconTargetArrow',
+  universalIdentifier: MERCHANTS_PAGE_NAV_ITEM_UID,
+  name: 'Merchants',
+  icon: 'IconBuildingStore',
   color: 'crimson',
-  position: 0,
-  type: NavigationMenuItemType.VIEW,
-  viewUniversalIdentifier: ALL_PROSPECTS_VIEW_UID,
+  position: 1,
+  type: NavigationMenuItemType.PAGE_LAYOUT,
+  pageLayoutUniversalIdentifier: MERCHANTS_PAGE_LAYOUT_UID,
   folderUniversalIdentifier: BD_FOLDER_NAV_ITEM_UID,
 });
