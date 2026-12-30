@@ -18,7 +18,7 @@ type RegisterSummaryCardProps = {
   // Refusals other than the weekly rules.
   formErrors: RegistrationError[];
   isFirstSubmission: boolean;
-  isPastDeadline: boolean;
+  hasWeekStarted: boolean;
   isSaving: boolean;
   savedAtTime: string | null;
   onSave: () => void;
@@ -52,7 +52,7 @@ export const RegisterSummaryCard = ({
   isBlocked,
   formErrors,
   isFirstSubmission,
-  isPastDeadline,
+  hasWeekStarted,
   isSaving,
   savedAtTime,
   onSave,
@@ -216,13 +216,13 @@ export const RegisterSummaryCard = ({
           </div>
         ))}
       </div>
-      {isPastDeadline ? (
+      {hasWeekStarted ? (
         <span
-          key="past-deadline"
+          key="week-started"
           style={{ color: SHIFT_TOKENS.textSecondary, fontSize: 12 }}
         >
           {t(
-            'Past the deadline: you can only drop or shorten shifts that have not started.',
+            'This week has started: you can only drop or shorten shifts that have not started.',
           )}
         </span>
       ) : null}

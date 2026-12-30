@@ -308,7 +308,7 @@ export const RegisterScreen = ({ role, onOpenTab }: RegisterScreenProps) => {
     picks: currentPicks,
     now,
   });
-  const status = readRegistrationStatus(data, now);
+  const status = readRegistrationStatus(data);
   const isOpen = isRegistrationOpen({ overview: data, role, now });
   const carriedRows = data.myRows.filter((row) => row.kind === 'CARRIED');
   const { lateCancelHours } = data.limits;
@@ -379,30 +379,9 @@ export const RegisterScreen = ({ role, onOpenTab }: RegisterScreenProps) => {
         >
           {status.submittedDate === null
             ? t('Not submitted')
-            : t(
-                'Submitted {submittedDate} · editable until Sun {deadlineDate} {deadlineTime}',
-                {
-                  submittedDate: status.submittedDate,
-                  deadlineDate: status.deadlineDate,
-                  deadlineTime: status.deadlineTime,
-                },
-              )}
-        </span>
-        <div style={{ flex: 1 }} />
-        <span
-          style={{
-            color:
-              status.timeLeft === null
-                ? SHIFT_TOKENS.redText
-                : SHIFT_TOKENS.textSecondary,
-            fontSize: 12,
-          }}
-        >
-          {status.timeLeft === null
-            ? t('Registration for this week is closed.')
-            : status.timeLeft.days > 0
-              ? t('{days} days {hours} hours left', status.timeLeft)
-              : t('{hours} hours {minutes} minutes left', status.timeLeft)}
+            : t('Submitted {submittedDate}', {
+                submittedDate: status.submittedDate,
+              })}
         </span>
       </div>
       <div
@@ -465,7 +444,7 @@ export const RegisterScreen = ({ role, onOpenTab }: RegisterScreenProps) => {
             isBlocked={validation.errors.length > 0}
             formErrors={formErrors}
             isFirstSubmission={status.isFirstSubmission}
-            isPastDeadline={!isOpen}
+            hasWeekStarted={!isOpen}
             isSaving={isSaving}
             savedAtTime={savedAtTime}
             onSave={() => void handlers.current.save()}

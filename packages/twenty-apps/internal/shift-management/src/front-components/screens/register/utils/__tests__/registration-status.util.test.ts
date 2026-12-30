@@ -5,11 +5,7 @@ import {
   getIsoWeekNumber,
   readRegistrationStatus,
 } from '../registration-status.util';
-import {
-  AFTER_DEADLINE,
-  buildOverview,
-  OPEN_NOW,
-} from './registration-overview-fixtures';
+import { buildOverview } from './registration-overview-fixtures';
 
 describe('getIsoWeekNumber', () => {
   it.each([
@@ -25,17 +21,13 @@ describe('getIsoWeekNumber', () => {
 
 describe('readRegistrationStatus', () => {
   it('gives the "Chưa nộp" inputs before the first submission', () => {
-    expect(readRegistrationStatus(buildOverview(), OPEN_NOW)).toEqual({
+    expect(readRegistrationStatus(buildOverview())).toEqual({
       weekNumber: 49,
       firstDate: '30/11',
       lastDate: '06/12',
       year: '2026',
       submittedDate: null,
-      deadlineDate: '29/11',
-      deadlineTime: '23:59',
       isFirstSubmission: true,
-      // Wednesday 10:00 to Sunday 23:59.
-      timeLeft: { days: 4, hours: 13, minutes: 59 },
     });
   });
 
@@ -46,19 +38,12 @@ describe('readRegistrationStatus', () => {
         submittedAt: '2026-11-25T18:30:00.000Z',
         firstSubmittedAt: '2026-11-24T02:00:00.000Z',
       }),
-      OPEN_NOW,
     );
 
     expect(status).toMatchObject({
       submittedDate: '26/11',
       isFirstSubmission: false,
     });
-  });
-
-  it('has no time left once the deadline has passed', () => {
-    expect(
-      readRegistrationStatus(buildOverview(), AFTER_DEADLINE).timeLeft,
-    ).toBeNull();
   });
 });
 
