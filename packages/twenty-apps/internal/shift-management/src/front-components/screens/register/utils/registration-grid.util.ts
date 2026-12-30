@@ -15,6 +15,7 @@ import {
 } from '../../../../utils/resolve-shift-role.util';
 import { addDaysToIsoDate } from '../../../../utils/shift-calendar.util';
 import { computeShiftInstants } from '../../../../utils/shift-instant.util';
+import { hasWeekStarted } from '../../../../utils/shift-week-window.util';
 import {
   readSavedRowsByKey,
   readTemplateMinutes,
@@ -28,7 +29,7 @@ const SUNDAY_OFFSET = 6;
 
 // MINE: the member holds or picked it. DROPPED: saved, but the form leaves it
 // out. TAKEN: every seat is held by others. OPEN: a seat the member may take.
-// CLOSED: a free seat that cannot be taken now (past, or after the deadline).
+// CLOSED: a free seat that cannot be taken now (past, or in a started week).
 export type RegistrationCellStatus =
   | 'MINE'
   | 'DROPPED'
@@ -74,19 +75,19 @@ type GridContext = {
   now: Date;
 };
 
-// A CS may add or grow only until the deadline; a manager is not bound by it.
+// A CS may add or grow only until the week starts; a manager is not bound by it.
 export const isRegistrationOpen = ({
   overview,
   role,
   now,
 }: {
-  overview: Pick<RegistrationOverview, 'isEditable' | 'editableUntil'>;
+  overview: Pick<RegistrationOverview, 'isEditable' | 'weekStart'>;
   role: ShiftRole;
   now: Date;
 }): boolean =>
   overview.isEditable &&
   (roleMeetsAccessLevel(role, 'MANAGE') ||
-    now.getTime() <= Date.parse(overview.editableUntil));
+    !hasWeekStarted(overview.weekStart, now));
 
 const listHourOptions = ({
   template,
@@ -115,8 +116,8 @@ const listHourOptions = ({
         return { hours, isEnabled: canAddNow };
       }
 
-      // A saved row that has started cannot change; after the deadline it
-      // may only shrink. A piece taken over from someone is drop-only.
+      // A saved row that has started cannot change; in a started week
+      // it may only shrink. A piece taken over from someone is drop-only.
       if (savedRow !== undefined && savedRow.originShiftId !== null) {
         return { hours, isEnabled: hours === savedHours };
       }

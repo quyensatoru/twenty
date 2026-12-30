@@ -18,13 +18,12 @@ import {
 import { type RegistrationTemplate } from '../../../../../utils/registration-rows.util';
 import { summarizeWeekRegistration } from '../../../../../utils/summarize-week-registration.util';
 
-// Wednesday 25/11 10:00 ICT: next week (30/11) is open until Sunday 29/11 23:59.
+// Wednesday 25/11 10:00 ICT: next week (30/11) is open until it starts.
 export const OPEN_NOW = new Date('2026-11-25T03:00:00Z');
-// 00:00:30 Monday 30/11 ICT: the deadline has passed.
-export const AFTER_DEADLINE = new Date('2026-11-29T17:00:30Z');
+// 00:00:30 Monday 30/11 ICT: the week has started.
+export const AFTER_WEEK_START = new Date('2026-11-29T17:00:30Z');
 // Friday 04/12 13:40 ICT: 30h20m before the Saturday 05/12 20:00 shift.
 export const FRIDAY_AFTERNOON = new Date('2026-12-04T06:40:00Z');
-export const DEADLINE = '2026-11-29T16:59:00.000Z';
 
 export const toOverviewTemplate = (
   template: RegistrationTemplate,
@@ -83,7 +82,6 @@ export const buildOverview = (
   weekStart: WEEK_START,
   memberId: 'member-1',
   memberName: 'An',
-  editableUntil: DEADLINE,
   isEditable: true,
   submittedAt: null,
   firstSubmittedAt: null,

@@ -23,7 +23,7 @@ import {
 } from '../registration-grid.util';
 import { buildInitialPicks, removePick } from '../registration-picks.util';
 import {
-  AFTER_DEADLINE,
+  AFTER_WEEK_START,
   buildOverview,
   OPEN_NOW,
   OVERVIEW_TEMPLATES,
@@ -124,7 +124,7 @@ describe('buildWeekendGrid', () => {
     expect(cell).toMatchObject({ status: 'DROPPED', canRestore: true });
   });
 
-  it('after the deadline offers no free cell and keeps a started row', () => {
+  it('in a started week offers no free cell and keeps a started row', () => {
     const closed = buildOverview({
       myRows: [...fixedRows, { ...savedSaturday, canCancel: false }],
       isEditable: false,
@@ -133,7 +133,7 @@ describe('buildWeekendGrid', () => {
       overview: closed,
       picks: buildInitialPicks(closed),
       role: 'CS',
-      now: AFTER_DEADLINE,
+      now: AFTER_WEEK_START,
     });
 
     expect(findCell(rows, WEEKEND_SANG.id, SATURDAY)).toMatchObject({
@@ -199,13 +199,13 @@ describe('buildExtraNightGrid', () => {
     });
   });
 
-  it('after the deadline only lets a saved night shrink', () => {
+  it('in a started week only lets a saved night shrink', () => {
     const overview = buildOverview({ myRows: [savedNight], isEditable: false });
     const [row] = buildExtraNightGrid({
       overview,
       picks: buildInitialPicks(overview),
       role: 'CS',
-      now: AFTER_DEADLINE,
+      now: AFTER_WEEK_START,
     });
 
     expect(row.cells[1].hourOptions).toEqual([
@@ -237,15 +237,15 @@ describe('buildExtraNightGrid', () => {
 describe('isRegistrationOpen', () => {
   const overview = buildOverview();
 
-  it('closes for a CS at the deadline but not for a manager', () => {
+  it('closes for a CS once the week starts but not for a manager', () => {
     expect(isRegistrationOpen({ overview, role: 'CS', now: OPEN_NOW })).toBe(
       true,
     );
     expect(
-      isRegistrationOpen({ overview, role: 'CS', now: AFTER_DEADLINE }),
+      isRegistrationOpen({ overview, role: 'CS', now: AFTER_WEEK_START }),
     ).toBe(false);
     expect(
-      isRegistrationOpen({ overview, role: 'MANAGER', now: AFTER_DEADLINE }),
+      isRegistrationOpen({ overview, role: 'MANAGER', now: AFTER_WEEK_START }),
     ).toBe(true);
   });
 });

@@ -5,7 +5,6 @@ import { type DesiredSlot } from '../../types/desired-slot';
 import { type RegistrationError } from '../../types/registration-error';
 import { type RegistrationShiftRow } from '../../types/registration-shift-row';
 import { type ShiftRole } from '../resolve-shift-role.util';
-import { getRegistrationDeadline } from '../shift-week-window.util';
 import { validateWeekRegistration } from '../validate-week-registration.util';
 import {
   ALL_TEMPLATES,
@@ -28,15 +27,14 @@ import {
   WEEKEND_TOI_MUON,
 } from './registration-fixtures';
 
-const DEADLINE = getRegistrationDeadline(WEEK_START, '23:59');
-const BEFORE_DEADLINE = new Date('2026-11-25T03:00:00Z');
+const BEFORE_WEEK_START = new Date('2026-11-25T03:00:00Z');
 
 const validate = ({
   memberId = 'member-1',
   role = 'CS',
   currentRows,
   desired,
-  now = BEFORE_DEADLINE,
+  now = BEFORE_WEEK_START,
 }: {
   memberId?: string;
   role?: ShiftRole;
@@ -53,7 +51,6 @@ const validate = ({
     desired,
     settings: SETTINGS,
     now,
-    deadline: DEADLINE,
   });
 
 const renderWithCatalog = (
@@ -365,8 +362,7 @@ describe('validateWeekRegistration', () => {
           { templateId: DEM_THEM.id, date: WEEKDAY_DATES[0], hours: 3 },
         ],
         settings: SETTINGS,
-        now: BEFORE_DEADLINE,
-        deadline: DEADLINE,
+        now: BEFORE_WEEK_START,
       });
 
       expect(result.errors).toEqual([]);
@@ -684,8 +680,7 @@ describe('validateWeekRegistration', () => {
           { templateId: WEEKEND_TOI_MUON.id, date: SATURDAY },
         ],
         settings: SETTINGS,
-        now: BEFORE_DEADLINE,
-        deadline: DEADLINE,
+        now: BEFORE_WEEK_START,
         takenSeatsBySlot: { [`${WEEKEND_TOI_MUON.id}|${SATURDAY}`]: 1 },
       });
 
@@ -779,41 +774,45 @@ describe('validateWeekRegistration', () => {
     });
   });
 
-  describe('the deadline', () => {
+  describe('the start of the week', () => {
     const fixedRows = buildFixedWeek();
     const weekendRow = buildRow({ template: WEEKEND_TOI_MUON, date: SATURDAY });
     const currentRows = [...fixedRows, weekendRow];
     const desired = toDesired(currentRows);
     // 00:00:30 Monday ICT, thirty seconds into the registered week.
-    const afterDeadline = new Date('2026-11-29T17:00:30Z');
+    const afterWeekStart = new Date('2026-11-29T17:00:30Z');
 
-    it('refuses a CS save after the Sunday deadline', () => {
-      const result = validate({ currentRows, desired, now: afterDeadline });
+    it('refuses a CS save once the week has started', () => {
+      const result = validate({ currentRows, desired, now: afterWeekStart });
 
       expect(result.errors).toEqual([
         { message: 'Registration for this week is closed.' },
       ]);
     });
 
-    it('still accepts a save at the deadline minute itself', () => {
-      expect(validate({ currentRows, desired, now: DEADLINE }).errors).toEqual(
-        [],
-      );
+    it('still accepts a save in the last minute of Sunday', () => {
+      expect(
+        validate({
+          currentRows,
+          desired,
+          now: new Date('2026-11-29T16:59:30Z'),
+        }).errors,
+      ).toEqual([]);
     });
 
-    it('lets a manager save for someone else after the deadline', () => {
+    it('lets a manager save for someone else in a started week', () => {
       const result = validate({
         role: 'MANAGER',
         currentRows,
         desired,
-        now: afterDeadline,
+        now: afterWeekStart,
       });
 
       expect(result.errors).toEqual([]);
     });
   });
 
-  describe('after the deadline, giving hours back', () => {
+  describe('in a started week, giving hours back', () => {
     const fixedRows = buildFixedWeek();
     const weekendRow = buildRow({ template: WEEKEND_TOI_MUON, date: SATURDAY });
     const savedNight = buildRow({
@@ -889,7 +888,7 @@ describe('validateWeekRegistration', () => {
       expect(result.errors.some(isClosedError)).toBe(true);
     });
 
-    it('refuses a CS who adds a slot after the deadline', () => {
+    it('refuses a CS who adds a slot in a started week', () => {
       const result = validate({
         currentRows: [...fixedRows, weekendRow],
         desired: [
@@ -927,7 +926,7 @@ describe('validateWeekRegistration', () => {
       expect(result.errors.some(isClosedError)).toBe(true);
     });
 
-    it('still locks a fixed row after the deadline', () => {
+    it('still locks a fixed row in a started week', () => {
       const result = validate({
         currentRows: [...fixedRows, weekendRow],
         desired: toDesired([...fixedRows.slice(1), weekendRow]),
@@ -977,7 +976,7 @@ describe('validateWeekRegistration', () => {
       ]);
     });
 
-    it('keeps the weekend maximum after the deadline', () => {
+    it('keeps the weekend maximum in a started week', () => {
       const crowdedRows = [
         buildRow({ template: WEEKEND_SANG, date: SATURDAY }),
         buildRow({ template: WEEKEND_CHIEU, date: SATURDAY }),
@@ -999,7 +998,7 @@ describe('validateWeekRegistration', () => {
       ]);
     });
 
-    it('keeps every weekly rule for a manager after the deadline', () => {
+    it('keeps every weekly rule for a manager in a started week', () => {
       const result = validate({
         role: 'MANAGER',
         currentRows: [...fixedRows, weekendRow],

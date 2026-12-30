@@ -10,14 +10,12 @@ const DAYS_PER_WEEK = 7;
 export const getWeekStart = (date: string): string =>
   addDaysToIsoDate(date, -getWeekdayIndex(date));
 
-// Always next week, even on the Sunday after the deadline has passed.
+// Always next week, even late on Sunday.
 export const getRegistrationWeek = (now: Date): string =>
   addDaysToIsoDate(getIctWeekRange(now).fromDate, DAYS_PER_WEEK);
 
-export const getRegistrationDeadline = (
-  weekStart: string,
-  deadlineTime: string,
-): Date =>
-  new Date(
-    getShiftStartUtcMillis(addDaysToIsoDate(weekStart, -1), deadlineTime),
-  );
+export const getWeekStartInstant = (weekStart: string): Date =>
+  new Date(getShiftStartUtcMillis(weekStart, '00:00'));
+
+export const hasWeekStarted = (weekStart: string, now: Date): boolean =>
+  now.getTime() >= getWeekStartInstant(weekStart).getTime();

@@ -452,7 +452,7 @@ describe('planTickActions: scheduled actions', () => {
     ).not.toContain('REMIND_REGISTRATION');
   });
 
-  it('does not remind before the reminder time or after the deadline', () => {
+  it('does not remind before the reminder time or once the week has started', () => {
     expect(
       typesOf(plan({ now: ict('2026-12-13T19:59'), members: MEMBERS })),
     ).not.toContain('REMIND_REGISTRATION');

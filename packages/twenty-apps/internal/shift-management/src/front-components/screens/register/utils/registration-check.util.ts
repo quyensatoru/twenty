@@ -93,7 +93,6 @@ export const checkRegistration = ({
     desired,
     settings: overview.limits,
     now,
-    deadline: new Date(overview.editableUntil),
     takenSeatsBySlot: overview.takenSeats,
   });
 

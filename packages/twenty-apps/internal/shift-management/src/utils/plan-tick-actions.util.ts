@@ -14,7 +14,7 @@ import {
   type NotificationRecipients,
   planNotification,
 } from './plan-notification.util';
-import { getRegistrationDeadline } from './shift-week-window.util';
+import { hasWeekStarted } from './shift-week-window.util';
 import { getPreviousIctMonth } from './timesheet-month.util';
 
 const MILLISECONDS_PER_MINUTE = 60_000;
@@ -56,7 +56,6 @@ export type TickSettings = Pick<
   | 'autoCloseAfterMinutes'
   | 'uncoveredDeadlineHours'
   | 'registrationReminderTime'
-  | 'registrationDeadlineTime'
   | 'weeklyReportTime'
 >;
 
@@ -353,19 +352,15 @@ const planScheduledActions = ({
   const nowMilliseconds = now.getTime();
   const actions: ScheduledTickAction[] = [];
 
-  // Sunday reminder: until the registration deadline it reminds about.
+  // Sunday reminder: until the week it reminds about starts.
   const reminder = findLatestWeeklyOccurrence({
     now,
     weekdayIndex: SUNDAY_INDEX,
     time: settings.registrationReminderTime,
   });
   const reminderWeekStart = addDaysToIsoDate(reminder.date, 1);
-  const reminderDeadline = getRegistrationDeadline(
-    reminderWeekStart,
-    settings.registrationDeadlineTime,
-  );
 
-  if (nowMilliseconds < reminderDeadline.getTime()) {
+  if (!hasWeekStarted(reminderWeekStart, now)) {
     const submittedMemberIds = new Set(
       submissions.flatMap((submission) =>
         submission.weekStart === reminderWeekStart &&

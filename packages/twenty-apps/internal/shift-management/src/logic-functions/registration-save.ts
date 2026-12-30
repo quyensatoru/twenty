@@ -11,7 +11,7 @@ import {
   splitMemberRows,
 } from '../utils/registration-rows.util';
 import { roleMeetsAccessLevel } from '../utils/resolve-shift-role.util';
-import { getRegistrationDeadline } from '../utils/shift-week-window.util';
+import { hasWeekStarted } from '../utils/shift-week-window.util';
 import { validateWeekRegistration } from '../utils/validate-week-registration.util';
 import { createAppClient } from './utils/create-app-client.util';
 import { applyRegistrationPlan } from './utils/apply-registration-plan.util';
@@ -76,10 +76,6 @@ const handler = async (
     const { settings, templates, holidays, rows, submission } =
       await loadRegistrationWeek({ client, weekStart, memberId, now });
     const isManager = roleMeetsAccessLevel(access.role, 'MANAGE');
-    const deadline = getRegistrationDeadline(
-      weekStart,
-      settings.registrationDeadlineTime,
-    );
     const validation = validateWeekRegistration({
       member: { memberId },
       role: access.role,
@@ -89,7 +85,6 @@ const handler = async (
       desired,
       settings,
       now,
-      deadline,
     });
 
     if (validation.touchesLockedShift) {
@@ -142,10 +137,10 @@ const handler = async (
       now,
     });
 
-    // A save after the deadline only gives hours back, so it does not make
+    // A save in a started week only gives hours back, so it does not make
     // the week "submitted" late.
-    const isAfterDeadline = !isManager && now.getTime() > deadline.getTime();
-    const savedSubmission = isAfterDeadline
+    const isWeekClosed = !isManager && hasWeekStarted(weekStart, now);
+    const savedSubmission = isWeekClosed
       ? submission
       : await recordWeekSubmission({
           client,
@@ -160,8 +155,8 @@ const handler = async (
       actorMemberId,
       action: isOnBehalf
         ? 'REGISTRATION_SAVE_FOR_MEMBER'
-        : isAfterDeadline
-          ? 'REGISTRATION_SAVE_AFTER_DEADLINE'
+        : isWeekClosed
+          ? 'REGISTRATION_SAVE_IN_STARTED_WEEK'
           : 'REGISTRATION_SAVE',
       entity: 'shiftWeekSubmission',
       entityId: savedSubmission?.id ?? `${weekStart}:${memberId}`,

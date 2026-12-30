@@ -56,7 +56,6 @@ export type RegistrationOverview = {
   weekStart: string;
   memberId: string;
   memberName: string | null;
-  editableUntil: string;
   isEditable: boolean;
   submittedAt: string | null;
   firstSubmittedAt: string | null;

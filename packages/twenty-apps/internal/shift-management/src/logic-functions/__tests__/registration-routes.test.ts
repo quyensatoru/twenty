@@ -187,10 +187,10 @@ const MANAGER_ACCESS = {
 
 // Wednesday 25/11 10:00 ICT: next week's registration is open.
 const OPEN_NOW = new Date('2026-11-25T03:00:00Z');
-// Sunday 29/11 20:00 ICT: still before the deadline, 4h before the Monday night.
+// Sunday 29/11 20:00 ICT: 4h before the Monday night.
 const SUNDAY_EVENING = new Date('2026-11-29T13:00:00Z');
-// 00:00:30 Monday 30/11 ICT: the deadline has passed.
-const AFTER_DEADLINE = new Date('2026-11-29T17:00:30Z');
+// 00:00:30 Monday 30/11 ICT: the week has started.
+const AFTER_WEEK_START = new Date('2026-11-29T17:00:30Z');
 
 // Friday 04/12 13:40 ICT: 30h20m before the Saturday 05/12 20:00 shift.
 const FRIDAY_AFTERNOON = new Date('2026-12-04T06:40:00Z');
@@ -199,7 +199,7 @@ const THIRTY_HOURS_BEFORE = new Date('2026-12-04T07:00:00Z');
 // Wednesday 02/12 20:00 ICT: exactly 72h before the Saturday 05/12 20:00 shift.
 const SEVENTY_TWO_HOURS_BEFORE = new Date('2026-12-02T13:00:00Z');
 
-// The extra night of Monday 30/11 starts 00:00 ICT, just after the deadline.
+// The extra night of Monday 30/11 starts 00:00 ICT, just as the week starts.
 const MONDAY_NIGHT_DATE = '2026-11-30';
 
 const get = async (query: Record<string, string> = {}) =>
@@ -286,7 +286,6 @@ describe('registration-get', () => {
       memberId: 'member-1',
       memberName: 'An',
       isEditable: true,
-      editableUntil: '2026-11-29T16:59:00.000Z',
       submittedAt: null,
       summary: { totalMinutes: 29 * 60, missingMinutes: 0 },
       limits: { minWeeklyHours: 29, lateCancelHours: 48 },
@@ -365,12 +364,11 @@ describe('registration-get', () => {
     expect(await get()).toMatchObject({
       submittedAt: '2026-11-25T01:00:00.000Z',
       firstSubmittedAt: '2026-11-24T02:00:00.000Z',
-      editableUntil: '2026-11-29T16:59:00.000Z',
     });
   });
 
-  it('is read-only for a CS after the deadline but not for a manager', async () => {
-    vi.setSystemTime(AFTER_DEADLINE);
+  it('is read-only for a CS in a started week but not for a manager', async () => {
+    vi.setSystemTime(AFTER_WEEK_START);
 
     expect(await get()).toMatchObject({ isEditable: false });
 
@@ -381,7 +379,7 @@ describe('registration-get', () => {
     });
   });
 
-  it('after the deadline serves the week read-only, with the rows a CS can still cancel', async () => {
+  it('in a started week serves the week read-only, with the rows a CS can still cancel', async () => {
     const { fixedRows, weekendRow } = validWeek();
     const startedNight = buildRow({
       template: DEM_THEM,
@@ -698,11 +696,11 @@ describe('registration-save', () => {
     expect(mutations).toEqual([]);
   });
 
-  it('refuses a CS save after the deadline', async () => {
+  it('refuses a CS save in a started week', async () => {
     const { rows } = validWeek();
 
     store.shifts = rows;
-    vi.setSystemTime(AFTER_DEADLINE);
+    vi.setSystemTime(AFTER_WEEK_START);
 
     const result = await save({ slots: toDesired(rows) });
 
@@ -713,7 +711,7 @@ describe('registration-save', () => {
     expect(mutations).toEqual([]);
   });
 
-  describe('cancelling a saved row after the deadline', () => {
+  describe('cancelling a saved row in a started week', () => {
     const buildRegisteredWeek = () => {
       const { fixedRows, weekendRow } = validWeek();
 
@@ -826,7 +824,7 @@ describe('registration-save', () => {
       });
     });
 
-    it('leaves the week submission as it was and logs the save as after the deadline', async () => {
+    it('leaves the week submission as it was and logs the save as in a started week', async () => {
       const { fixedRows } = buildRegisteredWeek();
 
       vi.setSystemTime(THIRTY_HOURS_BEFORE);
@@ -844,7 +842,7 @@ describe('registration-save', () => {
         writesNamed('createShiftActivityLog').map(
           ({ data }) => (data as { action: string }).action,
         ),
-      ).toEqual(['REGISTRATION_SAVE_AFTER_DEADLINE', 'SHIFT_CANCEL']);
+      ).toEqual(['REGISTRATION_SAVE_IN_STARTED_WEEK', 'SHIFT_CANCEL']);
     });
 
     it('logs the save even when the week was never submitted', async () => {
@@ -866,7 +864,7 @@ describe('registration-save', () => {
       });
     });
 
-    it('still refuses a CS who adds a slot after the deadline, writing nothing', async () => {
+    it('still refuses a CS who adds a slot in a started week, writing nothing', async () => {
       const { fixedRows, weekendRow } = buildRegisteredWeek();
 
       vi.setSystemTime(THIRTY_HOURS_BEFORE);
@@ -886,7 +884,7 @@ describe('registration-save', () => {
       expect(notify).not.toHaveBeenCalled();
     });
 
-    it('still answers 403 when a CS drops a fixed row after the deadline', async () => {
+    it('still answers 403 when a CS drops a fixed row in a started week', async () => {
       const { fixedRows, weekendRow } = buildRegisteredWeek();
 
       vi.setSystemTime(THIRTY_HOURS_BEFORE);
@@ -1281,11 +1279,11 @@ describe('registration-save', () => {
       store.names['member-2'] = 'Bình';
     });
 
-    it('is allowed after the deadline, records MANAGER rows and logs who did it', async () => {
+    it('is allowed in a started week, records MANAGER rows and logs who did it', async () => {
       const fixedRows = buildFixedWeek('member-2');
 
       store.shifts = fixedRows;
-      vi.setSystemTime(AFTER_DEADLINE);
+      vi.setSystemTime(AFTER_WEEK_START);
 
       const result = await save({
         memberId: 'member-2',

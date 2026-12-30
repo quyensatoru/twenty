@@ -23,6 +23,7 @@ import {
 } from './resolve-shift-role.util';
 import { addDaysToIsoDate, getWeekdayIndex } from './shift-calendar.util';
 import { computeShiftInstants, minutesBetween } from './shift-instant.util';
+import { hasWeekStarted } from './shift-week-window.util';
 import { countOtherSeatsBySlot } from './slot-seats.util';
 import {
   summarizeWeekRegistration,
@@ -118,10 +119,9 @@ const buildStartedError = (row: RegistrationShiftRow): RegistrationError => ({
   },
 });
 
-// `deadline` binds a CS only; a manager registering for someone may still edit
-// after it. After it a CS may only remove or shorten their own saved rows, and
+// Once the week has started a CS may only remove or shorten their own saved rows, and
 // then the weekly minimums no longer apply: giving hours back is flagged late,
-// not refused. `currentRows` is every row of the week (any member): the
+// not refused. A manager may still edit freely. `currentRows` is every row of the week (any member): the
 // member's own are told apart by `member`, the others decide whether a slot is
 // taken.
 export const validateWeekRegistration = ({
@@ -133,7 +133,6 @@ export const validateWeekRegistration = ({
   desired,
   settings,
   now,
-  deadline,
   takenSeatsBySlot,
 }: {
   member: { memberId: string };
@@ -144,7 +143,6 @@ export const validateWeekRegistration = ({
   desired: DesiredSlot[];
   settings: RegistrationSettings;
   now: Date;
-  deadline: Date;
   // Seats per slot held by others (`countOtherSeatsBySlot`), when the caller
   // has more rows than `currentRows`: the front only knows the held ones.
   takenSeatsBySlot?: Readonly<Record<string, number>>;
@@ -177,10 +175,10 @@ export const validateWeekRegistration = ({
     editableRowsByKey.set(key, [...(editableRowsByKey.get(key) ?? []), row]);
   }
 
-  // Past the deadline a CS may only remove or shrink saved rows (cancelling is
+  // In a started week a CS may only remove or shrink saved rows (cancelling is
   // allowed and flagged late), so the weekly minimums no longer apply.
-  const isAfterDeadline = !isManager && now.getTime() > deadline.getTime();
-  let isAddingAfterDeadline = false;
+  const isWeekClosed = !isManager && hasWeekStarted(weekStart, now);
+  let isAddingToStartedWeek = false;
   let isGivingBackHours = false;
 
   const desiredByKey = new Map<string, DesiredSlot>();
@@ -303,8 +301,8 @@ export const validateWeekRegistration = ({
               '{template} on {date} was taken over from someone; it can only be dropped, not resized.',
             values,
           });
-        } else if (isAfterDeadline && isGrowing) {
-          isAddingAfterDeadline = true;
+        } else if (isWeekClosed && isGrowing) {
+          isAddingToStartedWeek = true;
         } else if (
           isGrowing &&
           isGrowTakenOver(primaryRow, hours, otherMemberRows)
@@ -330,8 +328,8 @@ export const validateWeekRegistration = ({
       continue;
     }
 
-    if (isAfterDeadline) {
-      isAddingAfterDeadline = true;
+    if (isWeekClosed) {
+      isAddingToStartedWeek = true;
       continue;
     }
 
@@ -441,7 +439,7 @@ export const validateWeekRegistration = ({
     }
   }
 
-  if (isAfterDeadline && (isAddingAfterDeadline || !isGivingBackHours)) {
+  if (isWeekClosed && (isAddingToStartedWeek || !isGivingBackHours)) {
     errors.push({ message: 'Registration for this week is closed.' });
   }
 
@@ -519,7 +517,7 @@ export const validateWeekRegistration = ({
     settings,
   });
 
-  if (!isAfterDeadline && !summary.rules.minHours.ok) {
+  if (!isWeekClosed && !summary.rules.minHours.ok) {
     errors.push({
       message: 'Missing {missingHours}h of the {minimumHours}h minimum.',
       values: {
@@ -529,7 +527,7 @@ export const validateWeekRegistration = ({
     });
   }
 
-  if (!isAfterDeadline && !summary.rules.weekdayShifts.ok) {
+  if (!isWeekClosed && !summary.rules.weekdayShifts.ok) {
     errors.push({
       message: 'Need at least {minimum} weekday shifts, you have {actual}.',
       values: {
@@ -542,7 +540,7 @@ export const validateWeekRegistration = ({
   const { weekendShifts } = summary.rules;
 
   if (
-    isAfterDeadline
+    isWeekClosed
       ? weekendShifts.actual > weekendShifts.maximum
       : !weekendShifts.ok
   ) {

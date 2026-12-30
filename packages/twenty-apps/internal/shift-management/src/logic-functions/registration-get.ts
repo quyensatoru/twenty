@@ -15,7 +15,7 @@ import {
   splitMemberRows,
 } from '../utils/registration-rows.util';
 import { roleMeetsAccessLevel } from '../utils/resolve-shift-role.util';
-import { getRegistrationDeadline } from '../utils/shift-week-window.util';
+import { hasWeekStarted } from '../utils/shift-week-window.util';
 import { countOtherSeatsBySlot } from '../utils/slot-seats.util';
 import { summarizeWeekRegistration } from '../utils/summarize-week-registration.util';
 import { createAppClient } from './utils/create-app-client.util';
@@ -86,10 +86,6 @@ const handler = async (
     const { settings, templates, rows, submission } =
       await loadRegistrationWeek({ client, weekStart, memberId, now });
     const isManager = roleMeetsAccessLevel(access.role, 'MANAGE');
-    const deadline = getRegistrationDeadline(
-      weekStart,
-      settings.registrationDeadlineTime,
-    );
     const templatesById = new Map(
       templates.map((template) => [template.id, template]),
     );
@@ -129,8 +125,7 @@ const handler = async (
       weekStart,
       memberId,
       memberName: memberNameById.get(memberId) ?? null,
-      editableUntil: deadline.toISOString(),
-      isEditable: isManager || now.getTime() <= deadline.getTime(),
+      isEditable: isManager || !hasWeekStarted(weekStart, now),
       submittedAt:
         submission?.lastSubmittedAt ?? submission?.firstSubmittedAt ?? null,
       firstSubmittedAt: submission?.firstSubmittedAt ?? null,
@@ -154,7 +149,7 @@ const handler = async (
           ...row,
           kind,
           isLocked: row.source === 'FIXED' && !isManager,
-          // Registration can drop it, also after the deadline, until it starts.
+          // Registration can drop it, also mid-week, until it starts.
           canCancel:
             (kind === 'EDITABLE' || (isManager && kind === 'FIXED')) &&
             row.startsAt !== null &&

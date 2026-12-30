@@ -24,7 +24,7 @@ import {
   setPickHours,
 } from '../registration-picks.util';
 import {
-  AFTER_DEADLINE,
+  AFTER_WEEK_START,
   buildOverview,
   FRIDAY_AFTERNOON,
   OPEN_NOW,
@@ -118,7 +118,7 @@ describe('checkRegistration', () => {
     expect(check(overview, {}).validation.touchesLockedShift).toBe(false);
   });
 
-  it('after the deadline lets a CS drop a saved row but not add one', () => {
+  it('in a started week lets a CS drop a saved row but not add one', () => {
     const weekendRow = toOverviewRow(
       buildRow({ template: WEEKEND_TOI_MUON, date: SATURDAY }),
       'EDITABLE',
@@ -130,7 +130,7 @@ describe('checkRegistration', () => {
     const initial = buildInitialPicks(overview);
 
     expect(
-      check(overview, removePick(initial, saturdayKey), AFTER_DEADLINE)
+      check(overview, removePick(initial, saturdayKey), AFTER_WEEK_START)
         .validation.errors,
     ).toEqual([]);
     expect(
@@ -141,7 +141,7 @@ describe('checkRegistration', () => {
           date: SUNDAY,
           hours: null,
         }),
-        AFTER_DEADLINE,
+        AFTER_WEEK_START,
       ).formErrors,
     ).toEqual([{ message: 'Registration for this week is closed.' }]);
   });
