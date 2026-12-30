@@ -35,6 +35,36 @@ hai view còn lại là **Open partners by follow-up** và **All partners**.
   Dòng trùng hoặc lỗi được liệt kê kèm lý do rồi bỏ qua, không ghi đè bản ghi đã có.
 - Role của BD cần quyền đọc và ghi trên object Partner sau khi deploy.
 
+## Log email tự động
+
+`sync-outreach-emails` chạy 10 phút một lần, đọc email CRM đã đồng bộ từ Gmail và ghi vào **Outreach log**.
+`rescan-outreach-emails` chạy 02:30 hằng ngày, đọc lại 60 ngày để bắt email gửi trước khi partner được thêm vào CRM.
+
+- Khớp theo địa chỉ email, không có thì theo domain công ty (bỏ qua gmail.com, outlook.com...). Email của người
+  không có trong danh sách partner hay prospect thì **không được ghi**.
+- Loại: First contact, Follow-up (kèm số lần), Reply, Our answer (mình trả lời sau khi họ đã reply), Inbound (họ
+  viết trước), Bounced. Trả lời tự động bị bỏ qua. Mỗi email ghi một lần cho mỗi công ty.
+- LinkedIn không có nguồn tự động: BD tự thêm dòng với channel LinkedIn, chọn loại và ngày gửi.
+
+BD chỉnh hộp thư trong **Settings > Accounts > Emails**, thiếu bước nào thì log sai theo:
+
+| Cài đặt                 | Chọn                        | Nếu không                                                |
+| ----------------------- | --------------------------- | -------------------------------------------------------- |
+| Visibility              | Subject (hoặc Everything)   | Không thấy tiêu đề, trả lời tự động bị tính là Reply     |
+| Exclude group emails    | Tắt                         | Mất email bounce và reply từ hello@, info@, contact@     |
+
+Server cần `MESSAGING_MESSAGES_GET_BATCH_SIZE=80`: Gmail cho 6.000 đơn vị mỗi phút cho một hộp thư, mỗi email tốn 60,
+nên mặc định 400 luôn bị từ chối.
+
+## Calls và BD dashboard
+
+- **Calls**: mỗi cuộc gọi gắn với merchant (prospect) hoặc partner. Chỉ trạng thái **Held** được tính là đã họp.
+- **BD dashboard**: theo tuần hoặc tháng (giờ Việt Nam), so với kỳ trước và target tháng. Target nằm ở
+  [`src/constants/bd-targets.ts`](src/constants/bd-targets.ts).
+- "Merchants contacted" đếm số lượt gửi (gồm follow-up); "replied" đếm số merchant, không đếm số email.
+- Merchant onboarded tính theo `convertedAt` của deal, partner registered theo `registeredAt`. Hai ngày này tự điền
+  khi đổi trạng thái. Deal đã Converted từ trước và partner import vào thì để trống, BD tự điền nếu muốn tính.
+
 ## Nó làm gì
 
 | Yêu cầu                                                      | Cách đáp ứng                                                                                             |
