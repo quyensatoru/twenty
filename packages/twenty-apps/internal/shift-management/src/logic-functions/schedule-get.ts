@@ -20,7 +20,6 @@ import { roleMeetsAccessLevel } from '../utils/resolve-shift-role.util';
 import { addDaysToIsoDate } from '../utils/shift-calendar.util';
 import { getTodayIct } from '../utils/shift-time.util';
 import {
-  getRegistrationDeadline,
   getRegistrationWeek,
   getWeekStart,
 } from '../utils/shift-week-window.util';
@@ -224,10 +223,6 @@ const handler = async (
       incidents: countAttendanceIncidents(rows),
       registration: {
         weekStart: registrationWeek,
-        deadline: getRegistrationDeadline(
-          registrationWeek,
-          settings.registrationDeadlineTime,
-        ).toISOString(),
         submittedCount:
           notSubmitted.memberCount - notSubmitted.memberIds.length,
         memberCount: notSubmitted.memberCount,

@@ -100,7 +100,6 @@ export type ScheduleIncidents = {
 
 export type ScheduleRegistrationCard = {
   weekStart: string;
-  deadline: string;
   submittedCount: number;
   memberCount: number;
   filledSlots: number;

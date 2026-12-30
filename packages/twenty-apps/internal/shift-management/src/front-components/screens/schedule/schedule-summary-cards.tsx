@@ -6,7 +6,6 @@ import { addDaysToIsoDate } from '../../../utils/shift-calendar.util';
 import { getTodayIct } from '../../../utils/shift-time.util';
 import { ShiftAvatar } from '../../components/shift-avatar';
 import { SHIFT_TOKENS } from '../../components/shift-tokens';
-import { readWeekdayLabel } from '../register/register-labels';
 import { getIsoWeekNumber } from '../register/utils/registration-status.util';
 import {
   SCHEDULE_CARD_STYLE,
@@ -14,11 +13,7 @@ import {
   ScheduleLinkButton,
   ScheduleProgressBar,
 } from './schedule-layout';
-import {
-  formatDayMonthTime,
-  formatIctTime,
-  percentOf,
-} from './utils/schedule-view.util';
+import { formatIctTime, percentOf } from './utils/schedule-view.util';
 
 const LAST_DAY_OFFSET = 6;
 
@@ -139,7 +134,6 @@ export const ScheduleSummaryCards = ({
     0,
     coverage.requiredSlots - coverage.filledSlots,
   );
-  const deadline = new Date(registration.deadline);
   const incidentParts = [
     t('{count} late', { count: incidents.late }),
     t('{count} forgot check-out', { count: incidents.forgotCheckOut }),
@@ -206,10 +200,7 @@ export const ScheduleSummaryCards = ({
         </span>
         <Figure
           value={`${registration.submittedCount}/${registration.memberCount}`}
-          note={t('CS submitted · due {weekday} {deadline}', {
-            weekday: readWeekdayLabel(getTodayIct(deadline)),
-            deadline: formatDayMonthTime(deadline.toISOString()),
-          })}
+          note={t('CS submitted')}
         />
         <ScheduleProgressBar
           percent={percentOf(

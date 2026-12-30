@@ -6,21 +6,15 @@ import {
   type ScheduleMemberOption,
   type ScheduleRegistrationCard,
 } from '../../../types/schedule-overview';
-import { getTodayIct } from '../../../utils/shift-time.util';
 import { ShiftAvatar } from '../../components/shift-avatar';
 import { ShiftButton } from '../../components/shift-button';
 import { SHIFT_TOKENS } from '../../components/shift-tokens';
-import { readWeekdayLabel } from '../register/register-labels';
 import {
   formatHours,
   getIsoWeekNumber,
 } from '../register/utils/registration-status.util';
 import { SCHEDULE_CARD_STYLE, SCHEDULE_LABEL_STYLE } from './schedule-layout';
-import {
-  buildMemberHoursBars,
-  formatDayMonthTime,
-  readLeadTime,
-} from './utils/schedule-view.util';
+import { buildMemberHoursBars } from './utils/schedule-view.util';
 
 const SIDE_CARD_STYLE = {
   ...SCHEDULE_CARD_STYLE,
@@ -161,12 +155,6 @@ export const RegistrationSideCard = ({
   isBusy,
   onRemind,
 }: RegistrationSideCardProps) => {
-  const leadTime = readLeadTime(
-    new Date().toISOString(),
-    registration.deadline,
-  );
-  const deadline = `${readWeekdayLabel(getTodayIct(new Date(registration.deadline)))} ${formatDayMonthTime(registration.deadline)}`;
-
   return (
     <section style={{ ...SIDE_CARD_STYLE, gap: 10 }}>
       <span style={{ fontSize: 14, fontWeight: 600 }}>
@@ -174,22 +162,6 @@ export const RegistrationSideCard = ({
           weekNumber: getIsoWeekNumber(registration.weekStart),
         })}
       </span>
-      <SideLine
-        label={t('Deadline')}
-        value={
-          leadTime === null
-            ? t('{deadline} (closed)', { deadline })
-            : leadTime.days > 0
-              ? t('{deadline} ({days} days left)', {
-                  deadline,
-                  days: leadTime.days,
-                })
-              : t('{deadline} ({hours} hours left)', {
-                  deadline,
-                  hours: leadTime.hours,
-                })
-        }
-      />
       <SideLine
         label={t('Shifts with someone')}
         value={`${registration.filledSlots}/${registration.requiredSlots}`}
@@ -226,7 +198,7 @@ export const RegistrationSideCard = ({
           ))
         )}
       </div>
-      {notSubmitted.length > 0 && leadTime !== null ? (
+      {notSubmitted.length > 0 ? (
         <ShiftButton
           key="remind"
           isFullWidth

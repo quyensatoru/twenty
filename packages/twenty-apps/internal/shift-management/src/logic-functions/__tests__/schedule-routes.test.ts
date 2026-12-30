@@ -229,7 +229,6 @@ describe('schedule-get', () => {
       minWeeklyHours: 29,
       registration: {
         weekStart: '2026-12-07',
-        deadline: ictInstant(SUNDAY, '23:59'),
         submittedCount: 1,
         memberCount: 4,
       },
