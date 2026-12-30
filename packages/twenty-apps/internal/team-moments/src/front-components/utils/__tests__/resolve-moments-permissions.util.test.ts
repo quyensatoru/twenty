@@ -13,9 +13,9 @@ describe('buildMomentsPermissions', () => {
     expect(
       buildMomentsPermissions({
         objects,
-        objectPermissions: [
-          { objectMetadataId: 'team-event-id', canUpdateObjectRecords: true },
-          { objectMetadataId: 'member-profile-id', canUpdateObjectRecords: true },
+        objectRecordsPermissions: [
+          { objectMetadataId: 'team-event-id', canUpdateAllRecords: true },
+          { objectMetadataId: 'member-profile-id', canUpdateAllRecords: true },
         ],
       }),
     ).toEqual({ canManageEvents: true, canEditMemberProfiles: true });
@@ -25,9 +25,9 @@ describe('buildMomentsPermissions', () => {
     expect(
       buildMomentsPermissions({
         objects,
-        objectPermissions: [
-          { objectMetadataId: 'team-event-id', canUpdateObjectRecords: false },
-          { objectMetadataId: 'member-profile-id', canUpdateObjectRecords: false },
+        objectRecordsPermissions: [
+          { objectMetadataId: 'team-event-id', canUpdateAllRecords: false },
+          { objectMetadataId: 'member-profile-id', canUpdateAllRecords: false },
         ],
       }),
     ).toEqual({ canManageEvents: false, canEditMemberProfiles: false });
@@ -37,7 +37,22 @@ describe('buildMomentsPermissions', () => {
     expect(
       buildMomentsPermissions({
         objects: [{ id: 'team-event-id', universalIdentifier: TEAM_EVENT_OBJECT_UID }],
-        objectPermissions: [{ objectMetadataId: 'team-event-id', canUpdateObjectRecords: true }],
+        objectRecordsPermissions: [{ objectMetadataId: 'team-event-id', canUpdateAllRecords: true }],
+      }),
+    ).toEqual({ canManageEvents: true, canEditMemberProfiles: false });
+  });
+
+  it('allows an action a role grants on some records only', () => {
+    expect(
+      buildMomentsPermissions({
+        objects,
+        objectRecordsPermissions: [
+          {
+            objectMetadataId: 'team-event-id',
+            canUpdateAllRecords: false,
+            rowLevelRecordsPermissions: [{ canUpdateRecords: true }],
+          },
+        ],
       }),
     ).toEqual({ canManageEvents: true, canEditMemberProfiles: false });
   });

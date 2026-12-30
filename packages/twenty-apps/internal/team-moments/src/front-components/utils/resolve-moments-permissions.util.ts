@@ -14,20 +14,27 @@ export const NO_MOMENTS_PERMISSIONS: MomentsPermissions = {
 
 type ObjectNode = { id?: string | null; universalIdentifier?: string | null };
 
-type ObjectPermissionNode = { objectMetadataId?: string | null; canUpdateObjectRecords?: boolean | null };
+type ObjectRecordsPermissionsNode = {
+  objectMetadataId?: string | null;
+  canUpdateAllRecords?: boolean | null;
+  rowLevelRecordsPermissions?: { canUpdateRecords?: boolean | null }[] | null;
+};
 
 export const buildMomentsPermissions = ({
   objects,
-  objectPermissions,
+  objectRecordsPermissions,
 }: {
   objects: ObjectNode[];
-  objectPermissions: ObjectPermissionNode[];
+  objectRecordsPermissions: ObjectRecordsPermissionsNode[];
 }): MomentsPermissions => {
   const canUpdate = (objectUniversalIdentifier: string): boolean => {
     const objectId = objects.find((object) => object.universalIdentifier === objectUniversalIdentifier)?.id;
 
-    return objectPermissions.some(
-      (permission) => permission.objectMetadataId === objectId && permission.canUpdateObjectRecords === true,
+    return objectRecordsPermissions.some(
+      (permission) =>
+        permission.objectMetadataId === objectId &&
+        (permission.canUpdateAllRecords === true ||
+          (permission.rowLevelRecordsPermissions ?? []).some((rule) => rule.canUpdateRecords === true)),
     );
   };
 
@@ -42,7 +49,12 @@ export const resolveMomentsPermissions = async (): Promise<MomentsPermissions> =
   const result = (await new MetadataApiClient().query({
     currentUser: {
       currentUserWorkspace: {
-        objectPermissions: { objectMetadataId: true, canUpdateObjectRecords: true },
+        // @ts-expect-error -- added in 2.77, the pinned client SDK types predate it
+        objectRecordsPermissions: {
+          objectMetadataId: true,
+          canUpdateAllRecords: true,
+          rowLevelRecordsPermissions: { canUpdateRecords: true },
+        },
       },
     },
     objects: {
@@ -53,12 +65,12 @@ export const resolveMomentsPermissions = async (): Promise<MomentsPermissions> =
       edges: { node: { id: true, universalIdentifier: true } },
     },
   })) as {
-    currentUser?: { currentUserWorkspace?: { objectPermissions?: ObjectPermissionNode[] | null } | null } | null;
+    currentUser?: { currentUserWorkspace?: { objectRecordsPermissions?: ObjectRecordsPermissionsNode[] | null } | null } | null;
     objects?: { edges?: { node?: ObjectNode }[] };
   };
 
   return buildMomentsPermissions({
     objects: (result.objects?.edges ?? []).flatMap((edge) => (edge.node ? [edge.node] : [])),
-    objectPermissions: result.currentUser?.currentUserWorkspace?.objectPermissions ?? [],
+    objectRecordsPermissions: result.currentUser?.currentUserWorkspace?.objectRecordsPermissions ?? [],
   });
 };
