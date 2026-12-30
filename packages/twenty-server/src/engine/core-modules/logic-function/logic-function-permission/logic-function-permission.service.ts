@@ -5,6 +5,7 @@ import { isDefined } from 'twenty-shared/utils';
 
 import { type ApplicationCallerOperation } from 'src/engine/core-modules/application/types/application-caller-operation.type';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { getRestrictedCallingApplication } from 'src/engine/core-modules/logic-function/logic-function-permission/utils/get-restricted-calling-application.util';
 import { findFlatEntityByUniversalIdentifierOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier-or-throw.util';
 import { type FlatLogicFunction } from 'src/engine/metadata-modules/logic-function/types/flat-logic-function.type';
 import { ApplicationAccessService } from 'src/engine/permissions/application-access/application-access.service';
@@ -42,7 +43,7 @@ export class LogicFunctionPermissionService {
   }): Promise<void> {
     await this.applicationAccessService.assertApplicationsAreReachableOrThrow({
       authContext,
-      callingApplication,
+      callingApplication: getRestrictedCallingApplication(callingApplication),
       operation: 'trigger',
       applicationIds: [flatLogicFunction.applicationId],
     });
