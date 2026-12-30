@@ -24,7 +24,7 @@ CS đang đăng kí ca trên Google Sheet "SAE - CS - Đăng ký ca làm việc"
 
 **How it works:**
 1. Admin cài khung ca, quy tắc, ngày lễ, thành viên cho team CS.
-2. CS đăng kí ca tuần sau trước hạn CN 23:59; ca cố định T2–T6 đã có sẵn.
+2. CS đăng kí ca tuần sau, không có hạn nộp; ca cố định T2–T6 đã có sẵn.
 3. Tới ca, CS check-in / check-out trên CRM (hoặc lệnh Mattermost trong giai đoạn chuyển).
 4. Hệ thống tự đánh dấu muộn, quên check-out, vắng; CS gửi đơn khi cần nghỉ hoặc chấm công bù; quản lý duyệt.
 5. Hệ thống đo tốc độ trả lời Crisp trên cả 4 app theo ca, và đồng bộ review App Store của cả 4 app để xem.
@@ -42,7 +42,7 @@ Module **CS Shift** dùng chung cho cả team CS, không có ô chọn app. Màn
 | Việc | Admin | Quản lý | CS |
 |---|---|---|---|
 | Xem lịch ca cả team | Có | Có | Có |
-| Đăng kí / sửa đăng kí của mình | Có | Có | Ca cuối tuần: có, tới hạn CN 23:59. Ca cố định T2–T6: không, dùng đơn |
+| Đăng kí / sửa đăng kí của mình | Có | Có | Ca cuối tuần: có, tới khi tuần đó bắt đầu. Ca cố định T2–T6: không, dùng đơn |
 | Đăng kí ca đêm thêm 00–05 | Gán được | Gán được | Chỉ CS có trong danh sách của khung ca |
 | Gán ca, sửa lịch người khác, thêm ca OT | Có | Có | Không |
 | Nhận ca trống, nhận thay | Có | Có | Có |
@@ -60,7 +60,7 @@ Quyền kiểm ở API cho cả route đọc và ghi, không chỉ ẩn nút tr�
 | Object | Field chính |
 |---|---|
 | ShiftTemplate (Khung ca) | loại (T2–T6 / T7–CN / OT), tên, giờ bắt đầu–kết thúc, số giờ, mã ca, số CS mỗi ca, CS cố định, bắt buộc / tự do, danh sách CS được đăng kí (trống = ai cũng được), giờ tối thiểu – tối đa mỗi lần đăng kí |
-| ShiftWeek | tuần, hạn nộp, trạng thái (mở / khoá), CS đã nộp |
+| ShiftWeek | tuần, trạng thái (mở / khoá), CS đã nộp |
 | ShiftAssignment (Phân ca) | ngày, khung ca, CS, giờ bắt đầu–kết thúc của đoạn (một ca tách được nhiều đoạn), số giờ, nguồn (cố định / tự đăng kí / nhận thay / OT), hệ số lễ, trạng thái (hiệu lực / đã huỷ), người huỷ, lúc huỷ, giờ cũ → mới, huỷ qua đơn hay không, huỷ sát giờ |
 | Attendance (Chấm công) | phân ca, check-in, check-out, nguồn (CRM / Mattermost), trạng thái, phút muộn, giờ tính công, ghi chú bàn giao, người sửa |
 | ShiftRequest (Đơn từ) | loại (nghỉ / đổi ca / chấm công bù / nhận ca), người gửi, ca, người thay, khung người thay làm, giờ đề nghị, lý do, trạng thái, người duyệt, lúc duyệt |
@@ -78,14 +78,14 @@ Mọi object có company. Chỉ CrispResponseWait và AppReview có thêm app đ
 4. Khoá sheet ở chế độ chỉ xem, tắt hệ thống SM cũ.
 
 ### 2.5 Giờ và tích hợp
-- **Múi giờ:** mọi mốc giờ (ca, hạn nộp, nhắc, ngưỡng muộn, lượt chờ Crisp, tổng hợp tháng) tính theo giờ Việt Nam (GMT+7). Ca qua nửa đêm thuộc ngày của giờ bắt đầu ca.
+- **Múi giờ:** mọi mốc giờ (ca, nhắc, ngưỡng muộn, lượt chờ Crisp, tổng hợp tháng) tính theo giờ Việt Nam (GMT+7). Ca qua nửa đêm thuộc ngày của giờ bắt đầu ca.
 - **Crisp:** dùng REST API của Crisp; đọc cả 4 website Crisp (mỗi app 1 website), gộp chung để tính theo ca. Website ID và token do quản lý cấp riêng cho dev, không lưu trong task. Cần đọc được tin nhắn (người gửi, thời điểm, loại tin), assign của conversation và danh sách operator.
 - **Mattermost:** 1 tài khoản bot gửi tin vào group CTV và tin riêng cho từng CS, đồng thời nhận lệnh `!shift`. Token bot do quản lý cấp riêng.
 - **Review App Store:** lấy review của cả 4 app. Kiểm tra Shopify Partner API có trả review không; nếu không, đọc trang review công khai của từng listing trên apps.shopify.com theo handle (4 handle cài ở Cài đặt › Kết nối).
 - **Vai trò ban đầu:** Admin đầu tiên của CS Shift do quản trị workspace gán; sau đó Admin tự thêm Quản lý và CS ở Cài đặt › Thành viên.
 
 ## 3. Cài đặt khung ca, quy tắc, ngày lễ, thành viên
-Màn Cài đặt của team CS, chỉ Admin sửa. Mọi con số trong các mục khác (giờ tối thiểu, hạn nộp, ngưỡng muộn, ngưỡng rep chậm) đọc từ đây, không viết cứng trong code.
+Màn Cài đặt của team CS, chỉ Admin sửa. Mọi con số trong các mục khác (giờ tối thiểu, ngưỡng muộn, ngưỡng rep chậm) đọc từ đây, không viết cứng trong code.
 
 ### 3.1 Khung ca & mã ca (giá trị khởi tạo)
 | Loại | Ca | Giờ | Số giờ | Mã ca | Số CS / ca |
@@ -107,7 +107,6 @@ Ca T2–T6 có trường **CS cố định**. Mã ca giữ như hệ thống SM 
 | Giờ tối thiểu mỗi tuần | 29 giờ |
 | Số ca tối thiểu T2–T6 | 5 |
 | Số ca cuối tuần mỗi CS | 1–3 |
-| Hạn đăng kí tuần sau | Chủ nhật 23:59 |
 | Nhắc CS chưa nộp | Chủ nhật 20:00 |
 | Mở nút check-in trước giờ ca | 15 phút |
 | Tính vào muộn sau | 5 phút |
@@ -136,7 +135,7 @@ Thay tab Đăng kí ca của sheet. CS đăng kí tuần sau trên CRM; quản l
 **How it works:**
 1. Tuần sau tự mở đăng kí; ca cố định T2–T6 tự tạo theo CS cố định của khung ca.
 2. CS nhận ca cuối tuần còn trống; CS trong danh sách khung Đêm thêm chọn số giờ 2–4h mỗi đêm.
-3. Form kiểm quy tắc ngay khi chọn; đủ điều kiện mới nộp được. Sửa được tới hạn CN 23:59.
+3. Form kiểm quy tắc ngay khi chọn; đủ điều kiện mới nộp được. Sửa được tới khi tuần đó bắt đầu (T2 00:00); trong tuần chỉ bỏ hoặc giảm giờ ca chưa bắt đầu.
 4. Quản lý xem Lịch ca tuần, nhắc người chưa nộp, gán CS vào ca trống.
 
 ### 4.1 Đăng kí ca (CS)
@@ -145,11 +144,11 @@ Thay tab Đăng kí ca của sheet. CS đăng kí tuần sau trên CRM; quản l
 - Khối **Cuối tuần**: lưới 6 khung × 2 ngày. Ô của người khác hiện tên; ô trống viền đỏ nét đứt nút **+ Nhận ca này**; ô của mình nền xanh, bấm lại để bỏ.
 - Cột phải: tổng giờ / tối thiểu 29h, tách theo ca cố định, đêm thêm, cuối tuần; 3 quy tắc tick xanh hoặc đỏ: đủ 29h, đủ 5 ca T2–T6, cuối tuần 1–3 ca; nút **Cập nhật đăng kí** (lần đầu: **Gửi đăng kí**).
 - Bỏ ca cuối tuần đã lưu: hiện cảnh báo đỏ "Bạn đang bỏ ca cuối tuần đã đăng kí. Khi cập nhật, ca thành trống và quản lý nhận thông báo ngay."
-- Trạng thái đầu trang: **Đã nộp [ngày] · sửa được tới CN [ngày] 23:59** hoặc **Chưa nộp**.
+- Trạng thái đầu trang: **Đã nộp [ngày]** hoặc **Chưa nộp**.
 
 ### 4.2 Lịch ca tuần (Quản lý)
 - Chọn tuần, nút **Tuần này**, xem Tuần / Tháng, lọc CS, nút **Thêm ca OT**, **Xem đăng kí tuần [n]**.
-- 4 thẻ: Độ phủ ca (đã có người / tổng chỗ bắt buộc), Đang trực, Sự cố chấm công tuần này, Đăng kí tuần sau (CS đã nộp / tổng, hạn).
+- 4 thẻ: Độ phủ ca (đã có người / tổng chỗ bắt buộc), Đang trực, Sự cố chấm công tuần này, Đăng kí tuần sau (CS đã nộp / tổng).
 - Banner đỏ **Huỷ sát giờ** cho mỗi lần huỷ, tới khi quản lý bấm **Đã xem**; banner cam liệt kê ca bắt buộc còn trống với nút **Gán CS**, **Nhắc team nhận ca**.
 - Bảng T2–T6 và bảng T7–CN: mỗi ô có tên CS, số giờ, trạng thái (Đúng giờ, Muộn n', Quên checkout, Đang trực, Sắp tới, Trống). Cột hôm nay tô nền.
 - Cột phải: giờ đăng kí tuần này của từng CS với vạch 29h; danh sách CS chưa nộp tuần sau và nút **Nhắc qua Mattermost**.
@@ -280,7 +279,7 @@ Gom mọi nhắc việc và cảnh báo của CS Shift vào một chỗ, gửi q
 | Khi nào | Gửi ai | Nội dung |
 |---|---|---|
 | CN 20:00 | CS chưa nộp đăng kí | Nhắc đăng kí tuần sau, link form |
-| CN 23:59 (hết hạn) | Quản lý + group CTV | Ca còn trống, CS dưới 29h |
+| CN 23:59 (tổng kết đăng kí) | Quản lý + group CTV | Ca còn trống, CS dưới 29h |
 | T2 08:30 | Quản lý | Độ phủ tuần này; rep chậm, rep quá chậm tuần trước theo CS |
 | 15 phút trước ca | CS của ca | Nhắc check-in, ghi chú bàn giao ca trước |
 | 10 phút sau giờ vào, chưa check-in | CS + quản lý | Cảnh báo chưa vào ca |
