@@ -21,25 +21,23 @@ import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
 import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
 import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
-import { motion } from 'framer-motion';
-import { useCallback, useContext } from 'react';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { CoreObjectNameSingular } from 'twenty-shared/types';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import {
-  CustomError,
+  canAccessThroughAllRecordsOrRlsPermission,
   computeMorphRelationGqlFieldName,
+  CustomError,
 } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
 import { LightIconButton } from 'twenty-ui/components/input';
 import { Dropdown } from 'twenty-ui/components/navigation';
 import {
-  IconChevronDown,
+  ExpansionChevron,
   IconDotsVertical,
   IconTrash,
   IconUnlink,
-  type IconComponent,
 } from 'twenty-ui/icon';
 import { Collapsible } from 'twenty-ui/primitives/layout';
 import { FieldMetadataType, RelationType } from '~/generated-metadata/graphql';
@@ -56,8 +54,6 @@ const StyledClickableZone = styled.div`
 const StyledHoverRevealedAction = styled.div`
   display: flex;
 `;
-
-const MotionIconChevronDown = motion.create(IconChevronDown);
 
 const getDeleteRelationModalId = (recordId: string) =>
   `delete-relation-modal-${recordId}`;
@@ -77,6 +73,7 @@ export const RecordDetailRelationRecordsListItem = ({
   relationObjectMetadataNameSingular,
   relationFieldMetadataId,
 }: RecordDetailRelationRecordsListItemProps) => {
+  const { t } = useLingui();
   const { scopeInstanceId } = useRecordFieldsScopeContextOrThrow();
   const {
     fieldDefinition,
@@ -123,7 +120,7 @@ export const RecordDetailRelationRecordsListItem = ({
 
   const isAccountOwnerRelation =
     relationObjectMetadataNameSingular ===
-    CoreObjectNameSingular.WorkspaceMember;
+    StandardObjectNameSingular.WorkspaceMember;
 
   const dropdownInstanceId = `record-field-card-menu:${scopeInstanceId}:${relationFieldMetadataId}:${relationRecord.id}`;
 
@@ -164,7 +161,9 @@ export const RecordDetailRelationRecordsListItem = ({
       };
 
   const handleDetach = () => {
-    if (!relationFieldMetadataItem?.name) return;
+    if (!relationFieldMetadataItem?.name) {
+      return;
+    }
 
     if (isToOneObject) {
       onSubmit?.({ newValue: null });
@@ -189,20 +188,6 @@ export const RecordDetailRelationRecordsListItem = ({
 
   const handleClick = () => onClick(relationRecord.id);
 
-  const AnimatedIconChevronDown = useCallback<IconComponent>(
-    (props) => (
-      <MotionIconChevronDown
-        className={props.className}
-        color={props.color}
-        size={props.size}
-        stroke={props.stroke}
-        initial={{ rotate: isExpanded ? 0 : -180 }}
-        animate={{ rotate: isExpanded ? -180 : 0 }}
-      />
-    ),
-    [isExpanded],
-  );
-
   return (
     <>
       <RecordDetailRecordsListItemContainer data-testid="record-detail-records-list-item">
@@ -213,7 +198,7 @@ export const RecordDetailRelationRecordsListItem = ({
         <StyledClickableZone onClick={handleClick} data-testid="expand-button">
           <StyledHoverRevealedAction className="displayOnHover">
             <LightIconButton emphasis="subtle" aria-label={t`Expand relation`}>
-              <AnimatedIconChevronDown />
+              <ExpansionChevron isExpanded={isExpanded} />
             </LightIconButton>
           </StyledHoverRevealedAction>
         </StyledClickableZone>
@@ -242,7 +227,10 @@ export const RecordDetailRelationRecordsListItem = ({
                   onClick={handleDetach}
                 >{t`Detach`}</Dropdown.ActionItem>
                 {!isAccountOwnerRelation &&
-                  relationObjectPermissions.canSoftDeleteObjectRecords && (
+                  canAccessThroughAllRecordsOrRlsPermission({
+                    objectRecordsPermissions: relationObjectPermissions,
+                    operationType: 'softDelete',
+                  }) && (
                     <Dropdown.ActionItem
                       startIcon={<IconTrash />}
                       color="danger"

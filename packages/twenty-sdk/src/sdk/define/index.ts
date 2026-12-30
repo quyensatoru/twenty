@@ -43,6 +43,15 @@ export type {
   TimelineActivityTypeManifest,
 } from '@/sdk/define/common/types/loose-shared-types.type';
 
+export { defineValidationRule } from '@/sdk/define/validation-rules/define-validation-rule';
+export type { ValidationRuleConfig } from '@/sdk/define/validation-rules/define-validation-rule';
+export { ruleExpression } from '@/sdk/define/validation-rules/rule-expression';
+export type {
+  RuleExpression,
+  RuleExpressionOperand,
+} from '@/sdk/define/validation-rules/rule-expression';
+export type { ValidationRuleManifest } from 'twenty-shared/application';
+
 export { defineSettingsMenuItem } from '@/sdk/define/settings-menu-items/define-settings-menu-item';
 export type {
   SettingsMenuItemConfig,
@@ -53,6 +62,11 @@ export type { SettingsMenuItemScope } from 'twenty-shared/application';
 export {
   canAccessFullAdminPanel,
   canImpersonate,
+  currentRecord,
+  currentRole,
+  currentView,
+  currentWorkspaceMember,
+  device,
   every,
   everyDefined,
   everyEquals,
@@ -64,9 +78,11 @@ export {
   isDashboardPageLayoutInEditMode,
   isDefined,
   isInSidePanel,
+  isInSplitView,
   isLayoutCustomizationModeEnabled,
   isNonEmptyString,
   isSelectAll,
+  nativePageKey,
   none,
   noneDefined,
   noneEquals,
@@ -75,6 +91,7 @@ export {
   objectMetadataLabel,
   objectPermissions,
   pageType,
+  panePosition,
   selectedRecords,
   some,
   someDefined,
@@ -101,18 +118,30 @@ export type {
 
 export { defineHealthCheck } from '@/sdk/define/logic-functions/define-health-check';
 export { defineLogicFunction } from '@/sdk/define/logic-functions/define-logic-function';
+export { definePermissionsApprovalLogicFunction } from '@/sdk/define/logic-functions/define-permissions-approval-logic-function';
 export { definePostInstallLogicFunction } from '@/sdk/define/logic-functions/define-post-install-logic-function';
 export { definePreInstallLogicFunction } from '@/sdk/define/logic-functions/define-pre-install-logic-function';
 export { defineUninstallLogicFunction } from '@/sdk/define/logic-functions/define-uninstall-logic-function';
 export type {
   InstallHandler,
   InstallPayload,
+  PostInstallHandler,
+  PostInstallPayload,
 } from '@/sdk/define/logic-functions/install-payload-type';
+export type {
+  ApprovedPermissions,
+  ApprovedRecordsPermissions,
+  PermissionsApprovalHandler,
+  PermissionsApprovalPayload,
+} from '@/sdk/define/logic-functions/permissions-approval-payload-type';
 export type {
   UninstallHandler,
   UninstallPayload,
 } from '@/sdk/define/logic-functions/uninstall-payload-type';
-export type { HealthCheckHandler } from '@/sdk/define/logic-functions/health-check-handler-type';
+export type {
+  HealthCheckHandler,
+  UserHealthCheckHandler,
+} from '@/sdk/define/logic-functions/health-check-handler-type';
 export type { HealthCheckLogicFunctionConfig } from '@/sdk/define/common/types/loose-shared-types.type';
 export type {
   ApplicationHealthCheckAction,
@@ -122,9 +151,11 @@ export { ApplicationHealthStatus } from 'twenty-shared/application';
 export type { LogicFunctionConfig } from '@/sdk/define/common/types/loose-shared-types.type';
 export type {
   LogicFunctionHandler,
+  LogicFunctionJobFailureHandler,
   ServerRouteResolverResult,
 } from '@/sdk/define/logic-functions/logic-function-config';
 export type { ServerRouteDispatchResult } from 'twenty-shared/application';
+export type { AppEventPayload } from '@/sdk/define/logic-functions/triggers/app-event-payload-type';
 export type { CronPayload } from '@/sdk/define/logic-functions/triggers/cron-payload-type';
 export type {
   DatabaseEventBatchPayload,
@@ -146,7 +177,16 @@ export type { ConnectionProviderScope } from 'twenty-shared/application';
 export { defineMessagingProvider } from '@/sdk/define/messaging-providers/define-messaging-provider';
 export { defineMcpServer } from '@/sdk/define/mcp-servers/define-mcp-server';
 
+export { defineEvent } from '@/sdk/define/events/define-event';
+export type { EventManifest } from 'twenty-shared/application';
+
 export { defineNavigationMenuItem } from '@/sdk/define/navigation-menu-items/define-navigation-menu-item';
+
+export { defineInboxChannel } from '@/sdk/define/inbox-channels/define-inbox-channel';
+export type { InboxChannelManifest } from 'twenty-shared/application';
+
+export { defineInstalledApplication } from '@/sdk/define/installed-applications/define-installed-application';
+export type { InstalledApplicationManifest } from 'twenty-shared/application';
 
 export { defineObject } from '@/sdk/define/objects/define-object';
 export {
@@ -158,6 +198,7 @@ export type { TwentyRecord } from '@/sdk/define/objects/twenty-record.type';
 export { definePageLayout } from '@/sdk/define/page-layouts/define-page-layout';
 export { definePageLayoutTab } from '@/sdk/define/page-layouts/define-page-layout-tab';
 export { definePageLayoutWidget } from '@/sdk/define/page-layouts/define-page-layout-widget';
+export type { ConditionalEvaluationNode } from 'twenty-shared/conditional-evaluation';
 export type {
   PageLayoutConfig,
   PageLayoutTabConfig,
@@ -185,13 +226,17 @@ export { defineRole } from '@/sdk/define/roles/define-role';
 export type {
   RowLevelPermissionPredicateManifest,
   RowLevelPermissionPredicateGroupManifest,
+  RoleRecordsPermissionsManifest,
+  ObjectRecordsPermissionsManifest,
+  RowLevelRecordsPermissionsManifest,
 } from '@/sdk/define/common/types/loose-shared-types.type';
 export {
   RowLevelPermissionPredicateGroupLogicalOperator,
   RowLevelPermissionPredicateOperand,
 } from 'twenty-shared/types';
-export { SystemPermissionFlag } from 'twenty-shared/constants';
+export { SystemPermissionFlag } from '@/sdk/define/roles/system-permission-flag.constant';
 
+export { defineRelatedRecordPath } from '@/sdk/define/related-record-paths/define-related-record-path';
 export { defineSkill } from '@/sdk/define/skills/define-skill';
 
 export { defineView } from '@/sdk/define/views/define-view';
@@ -226,23 +271,24 @@ export {
   FieldMetadataSettingsOnClickAction,
   HTTPMethod,
   IndexType,
-  MetadataReadability,
-  MetadataWritability,
   NavigationMenuItemType,
   NumberDataType,
   ObjectOpenRecordIn,
   ObjectRecordGroupByDateGranularity,
-  ObjectSharingReach,
   PageLayoutTabLayoutMode,
   PageLayoutWidgetVerticalListHeightBehavior,
   PageLayoutType,
+  PageLayoutWidth,
+  RecordFilterGroupLogicalOperator,
+  StepLogicalOperator,
   ViewCalendarLayout,
   ViewFilterGroupLogicalOperator,
   ViewFilterOperand,
+  ViewFilterOperandDeprecated,
   ViewOpenRecordIn,
+  ViewPresetFilter,
   ViewSortDirection,
   ViewType,
-  ViewVisibility,
   WidgetType,
 } from 'twenty-shared/types';
 export type {

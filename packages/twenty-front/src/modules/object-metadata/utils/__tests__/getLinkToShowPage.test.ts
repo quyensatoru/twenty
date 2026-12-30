@@ -7,13 +7,13 @@ describe('getLinkToShowPage', () => {
     );
   });
 
-  it('links a chat to the chat page', () => {
-    expect(getLinkToShowPage('agentChatThread', { id: 'chat-id' })).toBe(
-      '/chat/chat-id',
+  it('links a chat to its record page', () => {
+    expect(getLinkToShowPage('inboxThread', { id: 'chat-id' })).toBe(
+      '/object/inboxThread/chat-id',
     );
   });
 
   it('links nowhere without a record id', () => {
-    expect(getLinkToShowPage('agentChatThread', {})).toBe('');
+    expect(getLinkToShowPage('inboxThread', {})).toBe('');
   });
 });

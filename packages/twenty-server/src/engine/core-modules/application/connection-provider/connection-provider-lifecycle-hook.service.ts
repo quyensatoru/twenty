@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import {
   type AuthorizeConnectionPayload,
+  type CheckConnectionPayload,
   type ConnectionCallbackPayload,
   type IdentifiedAccount,
   type IdentifyAccountPayload,
@@ -19,6 +20,7 @@ import {
   type ParsedConnectedAccountFromCallback,
 } from 'src/engine/core-modules/application/connection-provider/utils/parse-connection-callback-result.util';
 import { parseIdentifyAccountResult } from 'src/engine/core-modules/application/connection-provider/utils/parse-identify-account-result.util';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
 import { type LogicFunctionExecuteResult } from 'src/engine/core-modules/logic-function/logic-function-drivers/interfaces/logic-function-driver.interface';
 import { LogicFunctionExecutorService } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
@@ -30,15 +32,18 @@ import {
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { type FlatLogicFunction } from 'src/engine/metadata-modules/logic-function/types/flat-logic-function.type';
 import { findApplicationFlatLogicFunction } from 'src/engine/metadata-modules/logic-function/utils/find-application-flat-logic-function.util';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 
 type ConnectionLifecycleHook =
   | 'identifyAccount'
   | 'authorize'
   | 'callback'
   | 'onConnect'
-  | 'onDisconnect';
+  | 'onDisconnect'
+  | 'checkConnection';
 
 type ConnectionFlowHook = Extract<
   ConnectionLifecycleHook,
@@ -62,6 +67,8 @@ const MISSING_LOGIC_FUNCTION_EXCEPTION_CODE_BY_HOOK: Record<
     ConnectionProviderExceptionCode.ON_CONNECT_LOGIC_FUNCTION_NOT_FOUND,
   onDisconnect:
     ConnectionProviderExceptionCode.ON_DISCONNECT_LOGIC_FUNCTION_NOT_FOUND,
+  checkConnection:
+    ConnectionProviderExceptionCode.CHECK_CONNECTION_LOGIC_FUNCTION_NOT_FOUND,
 };
 
 const FAILED_LOGIC_FUNCTION_EXCEPTION_CODE_BY_CONNECTION_FLOW_HOOK: Record<
@@ -78,14 +85,17 @@ const buildConnectionFlowHookFailedException = ({
   hook,
   provider,
   reason,
+  appErrorMessage,
 }: {
   hook: ConnectionFlowHook;
   provider: Pick<ConnectionLifecycleHookProvider, 'id'>;
   reason: string;
+  appErrorMessage?: string;
 }): ConnectionProviderException =>
   new ConnectionProviderException(
     `${hook} logic function of connection provider ${provider.id} ${reason}`,
     FAILED_LOGIC_FUNCTION_EXCEPTION_CODE_BY_CONNECTION_FLOW_HOOK[hook],
+    { appErrorMessage },
   );
 
 @Injectable()
@@ -115,7 +125,7 @@ export class ConnectionProviderLifecycleHookService {
     connectedAccountId: string;
   }): Promise<void> {
     await this.captureFailures(workspaceId, async () => {
-      const logicFunctionId = await this.resolveLogicFunctionId({
+      const logicFunction = await this.resolveLogicFunction({
         hook: 'onConnect',
         logicFunctionUniversalIdentifier:
           provider.onConnectLogicFunctionUniversalIdentifier,
@@ -123,18 +133,21 @@ export class ConnectionProviderLifecycleHookService {
         workspaceId,
       });
 
-      if (!isDefined(logicFunctionId)) {
+      if (!isDefined(logicFunction)) {
         return;
       }
 
       await this.messageQueueService.add<LogicFunctionTriggerJobData>(
         LogicFunctionTriggerJob.name,
         {
-          logicFunctionId,
+          logicFunctionId: logicFunction.id,
           workspaceId,
           payload: this.buildPayload({ provider, connectedAccountId }),
         },
         {
+          workspaceId,
+          applicationUniversalIdentifier:
+            logicFunction.applicationUniversalIdentifier,
           retryLimit: 3,
           backoff: LOGIC_FUNCTION_QUEUE_RETRY_BACKOFF,
         },
@@ -147,6 +160,7 @@ export class ConnectionProviderLifecycleHookService {
     provider,
     workspaceId,
     accessToken,
+    idToken,
   }: {
     provider: Pick<
       ConnectionProviderEntity,
@@ -157,8 +171,9 @@ export class ConnectionProviderLifecycleHookService {
     >;
     workspaceId: string;
     accessToken: string;
+    idToken?: string | null;
   }): Promise<IdentifiedAccount | null> {
-    const logicFunctionId = await this.resolveLogicFunctionId({
+    const logicFunction = await this.resolveLogicFunction({
       hook: 'identifyAccount',
       logicFunctionUniversalIdentifier:
         provider.identifyAccountLogicFunctionUniversalIdentifier,
@@ -166,7 +181,7 @@ export class ConnectionProviderLifecycleHookService {
       workspaceId,
     });
 
-    if (!isDefined(logicFunctionId)) {
+    if (!isDefined(logicFunction)) {
       return null;
     }
 
@@ -174,12 +189,13 @@ export class ConnectionProviderLifecycleHookService {
       connectionProviderId: provider.id,
       connectionProviderName: provider.name,
       accessToken,
+      idToken: idToken ?? undefined,
     };
 
     const data = await this.executeConnectionFlowHook({
       hook: 'identifyAccount',
       provider,
-      logicFunctionId,
+      logicFunctionId: logicFunction.id,
       workspaceId,
       payload,
     });
@@ -201,15 +217,18 @@ export class ConnectionProviderLifecycleHookService {
     provider,
     workspaceId,
     callbackUrl,
+    reconnectingConnection,
   }: {
     provider: Pick<
       CustomConnectionProvider,
       'id' | 'name' | 'applicationId' | 'customConfig'
     >;
     workspaceId: string;
-    callbackUrl: string;
-  }): Promise<string> {
-    const logicFunctionId = await this.resolveLogicFunctionIdOrThrow({
+  } & Pick<
+    AuthorizeConnectionPayload,
+    'callbackUrl' | 'reconnectingConnection'
+  >): Promise<string> {
+    const logicFunction = await this.resolveLogicFunctionOrThrow({
       hook: 'authorize',
       logicFunctionUniversalIdentifier:
         provider.customConfig.authorizeLogicFunctionUniversalIdentifier,
@@ -221,12 +240,13 @@ export class ConnectionProviderLifecycleHookService {
       connectionProviderId: provider.id,
       connectionProviderName: provider.name,
       callbackUrl,
+      ...(isDefined(reconnectingConnection) && { reconnectingConnection }),
     };
 
     const data = await this.executeConnectionFlowHook({
       hook: 'authorize',
       provider,
-      logicFunctionId,
+      logicFunctionId: logicFunction.id,
       workspaceId,
       payload,
     });
@@ -259,7 +279,7 @@ export class ConnectionProviderLifecycleHookService {
       'httpMethod' | 'queryStringParameters' | 'headers' | 'body' | 'rawBody'
     >;
   }): Promise<ParsedConnectedAccountFromCallback | null> {
-    const logicFunctionId = await this.resolveLogicFunctionIdOrThrow({
+    const logicFunction = await this.resolveLogicFunctionOrThrow({
       hook: 'callback',
       logicFunctionUniversalIdentifier:
         provider.customConfig.callbackLogicFunctionUniversalIdentifier,
@@ -276,7 +296,7 @@ export class ConnectionProviderLifecycleHookService {
     const data = await this.executeConnectionFlowHook({
       hook: 'callback',
       provider,
-      logicFunctionId,
+      logicFunctionId: logicFunction.id,
       workspaceId,
       payload,
     });
@@ -310,7 +330,7 @@ export class ConnectionProviderLifecycleHookService {
         id: connectionProviderId,
         workspaceId,
       });
-      const logicFunctionId = await this.resolveLogicFunctionId({
+      const logicFunction = await this.resolveLogicFunction({
         hook: 'onDisconnect',
         logicFunctionUniversalIdentifier:
           provider.onDisconnectLogicFunctionUniversalIdentifier,
@@ -318,15 +338,17 @@ export class ConnectionProviderLifecycleHookService {
         workspaceId,
       });
 
-      if (!isDefined(logicFunctionId)) {
+      if (!isDefined(logicFunction)) {
         return;
       }
 
       const executionResult = await this.logicFunctionExecutorService.execute({
-        logicFunctionId,
+        logicFunctionId: logicFunction.id,
         workspaceId,
         payload: this.buildPayload({ provider, connectedAccountId }),
+        authContext: buildSystemAuthContext(workspaceId),
         shouldEnforceUsageLimits: false,
+        shouldRefuseSuspendedWorkspace: false,
       });
 
       if (isDefined(executionResult.error)) {
@@ -336,6 +358,61 @@ export class ConnectionProviderLifecycleHookService {
         );
       }
     });
+  }
+
+  async runCheckConnection({
+    provider,
+    workspaceId,
+    connectedAccountId,
+    authContext,
+  }: {
+    provider: Pick<
+      ConnectionProviderEntity,
+      | 'id'
+      | 'name'
+      | 'applicationId'
+      | 'checkConnectionLogicFunctionUniversalIdentifier'
+    >;
+    workspaceId: string;
+    connectedAccountId: string;
+    authContext: WorkspaceAuthContext;
+  }): Promise<LogicFunctionExecuteResult['data'] | undefined> {
+    try {
+      const logicFunction = await this.resolveLogicFunction({
+        hook: 'checkConnection',
+        logicFunctionUniversalIdentifier:
+          provider.checkConnectionLogicFunctionUniversalIdentifier,
+        provider,
+        workspaceId,
+      });
+
+      if (!isDefined(logicFunction)) {
+        return undefined;
+      }
+
+      const payload: CheckConnectionPayload = {
+        connectionProviderId: provider.id,
+        connectionProviderName: provider.name,
+        connectedAccountId,
+      };
+
+      const executionResult = await this.logicFunctionExecutorService.execute({
+        logicFunctionId: logicFunction.id,
+        workspaceId,
+        payload,
+        authContext,
+      });
+
+      return isDefined(executionResult.error)
+        ? undefined
+        : executionResult.data;
+    } catch (error) {
+      this.exceptionHandlerService.captureExceptions([error], {
+        workspace: { id: workspaceId },
+      });
+
+      return undefined;
+    }
   }
 
   private async executeConnectionFlowHook({
@@ -358,9 +435,15 @@ export class ConnectionProviderLifecycleHookService {
       logicFunctionId,
       workspaceId,
       payload,
+      authContext: buildSystemAuthContext(workspaceId),
       shouldEnforceUsageLimits: true,
-      toException: (reason) =>
-        buildConnectionFlowHookFailedException({ hook, provider, reason }),
+      toException: ({ reason, thrownMessage }) =>
+        buildConnectionFlowHookFailedException({
+          hook,
+          provider,
+          reason,
+          appErrorMessage: thrownMessage,
+        }),
     });
   }
 
@@ -393,7 +476,7 @@ export class ConnectionProviderLifecycleHookService {
     };
   }
 
-  private async resolveLogicFunctionId({
+  private async resolveLogicFunction({
     logicFunctionUniversalIdentifier,
     ...logicFunctionLookup
   }: {
@@ -401,18 +484,18 @@ export class ConnectionProviderLifecycleHookService {
     logicFunctionUniversalIdentifier: string | null;
     provider: ConnectionLifecycleHookProvider;
     workspaceId: string;
-  }): Promise<string | undefined> {
+  }): Promise<FlatLogicFunction | undefined> {
     if (!isDefined(logicFunctionUniversalIdentifier)) {
       return undefined;
     }
 
-    return this.resolveLogicFunctionIdOrThrow({
+    return this.resolveLogicFunctionOrThrow({
       ...logicFunctionLookup,
       logicFunctionUniversalIdentifier,
     });
   }
 
-  private async resolveLogicFunctionIdOrThrow({
+  private async resolveLogicFunctionOrThrow({
     hook,
     logicFunctionUniversalIdentifier,
     provider,
@@ -422,7 +505,7 @@ export class ConnectionProviderLifecycleHookService {
     logicFunctionUniversalIdentifier: string;
     provider: Pick<ConnectionLifecycleHookProvider, 'id' | 'applicationId'>;
     workspaceId: string;
-  }): Promise<string> {
+  }): Promise<FlatLogicFunction> {
     const { flatLogicFunctionMaps } =
       await this.workspaceCacheService.getOrRecompute(workspaceId, [
         'flatLogicFunctionMaps',
@@ -441,6 +524,6 @@ export class ConnectionProviderLifecycleHookService {
       );
     }
 
-    return flatLogicFunction.id;
+    return flatLogicFunction;
   }
 }

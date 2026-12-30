@@ -23,6 +23,7 @@ export const queries = {
         description
         icon
         isActive
+        isUIEditable
         isNullable
         createdAt
         updatedAt
@@ -45,6 +46,7 @@ export const queries = {
         description
         icon
         isActive
+        isUIEditable
         isUnique
         isNullable
         createdAt
@@ -131,6 +133,7 @@ export const responseData = {
       email: 'test@example.com',
       canAccessFullAdminPanel: false,
       canImpersonate: false,
+      canDeleteUser: true,
       supportUserHash: null,
       onboardingStatus: 'completed',
       workspaceMember: {

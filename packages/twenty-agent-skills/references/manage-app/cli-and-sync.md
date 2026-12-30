@@ -45,13 +45,13 @@ If a validation command fails because of entity definitions, switch to `develop-
 
 ## Remotes
 
-A remote is a Twenty server that the app can sync or deploy to. Credentials are managed by the standalone CLI. Use `twenty auth login` and `twenty remote list`.
+A remote is a Twenty server that the app can sync or deploy to. Use `twenty remote list` to check existing remotes.
 
-Common commands:
+For [browser sign-in](../concepts/how-apps-work.md#browser-sign-in), run `twenty auth login` in an interactive terminal (TTY) and wait for login to succeed before syncing.
 
 ```bash
 # Add a remote interactively.
-twenty auth login
+twenty auth login --url <twenty-instance-url> --name dev
 
 # Connect to a local Twenty server.
 twenty auth login --url http://localhost:2020
@@ -66,7 +66,19 @@ twenty remote list
 twenty remote use <name>
 ```
 
-When the user says "prod", "production", or "workspace de prod", identify the target remote before syncing or deploying. If it is missing, add it with `--as production` or the user-provided name.
+If the server sits behind an authenticating proxy (Cloudflare Access, Google IAP, Pomerium, oauth2-proxy), commands fail with `PROXY_AUTH_REQUIRED`. Ask the user how the proxy authenticates. Never invent or echo credentials. Then save its headers on the remote:
+
+```bash
+# Short-lived per-user token: a command that prints "Name: value" lines, rerun when the proxy rejects it.
+twenty auth login --url <url> --proxy-header-command 'echo "cf-access-token: $(cloudflared access token -app=<url>)"'
+
+# Fixed service-token headers, repeatable.
+twenty auth login --url <url> --proxy-header "CF-Access-Client-Id: <id>" --proxy-header "CF-Access-Client-Secret: <secret>"
+```
+
+In CI, set `TWENTY_PROXY_HEADERS` (one `Name: value` per line) or `TWENTY_PROXY_HEADER_COMMAND` instead. Proxy headers are only sent to the remote's API URL and cannot replace `Authorization`.
+
+When the user says "prod", "production", or "workspace de prod", identify the target remote before syncing or deploying. If it is missing, add it with `--name production` or the user-provided name.
 
 ## Development Sync
 
@@ -85,6 +97,19 @@ Use JSON output to inspect structured errors from a bounded apply:
 ```bash
 twenty app apply --json
 ```
+
+## Installed Applications
+
+Alpha and prone to breaking changes. The workspace needs the `IS_INSTALLED_APPLICATIONS_AS_CODE_ENABLED` feature flag, which a server administrator turns on. Without it, pull writes no file and the server refuses declared applications.
+
+Only the workspace Custom application can list the other applications installed in its workspace, one `defineInstalledApplication({ universalIdentifier, name, version })` file each in `src/installed-applications`. `twenty app pull` writes them. `name` is a label, and `version` is an optional exact version, never a range.
+
+Plan and apply only check these files. They never install, upgrade or uninstall an application. When a declared application is missing or at another version, they stop with `INSTALLED_APPLICATIONS_MISMATCH`:
+
+- If the workspace is right, run `twenty app pull`. If the file of an uninstalled application is still there, delete it.
+- If the files are right, install or upgrade the application, then retry. Ask the user first.
+
+Never add these files to another application: the server refuses them.
 
 ## Troubleshooting
 
@@ -112,12 +137,15 @@ For remote or authentication issues:
 - Re-run `twenty auth login --url http://localhost:2020` for local app-dev servers.
 - Re-run `twenty auth login --url <url> --name <name>` for remote servers.
 - Avoid overwriting a production remote until the target URL is confirmed.
+- `PROXY_AUTH_REQUIRED` means a proxy in front of the server sent the request to its sign-in page; configure proxy headers as described under remotes. `PROXY_HEADERS_FAILED` means the proxy header command failed; have the user run it to sign in to the proxy again.
 
 For sync issues:
 
 - Prefer `twenty app apply --json` to get a bounded failure.
 - Check generated type or schema errors before editing app entities.
 - If the app depends on a changed data model, use `develop-app` to fix the entity definitions.
+- `twenty app apply` waits up to two minutes for the deferred operations its sync started (indexes, foreign keys, computed values). A `TIMEOUT` there means the app is applied and those operations are still running; `twenty app dev` does not wait.
+- `DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS` means a background data model operation is still running in the workspace; wait for it, then run the command again.
 
 ## Build, Deploy, Logs, And Exec
 
@@ -158,7 +186,28 @@ twenty app uninstall
 twenty app uninstall --yes
 ```
 
-Integration tests install and uninstall the app on their target server, so run them against the isolated test instance (`docker start twenty-app-dev-test`, port `2021`) rather than the dev instance — see `../develop-app/tests.md`.
+While a background data model operation is still running in the workspace, uninstall is refused before anything runs or is deleted (`DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS`); run it again once the operation finishes.
+
+Integration tests install and uninstall the app on their target server, so run them against the isolated test instance (`twenty local start --test`, port `2021`) rather than the dev instance — see `../develop-app/tests.md`.
+
+## Local development environment
+
+`twenty local start` runs a complete local Twenty instance, including web UI,
+API, worker and databases. Docker must be running with a local socket context.
+No app directory or saved remote is required. Login remains separate:
+`twenty auth login --url http://localhost:2020 --name local`.
+
+Use `local status`, `local logs` and `local stop` to inspect and stop it.
+`start [version]` preserves existing instances. New instances use the explicit
+version, the highest published match for `engines.twenty`, or `latest` when no
+range exists. `local upgrade [version]` replaces the image while preserving
+ports, data volumes and environment overrides. It rejects downgrades and images
+without a valid `APP_VERSION` before replacing the existing instance.
+
+Use `--test` consistently for the separate test instance on port `2021`.
+`local reset` deletes that selected instance and its data, and requires explicit
+approval; do not supply `--yes` without the user's authorization to delete it.
+Stopping an instance preserves data. None of these commands changes remotes.
 
 ## CI/CD
 

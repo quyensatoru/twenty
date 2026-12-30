@@ -13,6 +13,10 @@ import 'twenty-ui/style.css';
 import 'twenty-ui/theme-light.css';
 import 'twenty-ui/theme-dark.css';
 import './index.css';
+// Christmas: remove with the theme
+import { christmasLoadStyles } from '@/christmas/utils/christmasLoadStyles';
+// Salesfarce: remove with the theme
+import { salesfarceLoadStyles } from '@/salesfarce/utils/salesfarceLoadStyles';
 
 const renderApp = () => {
   const root = ReactDOM.createRoot(
@@ -22,4 +26,10 @@ const renderApp = () => {
   root.render(<App />);
 };
 
-hydrateMetadataStore().then(renderApp, renderApp);
+// Salesfarce: on removal, restore hydrateMetadataStore().then(renderApp, renderApp)
+// Christmas: on removal, drop christmasLoadStyles()
+void Promise.allSettled([
+  hydrateMetadataStore(),
+  salesfarceLoadStyles(),
+  christmasLoadStyles(),
+]).then(renderApp);

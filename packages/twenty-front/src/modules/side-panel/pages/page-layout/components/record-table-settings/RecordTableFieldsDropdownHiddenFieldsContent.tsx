@@ -6,15 +6,17 @@ import { useUpdateRecordField } from '@/object-record/record-field/hooks/useUpda
 import { useUpsertRecordField } from '@/object-record/record-field/hooks/useUpsertRecordField';
 import { currentRecordFieldsComponentState } from '@/object-record/record-field/states/currentRecordFieldsComponentState';
 import { type RecordField } from '@/object-record/record-field/types/RecordField';
+import { findCanonicalRecordField } from '@/object-record/record-field/utils/findCanonicalRecordField';
 import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
-import { t } from '@lingui/core/macro';
 import { isDefined } from 'twenty-shared/utils';
 import { LightIconButton } from 'twenty-ui/components/input';
-import { IconEye, useIcons } from 'twenty-ui/icon';
+import { IconEye } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { ListItem } from 'twenty-ui/primitives/navigation';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 import { sortByProperty } from '~/utils/array/sortByProperty';
+import { useLingui } from '@lingui/react/macro';
 
 type RecordTableFieldsDropdownHiddenFieldsContentProps = {
   objectMetadataId: string;
@@ -32,6 +34,7 @@ export const RecordTableFieldsDropdownHiddenFieldsContent = ({
   onFieldUpdated,
   onFieldCreated,
 }: RecordTableFieldsDropdownHiddenFieldsContentProps) => {
+  const { t } = useLingui();
   const { objectMetadataItem } = useObjectMetadataItemById({
     objectId: objectMetadataId,
   });
@@ -50,22 +53,30 @@ export const RecordTableFieldsDropdownHiddenFieldsContent = ({
     objectMetadataItem,
   });
 
-  const visibleFieldMetadataItemIds = currentRecordFields
-    .filter((recordField) => recordField.isVisible)
-    .map((recordField) => recordField.fieldMetadataItemId);
-
-  const hiddenFieldMetadataItems = activeFieldMetadataItems.filter(
-    (fieldMetadataItem) =>
-      !visibleFieldMetadataItemIds.includes(fieldMetadataItem.id),
+  const visibleRecordFields = currentRecordFields.filter(
+    (recordField) => recordField.isVisible,
   );
 
+  const hiddenFieldMetadataItems = activeFieldMetadataItems
+    .filter(
+      (fieldMetadataItem) =>
+        !isDefined(
+          findCanonicalRecordField({
+            recordFields: visibleRecordFields,
+            fieldMetadataItemId: fieldMetadataItem.id,
+          }),
+        ),
+    )
+    .toSorted(sortByProperty('label'));
+
   const handleShowField = (fieldMetadataId: string) => {
-    const existingRecordField = currentRecordFields.find(
-      (recordField) => recordField.fieldMetadataItemId === fieldMetadataId,
-    );
+    const existingRecordField = findCanonicalRecordField({
+      recordFields: currentRecordFields,
+      fieldMetadataItemId: fieldMetadataId,
+    });
 
     if (isDefined(existingRecordField)) {
-      updateRecordField(fieldMetadataId, { isVisible: true });
+      updateRecordField(existingRecordField.id, { isVisible: true });
       onFieldUpdated?.(existingRecordField.id, { isVisible: true });
       return;
     }
@@ -75,7 +86,7 @@ export const RecordTableFieldsDropdownHiddenFieldsContent = ({
         ?.position ?? 0;
 
     const newRecordField: RecordField = {
-      id: v4(),
+      id: v7(),
       fieldMetadataItemId: fieldMetadataId,
       size: 100,
       isVisible: true,

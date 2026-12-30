@@ -1,7 +1,8 @@
 import { t } from '@lingui/core/macro';
+import { isNonEmptyString } from '@sniptt/guards';
 import { ACCOUNT_TYPES } from 'twenty-shared/constants';
 import { z } from 'zod';
-import { type ConnectionParametersInput } from '~/generated-metadata/graphql';
+import { EmailConnectionSecurity } from '~/generated-metadata/graphql';
 
 import {
   isProtocolConfigured,
@@ -11,17 +12,17 @@ import {
 const getConnectionParametersSchema = () =>
   z
     .object({
-      host: z.string().default(''),
+      host: z.string().trim().default(''),
       port: z.int().nullable().default(null),
-      username: z.string().optional(),
+      username: z.string().trim().optional(),
       password: z.string().default(''),
       connectionSecurity: z
-        .enum(['NONE', 'STARTTLS', 'SSL_TLS'])
-        .default('SSL_TLS'),
+        .enum(EmailConnectionSecurity)
+        .default(EmailConnectionSecurity.SSL_TLS),
     })
     .refine(
       (data) => {
-        if (Boolean(data.host?.trim())) {
+        if (isNonEmptyString(data.host?.trim())) {
           return data.port && data.port > 0;
         }
         return true;
@@ -45,7 +46,7 @@ export const getConnectionImapSmtpCalDavSchema = () =>
     .refine(
       (data) => {
         return ACCOUNT_TYPES.some((protocol) =>
-          isProtocolConfigured(data[protocol] as ConnectionParametersInput),
+          isProtocolConfigured(data[protocol]),
         );
       },
       {
@@ -67,9 +68,7 @@ export const getConnectionImapSmtpCalDavUpdateSchema = () =>
     .refine(
       (data) => {
         return ACCOUNT_TYPES.some((protocol) =>
-          isProtocolConfiguredForUpdate(
-            data[protocol] as ConnectionParametersInput,
-          ),
+          isProtocolConfiguredForUpdate(data[protocol]),
         );
       },
       {

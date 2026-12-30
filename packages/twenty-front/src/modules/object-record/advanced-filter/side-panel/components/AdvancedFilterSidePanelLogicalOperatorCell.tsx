@@ -7,9 +7,10 @@ import { Select } from '@/ui/input/components/Select';
 import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
 
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { useContext } from 'react';
+import { isDefined } from 'twenty-shared/utils';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledText = styled.div`
   align-items: center;
@@ -34,7 +35,8 @@ export const AdvancedFilterSidePanelLogicalOperatorCell = ({
   index,
   recordFilterGroup,
 }: AdvancedFilterSidePanelLogicalOperatorCellProps) => {
-  const { readonly } = useContext(AdvancedFilterContext);
+  const { t } = useLingui();
+  const { readonly, hasLeadingFilterRules } = useContext(AdvancedFilterContext);
 
   const logicalOperatorOptions = ADVANCED_FILTER_LOGICAL_OPERATOR_OPTIONS.map(
     (option) => ({
@@ -47,10 +49,14 @@ export const AdvancedFilterSidePanelLogicalOperatorCell = ({
     (option) => option.value === recordFilterGroup.logicalOperator,
   )?.label;
 
+  const isAfterLeadingFilterRules =
+    hasLeadingFilterRules &&
+    !isDefined(recordFilterGroup.parentRecordFilterGroupId);
+
   return (
     <StyledContainer>
       {index === 0 ? (
-        <StyledText>{t`Where`}</StyledText>
+        <StyledText>{isAfterLeadingFilterRules ? t`And` : t`Where`}</StyledText>
       ) : index === 1 ? (
         readonly ? (
           <Select

@@ -20,6 +20,13 @@ const WEBHOOK_TOOL_NAMES = [
   'delete_webhook',
 ];
 
+// GraphQL refuses applications on role writes, and the tools follow the same access policy
+const ROLE_WRITE_TOOL_NAMES = [
+  'save_role',
+  'delete_role',
+  'assign_role_to_workspace_member',
+];
+
 const executeListWebhooksThroughMcp = (token: string) =>
   callMcpTool({
     toolName: 'execute_tool',
@@ -98,6 +105,29 @@ describe('Tool listings narrow to the delegated application role', () => {
     );
   });
 
+  describe('the role tools an application is offered', () => {
+    it('should list the roles but offer no role write to an application whose role holds ROLES', async () => {
+      const toolNames = await listDirectModeMcpToolNames({
+        token: delegatedApplications.flaggedApplicationToken,
+      });
+
+      expect(toolNames).toContain('list_roles');
+      expect(
+        toolNames.filter((toolName) =>
+          ROLE_WRITE_TOOL_NAMES.includes(toolName),
+        ),
+      ).toEqual([]);
+    });
+
+    it('should offer every role write to the admin session', async () => {
+      const toolNames = await listDirectModeMcpToolNames({
+        token: APPLE_JANE_ADMIN_ACCESS_TOKEN,
+      });
+
+      expect(toolNames).toEqual(expect.arrayContaining(ROLE_WRITE_TOOL_NAMES));
+    });
+  });
+
   describe('getToolIndex', () => {
     it.each(NARROWED_CATEGORIES)(
       'should list the settings-gated %s category for the admin session',
@@ -143,7 +173,7 @@ describe('Tool listings narrow to the delegated application role', () => {
       expect(result.isError).toBe(true);
       expect(JSON.parse(result.content[0].text)).toMatchObject({
         success: false,
-        message: 'Tool "list_webhooks" not found',
+        message: 'Tool "list_webhooks" needs the "Developers" permission',
       });
     });
   });

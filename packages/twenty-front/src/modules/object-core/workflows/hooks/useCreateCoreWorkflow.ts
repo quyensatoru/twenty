@@ -1,14 +1,16 @@
 import { useMutation } from '@apollo/client/react';
 import { t } from '@lingui/core/macro';
 import { useCallback, useState } from 'react';
-import { PermissionFlagType } from 'twenty-shared/constants';
+
 import { AppPath } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 import { CREATE_CORE_WORKFLOW } from '@/object-core/workflows/graphql/mutations/createCoreWorkflow';
 import { invalidateCoreWorkflowQueries } from '@/object-core/workflows/utils/invalidateCoreWorkflowQueries';
 import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
+import { newRecordTitleCellToOpenState } from '@/object-record/record-title-cell/states/newRecordTitleCellToOpenState';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 import { useToast } from 'twenty-ui/components/feedback';
 import {
   type CreateCoreWorkflowMutation,
@@ -16,12 +18,16 @@ import {
 } from '~/generated/graphql';
 import { useNavigateApp } from '~/hooks/useNavigateApp';
 import { logError } from '~/utils/logError';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 
 export const useCreateCoreWorkflow = () => {
   const apolloCoreClient = useApolloCoreClient();
 
   const canCreateCoreWorkflow = useHasPermissionFlag(
-    PermissionFlagType.WORKFLOWS,
+    PermissionFlagType.WORKFLOW_CREATE_PRIVATE,
+  );
+  const canCreatePublicCoreWorkflow = useHasPermissionFlag(
+    PermissionFlagType.WORKFLOW_CREATE,
   );
 
   const [createCoreWorkflowMutation] = useMutation<
@@ -32,6 +38,10 @@ export const useCreateCoreWorkflow = () => {
   const [isCreatingCoreWorkflow, setIsCreatingCoreWorkflow] = useState(false);
 
   const navigate = useNavigateApp();
+
+  const setNewRecordTitleCellToOpen = useSetAtomState(
+    newRecordTitleCellToOpenState,
+  );
 
   const { enqueueToast } = useToast();
 
@@ -46,7 +56,7 @@ export const useCreateCoreWorkflow = () => {
 
     try {
       const { data } = await createCoreWorkflowMutation({
-        variables: { input: {} },
+        variables: { input: { isPrivate: !canCreatePublicCoreWorkflow } },
       });
 
       coreWorkflowId = data?.createCoreWorkflow.id;
@@ -71,13 +81,19 @@ export const useCreateCoreWorkflow = () => {
       return;
     }
 
+    setNewRecordTitleCellToOpen({
+      recordId: coreWorkflowId,
+      fieldName: 'name',
+    });
     navigate(AppPath.WorkflowCoreShowPage, { coreWorkflowId });
     await invalidateCoreWorkflowQueries(apolloCoreClient);
   }, [
     canCreateCoreWorkflow,
+    canCreatePublicCoreWorkflow,
     apolloCoreClient,
     createCoreWorkflowMutation,
     navigate,
+    setNewRecordTitleCellToOpen,
     enqueueToast,
     isCreatingCoreWorkflow,
   ]);

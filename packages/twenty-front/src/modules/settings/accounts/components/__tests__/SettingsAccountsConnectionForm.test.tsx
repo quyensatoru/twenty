@@ -8,7 +8,8 @@ import { type AccountType } from 'twenty-shared/constants';
 
 import { SettingsAccountsConnectionForm } from '@/settings/accounts/components/SettingsAccountsConnectionForm';
 import { PASSWORD_MANAGER_IGNORE_ATTRIBUTES } from '@/ui/input/constants/PasswordManagerIgnoreAttributes';
-import { type ConnectionFormData } from '@/settings/accounts/hooks/useImapSmtpCaldavConnectionForm';
+import { type ConnectionFormData } from '@/settings/accounts/types/ConnectionFormData';
+import { type ConnectionFormValues } from '@/settings/accounts/types/ConnectionFormValues';
 
 type ConnectionFormWrapperProps = {
   existingProtocols?: AccountType[];
@@ -17,7 +18,16 @@ type ConnectionFormWrapperProps = {
 const ConnectionFormWrapper = ({
   existingProtocols,
 }: ConnectionFormWrapperProps) => {
-  const { control } = useForm<ConnectionFormData>();
+  const { control } = useForm<
+    ConnectionFormValues,
+    unknown,
+    ConnectionFormData
+  >({
+    defaultValues: {
+      IMAP: { host: '', port: 993 },
+      SMTP: { host: '', port: 587 },
+    },
+  });
 
   return (
     <SettingsAccountsConnectionForm
@@ -68,6 +78,28 @@ it('opts every credential field out of third-party password managers', () => {
     'CalDAV Password',
   ]) {
     expectPasswordManagersIgnored(screen.getByLabelText(label));
+  }
+});
+
+it('lets a custom port replace the default once every digit is deleted', async () => {
+  renderConnectionForm();
+
+  for (const [label, defaultPort] of [
+    ['IMAP Port', 993],
+    ['SMTP Port', 587],
+  ] as const) {
+    const portInput = screen.getByLabelText(label);
+
+    expect(portInput).toHaveValue(defaultPort);
+
+    await userEvent.clear(portInput);
+
+    expect(portInput).toHaveValue(null);
+    expect(portInput).toHaveAttribute('placeholder', String(defaultPort));
+
+    await userEvent.type(portInput, '465');
+
+    expect(portInput).toHaveValue(465);
   }
 });
 

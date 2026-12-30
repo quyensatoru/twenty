@@ -5,6 +5,7 @@ exports[`MCP agent tools (integration) should describe the agent tools to the mo
   {
     "description": "List the AI agents of the workspace with their prompt, model, role and triggers. System agents, such as those backing workflow AI steps, and archived agents are not included. Agents installed by an application are listed, but only that application can change them.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {},
       "type": "object",
     },
@@ -17,6 +18,7 @@ Before creating it, present the plan to the user (prompt, role, triggers) and ge
 Give the agent a role with the least access it needs (use list_roles to find one); without a role it cannot read or write records.
 Write the prompt as standing instructions for every run, and put what to do for a specific trigger in that trigger's instructions.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "description": {
           "description": "Optional short description",
@@ -51,6 +53,22 @@ Write the prompt as standing instructions for every run, and put what to do for 
             "anyOf": [
               {
                 "properties": {
+                  "conversation": {
+                    "description": "Where the runs of this trigger write. RUN (default): a new conversation each time it fires. TRIGGER: every run continues the same conversation, so the agent sees what it did on earlier firings.",
+                    "properties": {
+                      "scope": {
+                        "enum": [
+                          "RUN",
+                          "TRIGGER",
+                        ],
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "scope",
+                    ],
+                    "type": "object",
+                  },
                   "id": {
                     "description": "Id of an existing trigger, as returned by list_agents. Pass it to keep that trigger when updating; omit it for a new trigger.",
                     "format": "uuid",
@@ -78,13 +96,17 @@ Write the prompt as standing instructions for every run, and put what to do for 
                         "description": "When true, events fired close together are grouped into a single run.",
                         "type": "boolean",
                       },
+                      "condition": {
+                        "description": "Rule expression the record must meet for the trigger to fire, using the object's field names (e.g. "stage == 'CUSTOMER' and previous.stage != 'CUSTOMER'"). previous.<field> reads the value before an update. A relation to one record reads its target's fields, as in a validation rule (company.id, company.employees > 100); previous.<field> only covers the record's own fields.",
+                        "type": "string",
+                      },
                       "eventName": {
                         "description": "'<objectNameSingular>.<action>' where action is created, updated, deleted, destroyed, restored or upserted (e.g. 'opportunity.created'). Wildcards are not allowed.",
                         "pattern": "^[a-z][a-zA-Z0-9]*\\.(created|updated|deleted|destroyed|restored|upserted)$",
                         "type": "string",
                       },
                       "updatedFields": {
-                        "description": "Only for '.updated' events: field names that must change for the trigger to fire.",
+                        "description": "Only for '.updated' and '.upserted' events: field names that must change for the trigger to fire. A relation to one record is named by its id field (e.g. 'companyId').",
                         "items": {
                           "minLength": 1,
                           "type": "string",
@@ -110,6 +132,22 @@ Write the prompt as standing instructions for every run, and put what to do for 
               },
               {
                 "properties": {
+                  "conversation": {
+                    "description": "Where the runs of this trigger write. RUN (default): a new conversation each time it fires. TRIGGER: every run continues the same conversation, so the agent sees what it did on earlier firings.",
+                    "properties": {
+                      "scope": {
+                        "enum": [
+                          "RUN",
+                          "TRIGGER",
+                        ],
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "scope",
+                    ],
+                    "type": "object",
+                  },
                   "id": {
                     "description": "Id of an existing trigger, as returned by list_agents. Pass it to keep that trigger when updating; omit it for a new trigger.",
                     "format": "uuid",
@@ -174,6 +212,7 @@ Write the prompt as standing instructions for every run, and put what to do for 
 
 To pause an agent without deleting it, set isActive to false on its triggers. Confirm changes to the role or triggers with the user first.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "description": {
           "type": "string",
@@ -215,6 +254,22 @@ To pause an agent without deleting it, set isActive to false on its triggers. Co
             "anyOf": [
               {
                 "properties": {
+                  "conversation": {
+                    "description": "Where the runs of this trigger write. RUN (default): a new conversation each time it fires. TRIGGER: every run continues the same conversation, so the agent sees what it did on earlier firings.",
+                    "properties": {
+                      "scope": {
+                        "enum": [
+                          "RUN",
+                          "TRIGGER",
+                        ],
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "scope",
+                    ],
+                    "type": "object",
+                  },
                   "id": {
                     "description": "Id of an existing trigger, as returned by list_agents. Pass it to keep that trigger when updating; omit it for a new trigger.",
                     "format": "uuid",
@@ -242,13 +297,17 @@ To pause an agent without deleting it, set isActive to false on its triggers. Co
                         "description": "When true, events fired close together are grouped into a single run.",
                         "type": "boolean",
                       },
+                      "condition": {
+                        "description": "Rule expression the record must meet for the trigger to fire, using the object's field names (e.g. "stage == 'CUSTOMER' and previous.stage != 'CUSTOMER'"). previous.<field> reads the value before an update. A relation to one record reads its target's fields, as in a validation rule (company.id, company.employees > 100); previous.<field> only covers the record's own fields.",
+                        "type": "string",
+                      },
                       "eventName": {
                         "description": "'<objectNameSingular>.<action>' where action is created, updated, deleted, destroyed, restored or upserted (e.g. 'opportunity.created'). Wildcards are not allowed.",
                         "pattern": "^[a-z][a-zA-Z0-9]*\\.(created|updated|deleted|destroyed|restored|upserted)$",
                         "type": "string",
                       },
                       "updatedFields": {
-                        "description": "Only for '.updated' events: field names that must change for the trigger to fire.",
+                        "description": "Only for '.updated' and '.upserted' events: field names that must change for the trigger to fire. A relation to one record is named by its id field (e.g. 'companyId').",
                         "items": {
                           "minLength": 1,
                           "type": "string",
@@ -274,6 +333,22 @@ To pause an agent without deleting it, set isActive to false on its triggers. Co
               },
               {
                 "properties": {
+                  "conversation": {
+                    "description": "Where the runs of this trigger write. RUN (default): a new conversation each time it fires. TRIGGER: every run continues the same conversation, so the agent sees what it did on earlier firings.",
+                    "properties": {
+                      "scope": {
+                        "enum": [
+                          "RUN",
+                          "TRIGGER",
+                        ],
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "scope",
+                    ],
+                    "type": "object",
+                  },
                   "id": {
                     "description": "Id of an existing trigger, as returned by list_agents. Pass it to keep that trigger when updating; omit it for a new trigger.",
                     "format": "uuid",
@@ -335,6 +410,7 @@ To pause an agent without deleting it, set isActive to false on its triggers. Co
   {
     "description": "Delete an AI agent and its triggers, for example once it is no longer useful. Use list_agents first if you don't know the id.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "id": {
           "description": "Id of the agent to delete",
@@ -348,6 +424,30 @@ To pause an agent without deleting it, set isActive to false on its triggers. Co
       "type": "object",
     },
     "name": "delete_agent",
+  },
+  {
+    "description": "Run an AI agent of the workspace on a task and get its reply. The agent works in a conversation of its own, with the tools its role allows and never more access than you have. The run has real side effects: records can be created or updated and emails sent. A run still going when the call returns has status RUNNING or SUSPENDED and finishes on its own; its reply lands in the conversation the result names.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "agentId": {
+          "description": "The agent to run, as returned by list_agents.",
+          "format": "uuid",
+          "type": "string",
+        },
+        "input": {
+          "description": "What the agent should do, with everything it needs to know: it starts with no context from this conversation.",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "agentId",
+        "input",
+      ],
+      "type": "object",
+    },
+    "name": "run_agent",
   },
 ]
 `;

@@ -1,6 +1,4 @@
 import { type CombinedGraphQLErrors } from '@apollo/client/errors';
-import { t } from '@lingui/core/macro';
-
 import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { classifyMetadataError } from '@/metadata-error-handler/utils/classifyMetadataError';
 import {
@@ -9,8 +7,10 @@ import {
 } from 'twenty-shared/metadata';
 import { CrudOperationType } from 'twenty-shared/types';
 import { useToast } from 'twenty-ui/components/feedback';
+import { useLingui } from '@lingui/react/macro';
 
 export const useMetadataErrorHandler = () => {
+  const { t } = useLingui();
   const { enqueueToast } = useToast();
 
   const TRANSLATED_OPERATION_TYPE = {
@@ -32,6 +32,7 @@ export const useMetadataErrorHandler = () => {
     index: t`index`,
     logicFunction: t`logic function`,
     rolePermissionFlag: t`role permission flag`,
+    roleApplication: t`role app`,
     permissionFlag: t`permission flag`,
     objectPermission: t`object permission`,
     fieldPermission: t`field permission`,
@@ -41,9 +42,12 @@ export const useMetadataErrorHandler = () => {
     skill: t`skill`,
     pageLayout: t`page layout`,
     pageLayoutTab: t`page layout tab`,
+    pageLayoutFilter: t`page layout filter`,
+    pageLayoutFilterBinding: t`page layout filter binding`,
     pageLayoutWidget: t`page layout widget`,
     rowLevelPermissionPredicate: t`row level permission predicate`,
     rowLevelPermissionPredicateGroup: t`row level permission predicate group`,
+    rowLevelPermissionRule: t`row level permission rule`,
     viewFilterGroup: t`view filter group`,
     commandMenuItem: t`command menu item`,
     frontComponent: t`front component`,
@@ -54,9 +58,13 @@ export const useMetadataErrorHandler = () => {
     applicationVariable: t`application variable`,
     connectionProvider: t`connection provider`,
     messagingProvider: t`messaging provider`,
+    eventMetadata: t`event`,
+    trigger: t`trigger`,
     searchFieldMetadata: t`search field metadata`,
     timelineActivityType: t`timeline activity type`,
     settingsMenuItem: t`settings menu item`,
+    fieldMetadataOption: t`field option`,
+    relatedRecordPath: t`related record path`,
     validationRule: t`validation rule`,
     workflow: t`workflow`,
     workflowVersion: t`workflow version`,

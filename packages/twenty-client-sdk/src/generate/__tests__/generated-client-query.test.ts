@@ -117,13 +117,14 @@ const inputs = [
   });
 
   it('builds a GraphQL query from a selection and returns parsed data', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-      jsonResponse({ data: { person: { id: '1', name: 'Ada' } } }),
+    const fetchMock = vi.fn<typeof globalThis.fetch>(
+      async (_url: RequestInfo | URL, _init?: RequestInit) =>
+        jsonResponse({ data: { person: { id: '1', name: 'Ada' } } }),
     );
 
     const client = createClient({
       url: 'https://example.test/graphql',
-      fetch: fetchMock as unknown as typeof globalThis.fetch,
+      fetch: fetchMock,
     });
 
     const result = await client.query({
@@ -146,13 +147,14 @@ const inputs = [
   });
 
   it('builds a mutation operation', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-      jsonResponse({ data: { createPerson: { id: '2', name: 'Lin' } } }),
+    const fetchMock = vi.fn<typeof globalThis.fetch>(
+      async (_url: RequestInfo | URL, _init?: RequestInit) =>
+        jsonResponse({ data: { createPerson: { id: '2', name: 'Lin' } } }),
     );
 
     const client = createClient({
       url: 'https://example.test/graphql',
-      fetch: fetchMock as unknown as typeof globalThis.fetch,
+      fetch: fetchMock,
     });
 
     const result = await client.mutation({
@@ -163,6 +165,25 @@ const inputs = [
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(body.query).toMatch(/mutation/);
     expect(body.query).toMatch(/createPerson/);
+  });
+
+  it('declares an input object variable with its type name', async () => {
+    const fetchMock = vi.fn<typeof globalThis.fetch>(async () =>
+      jsonResponse({ data: { createCallRecording: '1' } }),
+    );
+    const client = createClient({
+      url: 'https://example.test/graphql',
+      fetch: fetchMock,
+    });
+    const data = { transcript: 'Hello' };
+
+    await client.mutation({ createCallRecording: { __args: { data } } });
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      query:
+        'mutation ($v1:CallRecordingCreateInput!){createCallRecording(data:$v1)}',
+      variables: { v1: data },
+    });
   });
 
   it('preserves JSON array payloads', async () => {
@@ -184,13 +205,13 @@ const inputs = [
   });
 
   it('throws when the API responds with GraphQL errors', async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof globalThis.fetch>(async () =>
       jsonResponse({ errors: [{ message: 'Not authorized' }], data: null }),
     );
 
     const client = createClient({
       url: 'https://example.test/graphql',
-      fetch: fetchMock as unknown as typeof globalThis.fetch,
+      fetch: fetchMock,
     });
 
     await expect(
@@ -199,13 +220,13 @@ const inputs = [
   });
 
   it('rejects (does not hang) when a batched request fails', async () => {
-    const fetchMock = vi.fn(async () => {
+    const fetchMock = vi.fn<typeof globalThis.fetch>(async () => {
       throw new Error('network down');
     });
 
     const client = createClient({
       url: 'https://example.test/graphql',
-      fetch: fetchMock as unknown as typeof globalThis.fetch,
+      fetch: fetchMock,
       // batch is the path where the runtime previously swallowed fetch errors,
       // leaving the caller's promise unsettled.
       batch: true,

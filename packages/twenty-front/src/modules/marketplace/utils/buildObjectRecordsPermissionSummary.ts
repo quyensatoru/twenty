@@ -2,7 +2,12 @@ import { type PermissionSummaryItem } from '@/marketplace/types/PermissionSummar
 import { type RecordAccess } from '@/marketplace/types/RecordAccess';
 import { getRecordAccessLabel } from '@/marketplace/utils/getRecordAccessLabel';
 import { plural } from '@lingui/core/macro';
-import { type RoleManifest } from 'twenty-shared/application';
+import { type PermissionSummaryRole } from '@/marketplace/types/PermissionSummaryRole';
+import {
+  getEffectiveObjectGrants,
+  type RecordsPermissions,
+  resolveEffectiveGrants,
+} from 'twenty-shared/application';
 import { isDefined } from 'twenty-shared/utils';
 import { IconAddressBook } from 'twenty-ui/icon';
 
@@ -14,34 +19,50 @@ type ObjectPermissionGroup = {
 const getRecordAccessKey = ({ canRead, canWrite, canDelete }: RecordAccess) =>
   `${canRead ? 'read' : ''}-${canWrite ? 'write' : ''}-${canDelete ? 'delete' : ''}`;
 
-const getAccessBeyondRole = ({
-  objectPermission,
-  roleAccess,
-}: {
-  objectPermission: NonNullable<RoleManifest['objectPermissions']>[number];
-  roleAccess: RecordAccess;
-}): RecordAccess => ({
-  canRead:
-    (objectPermission.canReadObjectRecords ?? false) && !roleAccess.canRead,
-  canWrite:
-    (objectPermission.canUpdateObjectRecords ?? false) && !roleAccess.canWrite,
-  canDelete:
-    ((objectPermission.canSoftDeleteObjectRecords ?? false) ||
-      (objectPermission.canDestroyObjectRecords ?? false)) &&
-    !roleAccess.canDelete,
-});
+type AllRecordsPermissions = Pick<
+  RecordsPermissions,
+  | 'canReadAllRecords'
+  | 'canCreateAllRecords'
+  | 'canUpdateAllRecords'
+  | 'canSoftDeleteAllRecords'
+  | 'canDestroyAllRecords'
+>;
 
-const groupObjectPermissionsByAccess = ({
-  defaultRole,
-  roleAccess,
+const getAccessBeyondAllRecords = ({
+  objectRecordsPermissions,
+  allRecordsPermissions,
 }: {
-  defaultRole: RoleManifest;
-  roleAccess: RecordAccess;
-}): ObjectPermissionGroup[] => {
+  objectRecordsPermissions: AllRecordsPermissions;
+  allRecordsPermissions: AllRecordsPermissions;
+}): RecordAccess => {
+  const isAdded = (permission: keyof AllRecordsPermissions) =>
+    objectRecordsPermissions[permission] && !allRecordsPermissions[permission];
+
+  return {
+    canRead: isAdded('canReadAllRecords'),
+    canWrite: isAdded('canUpdateAllRecords') || isAdded('canCreateAllRecords'),
+    canDelete:
+      isAdded('canSoftDeleteAllRecords') || isAdded('canDestroyAllRecords'),
+  };
+};
+
+const groupObjectPermissionsByAccess = (
+  defaultRole: PermissionSummaryRole,
+): ObjectPermissionGroup[] => {
   const groupsByAccessKey = new Map<string, ObjectPermissionGroup>();
+  const effectiveGrants = resolveEffectiveGrants({ grants: defaultRole });
 
-  for (const objectPermission of defaultRole.objectPermissions ?? []) {
-    const access = getAccessBeyondRole({ objectPermission, roleAccess });
+  for (const objectUniversalIdentifier of Object.keys(
+    effectiveGrants.objectGrantsByUniversalIdentifier,
+  )) {
+    const { reachableRecordsPermissions } = getEffectiveObjectGrants({
+      effectiveGrants,
+      objectUniversalIdentifier,
+    });
+    const access = getAccessBeyondAllRecords({
+      objectRecordsPermissions: reachableRecordsPermissions,
+      allRecordsPermissions: effectiveGrants.recordsPermissions,
+    });
 
     if (!access.canRead && !access.canWrite && !access.canDelete) {
       continue;
@@ -53,16 +74,7 @@ const groupObjectPermissionsByAccess = ({
       objectUniversalIdentifiers: [],
     };
 
-    if (
-      !group.objectUniversalIdentifiers.includes(
-        objectPermission.objectUniversalIdentifier,
-      )
-    ) {
-      group.objectUniversalIdentifiers.push(
-        objectPermission.objectUniversalIdentifier,
-      );
-    }
-
+    group.objectUniversalIdentifiers.push(objectUniversalIdentifier);
     groupsByAccessKey.set(accessKey, group);
   }
 
@@ -71,14 +83,12 @@ const groupObjectPermissionsByAccess = ({
 
 export const buildObjectRecordsPermissionSummary = ({
   defaultRole,
-  roleAccess,
   objectLabelsByUniversalIdentifier,
 }: {
-  defaultRole: RoleManifest;
-  roleAccess: RecordAccess;
+  defaultRole: PermissionSummaryRole;
   objectLabelsByUniversalIdentifier: Record<string, string>;
 }): PermissionSummaryItem[] =>
-  groupObjectPermissionsByAccess({ defaultRole, roleAccess }).flatMap(
+  groupObjectPermissionsByAccess(defaultRole).flatMap(
     ({ access, objectUniversalIdentifiers }) => {
       const label = getRecordAccessLabel({
         access,

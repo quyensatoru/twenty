@@ -28,7 +28,6 @@ export const getTriggerDefaultDefinition = ({
 
   const baseTriggerDefinition = {
     name: defaultLabel,
-    position: { x: 0, y: 0 },
   };
 
   switch (type) {
@@ -77,6 +76,13 @@ export const getTriggerDefaultDefinition = ({
           authentication: null,
         },
       };
+    }
+    case 'APP_EVENT': {
+      throw new Error(
+        doNotTranslate(
+          'App event triggers are built from the selected event, not from a default',
+        ),
+      );
     }
     default: {
       return assertUnreachable(type, `Unknown type: ${type}`);

@@ -44,7 +44,9 @@ const StyledDropdownFallbackAnchor = styled.div`
 
 const StyledClickableComponent = styled.div<{
   width?: Width;
+  isClickDisabled: boolean;
 }>`
+  cursor: ${({ isClickDisabled }) => (isClickDisabled ? 'inherit' : 'pointer')};
   height: fit-content;
   width: ${({ width }) => width ?? 'auto'};
 `;
@@ -191,7 +193,9 @@ export const Dropdown = ({
 
   const handleClickableComponentClick = useCallback(
     async (event: MouseEvent) => {
-      if (disableClickForClickableComponent) return;
+      if (disableClickForClickableComponent) {
+        return;
+      }
       event.stopPropagation();
       event.preventDefault();
 
@@ -229,6 +233,7 @@ export const Dropdown = ({
           aria-haspopup={hasInteractiveClickableComponent || undefined}
           role={clickableComponentRole}
           width={clickableComponentWidth}
+          isClickDisabled={disableClickForClickableComponent}
         >
           {clickableComponent}
         </StyledClickableComponent>

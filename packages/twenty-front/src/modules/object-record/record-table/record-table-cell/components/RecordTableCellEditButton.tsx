@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro';
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
 import { useGetButtonIcon } from '@/object-record/record-field/ui/hooks/useGetButtonIcon';
 import { useIsFieldInputOnly } from '@/object-record/record-field/ui/hooks/useIsFieldInputOnly';
 
@@ -7,11 +7,14 @@ import { RecordTableCellButtons } from '@/object-record/record-table/record-tabl
 import { useGetSecondaryFieldButton } from '@/object-record/record-field/ui/hooks/useGetSecondaryFieldButton';
 import { useOpenRecordTableCellFromCell } from '@/object-record/record-table/record-table-cell/hooks/useOpenRecordTableCellFromCell';
 import { useContext } from 'react';
-import { isDefined } from 'twenty-shared/utils';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 import { IconArrowUpRight, IconPencil } from 'twenty-ui/icon';
+import { useLingui } from '@lingui/react/macro';
 
 export const RecordTableCellEditButton = () => {
+  const { t } = useLingui();
   const { columnIndex } = useContext(RecordTableCellContext);
+  const { isRecordFieldReadOnly } = useContext(FieldContext);
   const { openTableCell } = useOpenRecordTableCellFromCell();
   const isFieldInputOnly = useIsFieldInputOnly();
   const isFirstColumn = columnIndex === 0;
@@ -33,16 +36,24 @@ export const RecordTableCellEditButton = () => {
     }
   };
 
-  return (
-    <RecordTableCellButtons
-      buttons={[
-        ...secondaryButton,
-        {
-          onClick: handleMainButtonClick,
-          Icon: mainButtonIcon,
-          ariaLabel: isFirstColumn ? t`Open record` : t`Edit field`,
-        },
-      ]}
-    />
-  );
+  const showMainButton = !isRecordFieldReadOnly || isFirstColumn;
+
+  const buttons = [
+    ...secondaryButton,
+    ...(showMainButton
+      ? [
+          {
+            onClick: handleMainButtonClick,
+            Icon: mainButtonIcon,
+            ariaLabel: isFirstColumn ? t`Open record` : t`Edit field`,
+          },
+        ]
+      : []),
+  ];
+
+  if (!isNonEmptyArray(buttons)) {
+    return null;
+  }
+
+  return <RecordTableCellButtons buttons={buttons} />;
 };

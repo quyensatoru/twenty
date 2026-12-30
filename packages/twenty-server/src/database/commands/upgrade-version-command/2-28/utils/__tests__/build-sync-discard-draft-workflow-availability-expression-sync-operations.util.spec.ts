@@ -18,7 +18,7 @@ const DISCARD_DRAFT_WORKFLOW_DEFINITION =
 // Independent literal so a regression in the standard definition is caught here
 // rather than silently accepted by asserting the value against itself.
 const EXPECTED_DISCARD_DRAFT_WORKFLOW_AVAILABILITY_EXPRESSION =
-  'every(selectedRecords, "lastPublishedVersionId") and everyEquals(selectedRecords, "currentVersion.status", "DRAFT") and noneDefined(selectedRecords, "deletedAt")';
+  'every(selectedRecords, "lastPublishedVersionId") and everyEquals(selectedRecords, "currentVersion.status", "DRAFT") and noneDefined(selectedRecords, "deletedAt") and noneEquals(selectedRecords, "recordPermissions.canUpdate", false)';
 
 const buildFlatCommandMenuItemMaps = (
   flatCommandMenuItems: FlatCommandMenuItem[],
@@ -61,6 +61,8 @@ const buildDiscardDraftWorkflowCommandMenuItem = ({
   availabilityType: DISCARD_DRAFT_WORKFLOW_DEFINITION.availabilityType,
   conditionalAvailabilityExpression,
   conditionalPinnedExpression: null,
+  conditionalAvailability: null,
+  conditionalPinned: null,
   frontComponentId: null,
   frontComponentUniversalIdentifier: null,
   engineComponentKey: DISCARD_DRAFT_WORKFLOW_DEFINITION.engineComponentKey,
@@ -68,6 +70,7 @@ const buildDiscardDraftWorkflowCommandMenuItem = ({
   hotKeys: null,
   workflowVersionId: null,
   coreWorkflowVersionId: null,
+  availabilityNativePageKey: null,
   availabilityObjectMetadataId: 'workflow-object-metadata-id',
   availabilityObjectMetadataUniversalIdentifier:
     DISCARD_DRAFT_WORKFLOW_DEFINITION.availabilityObjectMetadataUniversalIdentifier,

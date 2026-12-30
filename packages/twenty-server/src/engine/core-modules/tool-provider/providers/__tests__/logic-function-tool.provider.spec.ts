@@ -1,173 +1,188 @@
-import { ApplicationRegistrationSourceType } from 'src/engine/core-modules/application/application-registration/enums/application-registration-source-type.enum';
-import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
+import { isDefined } from 'twenty-shared/utils';
+
+import { Test } from '@nestjs/testing';
+
+import { ToolCategory } from 'twenty-shared/ai';
+
+import { type AccessLimit } from 'src/engine/core-modules/auth/types/access-limit.schema';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { LogicFunctionExecutorService } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
+import { LogicFunctionPermissionService } from 'src/engine/core-modules/logic-function/logic-function-permission/logic-function-permission.service';
 import { LogicFunctionToolProvider } from 'src/engine/core-modules/tool-provider/providers/logic-function-tool.provider';
-import { type ToolIndexEntry } from 'src/engine/core-modules/tool-provider/types/tool-index-entry.type';
-import { createEmptyFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/constant/create-empty-flat-entity-maps.constant';
-import { type WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
-import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
-import { type FlatFrontComponent } from 'src/engine/metadata-modules/flat-front-component/types/flat-front-component.type';
-import { type FlatLogicFunction } from 'src/engine/metadata-modules/logic-function/types/flat-logic-function.type';
+import { type ToolContext } from 'src/engine/core-modules/tool-provider/types/tool-context.type';
+import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 
-const workspaceId = 'workspace-id';
-const roleId = 'role-id';
+const WORKSPACE_ID = 'workspace-id';
+const WORKSPACE_CUSTOM_APPLICATION_ID = 'workspace-custom-application-id';
 
-const FRONT_COMPONENT_UNIVERSAL_IDENTIFIER = 'invoice-preview-component';
-const FRONT_COMPONENT_ID = 'front-component-id';
+const buildFlatLogicFunction = ({
+  name,
+  requiredPermissionFlagUniversalIdentifiers,
+}: {
+  name: string;
+  requiredPermissionFlagUniversalIdentifiers: string[] | null;
+}) => ({
+  id: `${name}-id`,
+  universalIdentifier: `${name}-universal-identifier`,
+  name,
+  description: null,
+  applicationId: 'exa-application-id',
+  deletedAt: null,
+  toolTriggerSettings: {},
+  requiredPermissionFlagUniversalIdentifiers,
+});
 
-const createFlatLogicFunction = (
-  overrides: Partial<FlatLogicFunction> & Pick<FlatLogicFunction, 'name'>,
-) =>
-  ({
-    id: `${overrides.name}-id`,
-    universalIdentifier: overrides.name,
-    description: null,
-    deletedAt: null,
-    toolTriggerSettings: {},
-    ...overrides,
-  }) as FlatLogicFunction;
+const FLAT_LOGIC_FUNCTIONS = [
+  buildFlatLogicFunction({
+    name: 'exa_web_search',
+    requiredPermissionFlagUniversalIdentifiers: ['exa-flag'],
+  }),
+  buildFlatLogicFunction({
+    name: 'unflagged_lookup',
+    requiredPermissionFlagUniversalIdentifiers: null,
+  }),
+];
 
-const generateDescriptors = async (
-  logicFunctions: FlatLogicFunction[],
-  application?: FlatApplication,
+type AccessDenial =
+  | { type: 'applicationNotAuthorized'; applicationName: string }
+  | { type: 'permissionFlagsNotGranted'; permissionFlagLabels: string[] };
+
+const buildProvider = async (
+  findAccessDenial: (flatLogicFunction: {
+    name: string;
+  }) => AccessDenial | undefined = () => undefined,
 ) => {
-  const flatLogicFunctionMaps =
-    createEmptyFlatEntityMaps() as FlatEntityMaps<FlatLogicFunction>;
+  const testingModule = await Test.createTestingModule({
+    providers: [
+      LogicFunctionToolProvider,
+      { provide: LogicFunctionExecutorService, useValue: {} },
+      {
+        provide: LogicFunctionPermissionService,
+        useValue: {
+          findInvokableLogicFunctions: jest.fn(
+            async ({
+              flatLogicFunctions,
+            }: {
+              flatLogicFunctions: { name: string }[];
+            }) =>
+              flatLogicFunctions.filter(
+                (flatLogicFunction) =>
+                  !isDefined(findAccessDenial(flatLogicFunction)),
+              ),
+          ),
+        },
+      },
+      {
+        provide: WorkspaceManyOrAllFlatEntityMapsCacheService,
+        useValue: {
+          getOrRecomputeManyOrAllFlatEntityMaps: async () => ({
+            flatLogicFunctionMaps: {
+              byUniversalIdentifier: Object.fromEntries(
+                FLAT_LOGIC_FUNCTIONS.map((flatLogicFunction) => [
+                  flatLogicFunction.universalIdentifier,
+                  flatLogicFunction,
+                ]),
+              ),
+            },
+            flatObjectMetadataMaps: { byUniversalIdentifier: {} },
+            flatFrontComponentMaps: { byUniversalIdentifier: {} },
+          }),
+        },
+      },
+    ],
+  }).compile();
 
-  for (const logicFunction of logicFunctions) {
-    flatLogicFunctionMaps.byUniversalIdentifier[
-      logicFunction.universalIdentifier
-    ] = logicFunction;
-    flatLogicFunctionMaps.universalIdentifierById[logicFunction.id] =
-      logicFunction.universalIdentifier;
-  }
-
-  const flatFrontComponentMaps =
-    createEmptyFlatEntityMaps() as FlatEntityMaps<FlatFrontComponent>;
-
-  flatFrontComponentMaps.byUniversalIdentifier[
-    FRONT_COMPONENT_UNIVERSAL_IDENTIFIER
-  ] = {
-    id: FRONT_COMPONENT_ID,
-    universalIdentifier: FRONT_COMPONENT_UNIVERSAL_IDENTIFIER,
-  } as FlatFrontComponent;
-  flatFrontComponentMaps.universalIdentifierById[FRONT_COMPONENT_ID] =
-    FRONT_COMPONENT_UNIVERSAL_IDENTIFIER;
-
-  const flatEntityMapsCacheService = {
-    getOrRecomputeManyOrAllFlatEntityMaps: jest.fn().mockResolvedValue({
-      flatLogicFunctionMaps,
-      flatObjectMetadataMaps: createEmptyFlatEntityMaps(),
-      flatFrontComponentMaps,
-    }),
-  } as unknown as WorkspaceManyOrAllFlatEntityMapsCacheService;
-
-  const provider = new LogicFunctionToolProvider(flatEntityMapsCacheService);
-
-  return (await provider.generateDescriptors(
-    {
-      workspaceId,
-      rolePermissionConfig: { intersectionOf: { userWorkspaceRoleId: roleId } },
-      application,
-    },
-    { includeSchemas: false },
-  )) as ToolIndexEntry[];
+  return testingModule.get(LogicFunctionToolProvider);
 };
 
+const buildContext = (overrides: Partial<ToolContext> = {}): ToolContext => ({
+  workspaceId: WORKSPACE_ID,
+  authContext: {
+    type: 'user',
+    workspace: {
+      id: WORKSPACE_ID,
+      workspaceCustomApplicationId: WORKSPACE_CUSTOM_APPLICATION_ID,
+    },
+  } as unknown as WorkspaceAuthContext,
+  ...overrides,
+});
+
+const getToolLabels = async (
+  provider: LogicFunctionToolProvider,
+  context: ToolContext,
+) =>
+  (await provider.generateDescriptors(context, { includeSchemas: false }))
+    .map(({ label }) => label)
+    .sort();
+
 describe('LogicFunctionToolProvider', () => {
-  it('should resolve the declared front component to the id the chat renders', async () => {
-    const [descriptor] = await generateDescriptors([
-      createFlatLogicFunction({
-        name: 'generate-invoice',
-        toolTriggerSettings: {
-          frontComponentUniversalIdentifier:
-            FRONT_COMPONENT_UNIVERSAL_IDENTIFIER,
-        },
-      }),
-    ]);
+  it('offers a member every app tool their role allows', async () => {
+    const provider = await buildProvider();
 
-    expect(descriptor.name).toBe('app_generate_invoice');
-    expect(descriptor.frontComponentId).toBe(FRONT_COMPONENT_ID);
-  });
-
-  it('should leave the front component unset when the app declares none', async () => {
-    const [descriptor] = await generateDescriptors([
-      createFlatLogicFunction({ name: 'generate-invoice' }),
-    ]);
-
-    expect(descriptor.frontComponentId).toBeUndefined();
-  });
-
-  it('should leave the front component unset when the declared identifier matches nothing', async () => {
-    const [descriptor] = await generateDescriptors([
-      createFlatLogicFunction({
-        name: 'generate-invoice',
-        toolTriggerSettings: {
-          frontComponentUniversalIdentifier: 'component-that-does-not-exist',
-        },
-      }),
-    ]);
-
-    expect(descriptor.frontComponentId).toBeUndefined();
-  });
-
-  it('should skip logic functions that are not exposed as tools', async () => {
-    const descriptors = await generateDescriptors([
-      createFlatLogicFunction({
-        name: 'internal-helper',
-        toolTriggerSettings: null,
-      }),
-    ]);
-
-    expect(descriptors).toEqual([]);
-  });
-
-  it('should only expose the calling application tools to an application token', async () => {
-    const logicFunctions = [
-      createFlatLogicFunction({
-        name: 'own-tool',
-        applicationId: 'calling-application-id',
-      }),
-      createFlatLogicFunction({
-        name: 'other-tool',
-        applicationId: 'other-application-id',
-      }),
-    ];
-
-    const sessionDescriptors = await generateDescriptors(logicFunctions);
-    const applicationDescriptors = await generateDescriptors(logicFunctions, {
-      id: 'calling-application-id',
-    } as FlatApplication);
-
-    expect(sessionDescriptors.map(({ name }) => name)).toEqual([
-      'app_own_tool',
-      'app_other_tool',
-    ]);
-    expect(applicationDescriptors.map(({ name }) => name)).toEqual([
-      'app_own_tool',
+    await expect(getToolLabels(provider, buildContext())).resolves.toEqual([
+      'exa_web_search',
+      'unflagged_lookup',
     ]);
   });
 
-  it('should expose every application tool to an OAuth-only client', async () => {
-    const descriptors = await generateDescriptors(
-      [
-        createFlatLogicFunction({
-          name: 'first-tool',
-          applicationId: 'first-application-id',
-        }),
-        createFlatLogicFunction({
-          name: 'second-tool',
-          applicationId: 'second-application-id',
-        }),
-      ],
-      {
-        id: 'mcp-client-application-id',
-        sourceType: ApplicationRegistrationSourceType.OAUTH_ONLY,
-      } as FlatApplication,
+  it('hides a tool whose required flag the caller lacks', async () => {
+    const provider = await buildProvider(({ name }) =>
+      name === 'exa_web_search'
+        ? {
+            type: 'permissionFlagsNotGranted',
+            permissionFlagLabels: ['Use Exa'],
+          }
+        : undefined,
     );
 
-    expect(descriptors.map(({ name }) => name)).toEqual([
-      'app_first_tool',
-      'app_second_tool',
+    await expect(getToolLabels(provider, buildContext())).resolves.toEqual([
+      'unflagged_lookup',
     ]);
+  });
+
+  it('hides every tool of an application the caller is not authorized for', async () => {
+    const provider = await buildProvider(() => ({
+      type: 'applicationNotAuthorized',
+      applicationName: 'Exa',
+    }));
+
+    await expect(getToolLabels(provider, buildContext())).resolves.toEqual([]);
+  });
+
+  it('runs the function as the caller, whose auth context carries its limits', async () => {
+    const limits: AccessLimit[] = [
+      { type: 'agent', agentId: 'inherited-agent-id' },
+    ];
+    const authContext = { type: 'user', limits } as WorkspaceAuthContext;
+    const execute = jest.fn().mockResolvedValue({ data: { done: true } });
+
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        LogicFunctionToolProvider,
+        { provide: LogicFunctionExecutorService, useValue: { execute } },
+        { provide: LogicFunctionPermissionService, useValue: {} },
+        { provide: WorkspaceManyOrAllFlatEntityMapsCacheService, useValue: {} },
+      ],
+    }).compile();
+
+    const output = await testingModule.get(LogicFunctionToolProvider).execute({
+      descriptor: {
+        name: 'enrich',
+        label: 'enrich',
+        description: 'Enrich a company',
+        category: ToolCategory.LOGIC_FUNCTION,
+        executionRef: {
+          kind: 'logic_function',
+          logicFunctionId: 'logic-function-id',
+        },
+      },
+      args: {},
+      context: { workspaceId: WORKSPACE_ID, authContext },
+    });
+
+    expect(output.success).toBe(true);
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ authContext }),
+    );
   });
 });

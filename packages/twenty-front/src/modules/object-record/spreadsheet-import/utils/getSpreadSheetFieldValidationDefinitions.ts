@@ -11,6 +11,7 @@ import {
   getCountryCodesForCallingCode,
   isDefined,
   isValidCountryCode,
+  isPlainObject,
   isValidUuid,
 } from 'twenty-shared/utils';
 import { type FieldLinksVariant } from 'twenty-shared/types';
@@ -35,16 +36,56 @@ const isValidPhoneNumber = (value: string) => {
   }
 };
 
+const getCategoryValidationDefinition = ({
+  fieldName,
+  categoryValues,
+  getImportedCategories,
+}: {
+  fieldName: string;
+  categoryValues: string[];
+  getImportedCategories: (parsedValue: unknown) => unknown[] | undefined;
+}): SpreadsheetImportFieldValidationDefinition => ({
+  rule: 'function',
+  isValid: (value: string) => {
+    if (!isDefined(value)) {
+      return true;
+    }
+    try {
+      const importedCategories = getImportedCategories(JSON.parse(value));
+
+      return (
+        isDefined(importedCategories) &&
+        importedCategories.every(
+          (category) =>
+            !isDefined(category) ||
+            (isString(category) && categoryValues.includes(category)),
+        )
+      );
+    } catch {
+      return false;
+    }
+  },
+  errorMessage: `${fieldName} ${t`must only use categories set up on this field`}`,
+  level: 'error',
+});
+
 const isValidCallingCode = (value: string) => {
   return getCountryCodesForCallingCode(value).length > 0;
 };
 
-export const getSpreadSheetFieldValidationDefinitions = (
-  type: FieldMetadataType,
-  fieldName: string,
-  subFieldKey?: string,
-  linksVariant?: FieldLinksVariant,
-): SpreadsheetImportFieldValidationDefinition[] => {
+export const getSpreadSheetFieldValidationDefinitions = ({
+  type,
+  fieldName,
+  subFieldKey,
+  linksVariant,
+  categoryValues = [],
+}: {
+  type: FieldMetadataType;
+  fieldName: string;
+  subFieldKey?: string;
+  linksVariant?: FieldLinksVariant;
+  categoryValues?: string[];
+}): SpreadsheetImportFieldValidationDefinition[] => {
   const isValidLinkUrl = (url: string) =>
     linksVariant === 'domain'
       ? isValidDomain(url)
@@ -86,7 +127,9 @@ export const getSpreadSheetFieldValidationDefinitions = (
             {
               rule: 'function',
               isValid: (stringifiedAdditionalEmails: string) => {
-                if (!isDefined(stringifiedAdditionalEmails)) return true;
+                if (!isDefined(stringifiedAdditionalEmails)) {
+                  return true;
+                }
                 try {
                   const additionalEmails = JSON.parse(
                     stringifiedAdditionalEmails,
@@ -102,6 +145,17 @@ export const getSpreadSheetFieldValidationDefinitions = (
               level: 'error',
             },
           ];
+        case 'categories':
+          return [
+            getCategoryValidationDefinition({
+              fieldName,
+              categoryValues,
+              getImportedCategories: (categoryByEmail) =>
+                isPlainObject(categoryByEmail)
+                  ? Object.values(categoryByEmail)
+                  : undefined,
+            }),
+          ];
         default:
           return [];
       }
@@ -112,7 +166,9 @@ export const getSpreadSheetFieldValidationDefinitions = (
             {
               rule: 'function',
               isValid: (primaryLinkUrl: string) => {
-                if (!isDefined(primaryLinkUrl)) return true;
+                if (!isDefined(primaryLinkUrl)) {
+                  return true;
+                }
                 return isValidLinkUrl(primaryLinkUrl);
               },
               errorMessage: `${fieldName} ${t`is not a valid URL`}`,
@@ -124,11 +180,15 @@ export const getSpreadSheetFieldValidationDefinitions = (
             {
               rule: 'function',
               isValid: (stringifiedSecondaryLinks: string) => {
-                if (!isDefined(stringifiedSecondaryLinks)) return true;
+                if (!isDefined(stringifiedSecondaryLinks)) {
+                  return true;
+                }
                 try {
                   const secondaryLinks = JSON.parse(stringifiedSecondaryLinks);
                   return secondaryLinks.every((link: { url: string }) => {
-                    if (!isDefined(link.url)) return true;
+                    if (!isDefined(link.url)) {
+                      return true;
+                    }
                     return isValidLinkUrl(link.url);
                   });
                 } catch {
@@ -201,7 +261,9 @@ export const getSpreadSheetFieldValidationDefinitions = (
             {
               rule: 'function',
               isValid: (stringifiedAdditionalPhones: string) => {
-                if (!isDefined(stringifiedAdditionalPhones)) return true;
+                if (!isDefined(stringifiedAdditionalPhones)) {
+                  return true;
+                }
                 try {
                   const additionalPhones = JSON.parse(
                     stringifiedAdditionalPhones,
@@ -223,6 +285,16 @@ export const getSpreadSheetFieldValidationDefinitions = (
               errorMessage: `${fieldName} ${t`must be an array of object with valid phone, calling code and country code (format: '[{"number":"123456789", "callingCode":"+33", "countryCode":"FR"}]')`}`,
               level: 'error',
             },
+            getCategoryValidationDefinition({
+              fieldName,
+              categoryValues,
+              getImportedCategories: (additionalPhones) =>
+                Array.isArray(additionalPhones)
+                  ? additionalPhones.map((phone) =>
+                      isPlainObject(phone) ? phone.category : undefined,
+                    )
+                  : [],
+            }),
           ];
         default:
           return [];
@@ -250,10 +322,7 @@ export const getSpreadSheetFieldValidationDefinitions = (
           isValid: (value: string) => {
             try {
               const parsedValue = JSON.parse(value);
-              return (
-                Array.isArray(parsedValue) &&
-                parsedValue.every((item: any) => isString(item))
-              );
+              return Array.isArray(parsedValue) && parsedValue.every(isString);
             } catch {
               return false;
             }

@@ -12,8 +12,8 @@ import { getAvailableMemberRoleLabel } from 'src/database/commands/upgrade-versi
 import { ApplicationService } from 'src/engine/core-modules/application/application.service';
 import { RegisteredWorkspaceCommand } from 'src/engine/core-modules/upgrade/decorators/registered-workspace-command.decorator';
 import { getMetadataFlatEntityMapsKey } from 'src/engine/metadata-modules/flat-entity/utils/get-metadata-flat-entity-maps-key.util';
-import { MEMBER_ROLE_LABEL } from 'src/engine/metadata-modules/permissions/constants/member-role-label.constants';
-import { RoleService } from 'src/engine/metadata-modules/role/role.service';
+import { MEMBER_ROLE_LABEL } from 'src/engine/permissions/role/constants/member-role-label.constants';
+import { WorkspaceActivationRoleService } from 'src/engine/metadata-modules/role/services/workspace-activation-role.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 
 const FLAT_MAPS_REFERENCING_ROLE_UNIVERSAL_IDENTIFIER = (
@@ -39,7 +39,7 @@ export class BackfillMemberRoleUniversalIdentifierCommand extends ProvisionedWor
     protected readonly workspaceIteratorService: WorkspaceIteratorService,
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly applicationService: ApplicationService,
-    private readonly roleService: RoleService,
+    private readonly workspaceActivationRoleService: WorkspaceActivationRoleService,
     @InjectDataSource()
     private readonly coreDataSource: DataSource,
   ) {
@@ -92,9 +92,9 @@ export class BackfillMemberRoleUniversalIdentifierCommand extends ProvisionedWor
     }
 
     if (!isDefined(memberFlatRole)) {
-      await this.roleService.createMemberRole({
+      await this.workspaceActivationRoleService.createMemberRoleOrThrow({
         workspaceId,
-        ownerFlatApplication: workspaceCustomFlatApplication,
+        workspaceCustomFlatApplication,
         label: memberRoleLabel,
       });
 

@@ -5,12 +5,16 @@ import { ALL_METADATA_NAME } from 'twenty-shared/metadata';
 import { isDefined } from 'twenty-shared/utils';
 
 import { findFlatEntityByUniversalIdentifier } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier.util';
-import { PermissionsExceptionCode } from 'src/engine/metadata-modules/permissions/permissions.exception';
+import { findManyFlatEntityByUniversalIdentifierInUniversalFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-many-flat-entity-by-universal-identifier-in-universal-flat-entity-maps.util';
+import { PermissionsExceptionCode } from 'src/engine/permissions/permissions.exception';
 import { FailedFlatEntityValidation } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/types/failed-flat-entity-validation.type';
 import { getEmptyFlatEntityValidationError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/utils/get-flat-entity-validation-error.util';
 import { FlatEntityUpdateValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-update-validation-args.type';
 import { UniversalFlatEntityValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-validation-args.type';
 import { validateObjectPermissionGrantsNoDisabledAction } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-object-permission-grants-no-disabled-action.util';
+import { findEditableApplicationGrant } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/find-editable-application-grant.util';
+import { getGrantRoleRequestedMinimumErrors } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-grant-role-requested-minimum-errors.util';
+import { getRoleNotEditableErrors } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-role-not-editable-errors.util';
 import { validateRoleBelongsToCallerApplication } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-role-belongs-to-caller-application.util';
 
 @Injectable()
@@ -20,8 +24,10 @@ export class FlatObjectPermissionValidatorService {
     optimisticFlatEntityMapsAndRelatedFlatEntityMaps: {
       flatObjectPermissionMaps: optimisticFlatObjectPermissionMaps,
       flatRoleMaps,
+      flatRoleTargetMaps,
       flatObjectMetadataMaps,
     },
+    additionalCacheDataMaps: { featureFlagsMap },
     buildOptions,
   }: UniversalFlatEntityValidationArgs<
     typeof ALL_METADATA_NAME.objectPermission
@@ -64,6 +70,14 @@ export class FlatObjectPermissionValidatorService {
         userFriendlyMessage: msg`Role not found`,
       });
     } else {
+      const editableGrant = findEditableApplicationGrant({
+        flatRole: referencedRole,
+        flatRoleMaps,
+        flatRoleTargetMaps,
+        featureFlagsMap,
+        buildOptions,
+      });
+
       validationResult.errors.push(
         ...validateRoleBelongsToCallerApplication({
           referencedRole,
@@ -71,12 +85,29 @@ export class FlatObjectPermissionValidatorService {
         }),
       );
 
-      if (!referencedRole.isEditable) {
-        validationResult.errors.push({
-          code: PermissionsExceptionCode.ROLE_NOT_EDITABLE,
-          message: t`Role is not editable`,
-          userFriendlyMessage: msg`This role cannot be modified because it is a system role. Only custom roles can be edited.`,
-        });
+      validationResult.errors.push(
+        ...getRoleNotEditableErrors({
+          flatRole: referencedRole,
+          buildOptions,
+          // TODO(@charlesBochet): temporary Admin record permissions exception, remove once the workspace owns Admin's record permissions
+          isRecordPermissionsChange: true,
+          isEditableGrantChange: isDefined(editableGrant),
+        }),
+      );
+
+      if (isDefined(editableGrant)) {
+        validationResult.errors.push(
+          ...getGrantRoleRequestedMinimumErrors({
+            requestedFlatRole: editableGrant.requestedFlatRole,
+            fromRoleRecordsSwitches: referencedRole,
+            toRoleRecordsSwitches: referencedRole,
+            flatObjectPermissionMaps: optimisticFlatObjectPermissionMaps,
+            objectUniversalIdentifier:
+              flatObjectPermissionToValidate.objectMetadataUniversalIdentifier,
+            fromObjectRecordsPermissions: undefined,
+            toObjectRecordsPermissions: flatObjectPermissionToValidate,
+          }),
+        );
       }
     }
 
@@ -101,21 +132,26 @@ export class FlatObjectPermissionValidatorService {
         flatRole: referencedRole,
         applicationDefaultRoleUniversalIdentifier:
           buildOptions.applicationDefaultRoleUniversalIdentifier,
+        workspaceCustomApplicationUniversalIdentifier:
+          buildOptions.workspaceCustomApplicationUniversalIdentifier,
       }),
     );
 
-    const duplicateForSameRoleAndObject = Object.values(
-      optimisticFlatObjectPermissionMaps.byUniversalIdentifier,
-    ).filter(
-      (op) =>
-        isDefined(op) &&
-        op.roleUniversalIdentifier ===
-          flatObjectPermissionToValidate.roleUniversalIdentifier &&
-        op.objectMetadataUniversalIdentifier ===
-          flatObjectPermissionToValidate.objectMetadataUniversalIdentifier &&
-        op.universalIdentifier !==
-          flatObjectPermissionToValidate.universalIdentifier,
-    );
+    const duplicateForSameRoleAndObject =
+      findManyFlatEntityByUniversalIdentifierInUniversalFlatEntityMaps({
+        flatEntityMaps: optimisticFlatObjectPermissionMaps,
+        universalIdentifiers:
+          referencedRole?.objectPermissionUniversalIdentifiers ?? [],
+      }).filter(
+        (existingObjectPermission) =>
+          isDefined(existingObjectPermission) &&
+          existingObjectPermission.roleUniversalIdentifier ===
+            flatObjectPermissionToValidate.roleUniversalIdentifier &&
+          existingObjectPermission.objectMetadataUniversalIdentifier ===
+            flatObjectPermissionToValidate.objectMetadataUniversalIdentifier &&
+          existingObjectPermission.universalIdentifier !==
+            flatObjectPermissionToValidate.universalIdentifier,
+      );
 
     if (duplicateForSameRoleAndObject.length > 0) {
       validationResult.errors.push({
@@ -134,8 +170,10 @@ export class FlatObjectPermissionValidatorService {
     optimisticFlatEntityMapsAndRelatedFlatEntityMaps: {
       flatObjectPermissionMaps: optimisticFlatObjectPermissionMaps,
       flatRoleMaps,
+      flatRoleTargetMaps,
       flatObjectMetadataMaps,
     },
+    additionalCacheDataMaps: { featureFlagsMap },
     buildOptions,
   }: FlatEntityUpdateValidationArgs<
     typeof ALL_METADATA_NAME.objectPermission
@@ -180,6 +218,14 @@ export class FlatObjectPermissionValidatorService {
         userFriendlyMessage: msg`Role not found`,
       });
     } else {
+      const editableGrant = findEditableApplicationGrant({
+        flatRole: referencedRole,
+        flatRoleMaps,
+        flatRoleTargetMaps,
+        featureFlagsMap,
+        buildOptions,
+      });
+
       validationResult.errors.push(
         ...validateRoleBelongsToCallerApplication({
           referencedRole,
@@ -187,12 +233,29 @@ export class FlatObjectPermissionValidatorService {
         }),
       );
 
-      if (!referencedRole.isEditable) {
-        validationResult.errors.push({
-          code: PermissionsExceptionCode.ROLE_NOT_EDITABLE,
-          message: t`Role is not editable`,
-          userFriendlyMessage: msg`This role cannot be modified because it is a system role. Only custom roles can be edited.`,
-        });
+      validationResult.errors.push(
+        ...getRoleNotEditableErrors({
+          flatRole: referencedRole,
+          buildOptions,
+          // TODO(@charlesBochet): temporary Admin record permissions exception, remove once the workspace owns Admin's record permissions
+          isRecordPermissionsChange: true,
+          isEditableGrantChange: isDefined(editableGrant),
+        }),
+      );
+
+      if (isDefined(editableGrant)) {
+        validationResult.errors.push(
+          ...getGrantRoleRequestedMinimumErrors({
+            requestedFlatRole: editableGrant.requestedFlatRole,
+            fromRoleRecordsSwitches: referencedRole,
+            toRoleRecordsSwitches: referencedRole,
+            flatObjectPermissionMaps: optimisticFlatObjectPermissionMaps,
+            objectUniversalIdentifier:
+              updatedFlatObjectPermission.objectMetadataUniversalIdentifier,
+            fromObjectRecordsPermissions: existingFlatObjectPermission,
+            toObjectRecordsPermissions: updatedFlatObjectPermission,
+          }),
+        );
       }
     }
 
@@ -223,19 +286,29 @@ export class FlatObjectPermissionValidatorService {
         flatRole: referencedRole,
         applicationDefaultRoleUniversalIdentifier:
           buildOptions.applicationDefaultRoleUniversalIdentifier,
+        workspaceCustomApplicationUniversalIdentifier:
+          buildOptions.workspaceCustomApplicationUniversalIdentifier,
       }),
     );
+
+    const isRoleOrObjectChanged =
+      isDefined(flatEntityUpdate.roleUniversalIdentifier) ||
+      isDefined(flatEntityUpdate.objectMetadataUniversalIdentifier);
+
+    if (!isRoleOrObjectChanged) {
+      return validationResult;
+    }
 
     const duplicateForSameRoleAndObject = Object.values(
       optimisticFlatObjectPermissionMaps.byUniversalIdentifier,
     ).filter(
-      (op) =>
-        isDefined(op) &&
-        op.roleUniversalIdentifier ===
+      (existingObjectPermission) =>
+        isDefined(existingObjectPermission) &&
+        existingObjectPermission.roleUniversalIdentifier ===
           updatedFlatObjectPermission.roleUniversalIdentifier &&
-        op.objectMetadataUniversalIdentifier ===
+        existingObjectPermission.objectMetadataUniversalIdentifier ===
           updatedFlatObjectPermission.objectMetadataUniversalIdentifier &&
-        op.universalIdentifier !== universalIdentifier,
+        existingObjectPermission.universalIdentifier !== universalIdentifier,
     );
 
     if (duplicateForSameRoleAndObject.length > 0) {
@@ -254,7 +327,10 @@ export class FlatObjectPermissionValidatorService {
     optimisticFlatEntityMapsAndRelatedFlatEntityMaps: {
       flatObjectPermissionMaps: optimisticFlatObjectPermissionMaps,
       flatRoleMaps,
+      flatRoleTargetMaps,
     },
+    additionalCacheDataMaps: { featureFlagsMap },
+    buildOptions,
   }: UniversalFlatEntityValidationArgs<
     typeof ALL_METADATA_NAME.objectPermission
   >): FailedFlatEntityValidation<'objectPermission', 'delete'> {
@@ -284,12 +360,39 @@ export class FlatObjectPermissionValidatorService {
         flatEntityMaps: flatRoleMaps,
       });
 
-      if (isDefined(referencedRole) && !referencedRole.isEditable) {
-        validationResult.errors.push({
-          code: PermissionsExceptionCode.ROLE_NOT_EDITABLE,
-          message: t`Role is not editable`,
-          userFriendlyMessage: msg`This role cannot be modified because it is a system role. Only custom roles can be edited.`,
+      if (isDefined(referencedRole)) {
+        const editableGrant = findEditableApplicationGrant({
+          flatRole: referencedRole,
+          flatRoleMaps,
+          flatRoleTargetMaps,
+          featureFlagsMap,
+          buildOptions,
         });
+
+        validationResult.errors.push(
+          ...getRoleNotEditableErrors({
+            flatRole: referencedRole,
+            buildOptions,
+            // TODO(@charlesBochet): temporary Admin record permissions exception, remove once the workspace owns Admin's record permissions
+            isRecordPermissionsChange: true,
+            isEditableGrantChange: isDefined(editableGrant),
+          }),
+        );
+
+        if (isDefined(editableGrant)) {
+          validationResult.errors.push(
+            ...getGrantRoleRequestedMinimumErrors({
+              requestedFlatRole: editableGrant.requestedFlatRole,
+              fromRoleRecordsSwitches: referencedRole,
+              toRoleRecordsSwitches: referencedRole,
+              flatObjectPermissionMaps: optimisticFlatObjectPermissionMaps,
+              objectUniversalIdentifier:
+                existingFlatObjectPermission.objectMetadataUniversalIdentifier,
+              fromObjectRecordsPermissions: existingFlatObjectPermission,
+              toObjectRecordsPermissions: undefined,
+            }),
+          );
+        }
       }
     }
 

@@ -1,4 +1,6 @@
+import { isString } from '@sniptt/guards';
 import gql from 'graphql-tag';
+import { findMyParticipant } from 'test/integration/graphql/suites/chat-thread-participant/utils/chat-thread-participant-test.util';
 import { answerToolCall } from 'test/integration/graphql/suites/workflow/utils/answer-tool-call.util';
 import {
   createCoreWorkflow,
@@ -9,8 +11,10 @@ import { workflowGraphqlRequest } from 'test/integration/graphql/suites/workflow
 import { waitForWorkflowRunStepStatus } from 'test/integration/graphql/suites/workflow/utils/workflow-run-test.util';
 import { makeGraphqlApiRequest } from 'test/integration/graphql/utils/make-graphql-api-request.util';
 import { updateFeatureFlag } from 'test/integration/metadata/suites/utils/update-feature-flag.util';
-import { destroyAgentChatThread } from 'test/integration/utils/destroy-agent-chat-thread.util';
+import { destroyInboxThread } from 'test/integration/utils/destroy-inbox-thread.util';
+import { formatRecordReference } from 'twenty-shared/ai';
 import { FeatureFlagKey } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
 import { v4 as uuidv4 } from 'uuid';
 
 import { getAppProviderByClassName } from 'test/integration/utils/get-app-provider-by-class-name.util';
@@ -19,12 +23,15 @@ import { WorkflowRunStatus } from 'src/modules/workflow/common/standard-objects/
 import { type WorkflowRunWorkspaceService } from 'src/modules/workflow/workflow-runner/workflow-run/workflow-run.workspace-service';
 import { type AgentCallerConversationService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-caller-conversation.service';
 import { type ToolCallAnswerRecorderService } from 'src/engine/metadata-modules/ai/ai-tool-call-answer/services/tool-call-answer-recorder.service';
+import { type WorkflowExecutionContextService } from 'src/modules/workflow/workflow-executor/services/workflow-execution-context.service';
 import { type WorkflowRunInboxSenderWorkspaceService } from 'src/modules/workflow/workflow-executor/services/workflow-run-inbox-sender.workspace-service';
 import { getWorkspaceSchemaName } from 'src/engine/workspace-datasource/utils/get-workspace-schema-name.util';
 import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
 
 const SCHEMA = getWorkspaceSchemaName(SEED_APPLE_WORKSPACE_ID);
+
+const JONY_CONNECTED_ACCOUNT_ID = '20202020-0cc8-4d60-a3a4-803245698908';
 
 const setAiChatInboxEnabled = (value: boolean) =>
   updateFeatureFlag({
@@ -62,13 +69,13 @@ describe('Send chat message workflow step', () => {
       });
 
       const [thread] = await global.testDataSource.query(
-        `SELECT title, "workspaceMemberId" FROM "${SCHEMA}"."agentChatThread" WHERE id = $1`,
+        `SELECT title, "workspaceMemberId" FROM "${SCHEMA}"."inboxThread" WHERE id = $1`,
         [threadId],
       );
       const messages = await global.testDataSource.query(
         `SELECT m.role, p."textContent"
-         FROM "${SCHEMA}"."agentMessage" m
-         JOIN "${SCHEMA}"."agentMessagePart" p ON p."messageId" = m.id
+         FROM "${SCHEMA}"."inboxMessage" m
+         JOIN "${SCHEMA}"."inboxMessagePart" p ON p."messageId" = m.id
          WHERE m."threadId" = $1
          ORDER BY m."processedAt" ASC`,
         [threadId],
@@ -91,10 +98,146 @@ describe('Send chat message workflow step', () => {
       ]);
     } finally {
       if (threadId !== undefined) {
-        await destroyAgentChatThread({ threadId });
+        await destroyInboxThread({ threadId });
       }
     }
   }, 120000);
+
+  it('mentions a member its text names through a variable', async () => {
+    await setAiChatInboxEnabled(true);
+
+    let threadId: string | undefined;
+
+    try {
+      const { status, stepStatus, stepResult, stepError } =
+        await runWorkflowActionStep({
+          name: 'Ask for a review',
+          stepType: 'SEND_CHAT_MESSAGE',
+          input: {
+            workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JANE,
+            title: `Review requested ${uuidv4()}`,
+            text: '{{trigger.comment}}',
+          },
+          payload: {
+            comment: `${formatRecordReference({
+              objectNameSingular: 'workspaceMember',
+              recordId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
+              displayName: 'Jony',
+            })}, can you review the deck?`,
+          },
+        });
+
+      const stepThreadId = stepResult?.threadId;
+
+      threadId = isString(stepThreadId) ? stepThreadId : undefined;
+
+      expect({ status, stepStatus, stepError }).toEqual({
+        status: 'COMPLETED',
+        stepStatus: 'SUCCESS',
+        stepError: undefined,
+      });
+      expect(
+        await findMyParticipant(threadId!, APPLE_JONY_MEMBER_ACCESS_TOKEN),
+      ).toMatchObject({
+        lastMentionedAt: expect.any(String),
+        mentionsResolvedAt: null,
+      });
+    } finally {
+      if (isDefined(threadId)) {
+        await destroyInboxThread({ threadId });
+      }
+    }
+  }, 120000);
+
+  describe('with an assignee', () => {
+    const { JANE, JONY, SCOTT } = WORKSPACE_MEMBER_DATA_SEED_IDS;
+
+    const readThreadsTitled = (title: string) =>
+      global.testDataSource.query(
+        `SELECT id, "assigneeId" FROM "${SCHEMA}"."inboxThread" WHERE title = $1`,
+        [title],
+      );
+
+    it('assigns the conversation it opens to the member it names', async () => {
+      await setAiChatInboxEnabled(true);
+
+      const { status, stepStatus, stepResult, stepError } =
+        await runWorkflowActionStep({
+          name: 'Route new deals',
+          stepType: 'SEND_CHAT_MESSAGE',
+          input: {
+            workspaceMemberId: JANE,
+            assigneeWorkspaceMemberId: '{{trigger.reviewerId}}',
+            title: `Deal to review ${uuidv4()}`,
+            text: 'Please review the **Acme renewal**.',
+          },
+          payload: { reviewerId: JONY },
+        });
+      const threadIdResult = stepResult?.threadId;
+      const threadId = isString(threadIdResult) ? threadIdResult : undefined;
+
+      try {
+        expect({ status, stepStatus, stepError }).toEqual({
+          status: 'COMPLETED',
+          stepStatus: 'SUCCESS',
+          stepError: undefined,
+        });
+        expect(
+          await global.testDataSource.query(
+            `SELECT "workspaceMemberId", "assigneeId" FROM "${SCHEMA}"."inboxThread" WHERE id = $1`,
+            [threadId],
+          ),
+        ).toEqual([{ workspaceMemberId: JANE, assigneeId: JONY }]);
+        expect(
+          await findMyParticipant(threadId!, APPLE_JONY_MEMBER_ACCESS_TOKEN),
+        ).toMatchObject({ isSubscribed: true, lastReadAt: null });
+      } finally {
+        if (isDefined(threadId)) {
+          await destroyInboxThread({ threadId });
+        }
+      }
+    }, 120000);
+
+    it('fails the step without opening a conversation when its assignee cannot reply', async () => {
+      await setAiChatInboxEnabled(true);
+
+      const title = `Deal to review ${uuidv4()}`;
+      const { stepStatus, stepError } = await runWorkflowActionStep({
+        name: 'Route new deals to a member without AI',
+        stepType: 'SEND_CHAT_MESSAGE',
+        input: {
+          workspaceMemberId: JANE,
+          assigneeWorkspaceMemberId: SCOTT,
+          title,
+          text: 'Please review the **Acme renewal**.',
+        },
+      });
+
+      expect(stepStatus).toBe('FAILED');
+      expect(stepError).toContain('assignee cannot reply');
+      expect(await readThreadsTitled(title)).toEqual([]);
+    }, 120000);
+
+    it('fails the step when its assignee is not a member id', async () => {
+      await setAiChatInboxEnabled(true);
+
+      const title = `Deal to review ${uuidv4()}`;
+      const { stepStatus, stepError } = await runWorkflowActionStep({
+        name: 'Route new deals to a name',
+        stepType: 'SEND_CHAT_MESSAGE',
+        input: {
+          workspaceMemberId: JANE,
+          assigneeWorkspaceMemberId: 'Jony',
+          title,
+          text: 'Please review the **Acme renewal**.',
+        },
+      });
+
+      expect(stepStatus).toBe('FAILED');
+      expect(stepError).toBe('Assignee must be a workspace member');
+      expect(await readThreadsTitled(title)).toEqual([]);
+    }, 120000);
+  });
 
   describe('with an action to approve', () => {
     let companyId: string;
@@ -116,10 +259,16 @@ describe('Send chat message workflow step', () => {
       workflowRunId,
       stepId,
       response,
+      expectedProposal = {
+        template: 'recordUpdate',
+        recordId: companyId,
+        currentValues: { employees: 10 },
+      },
     }: {
       workflowRunId: string;
       stepId: string;
       response: Record<string, unknown>;
+      expectedProposal?: Record<string, unknown>;
     }) => {
       await waitForWorkflowRunStepStatus(workflowRunId, stepId, 'PENDING');
 
@@ -132,8 +281,8 @@ describe('Send chat message workflow step', () => {
 
       const [part] = await global.testDataSource.query(
         `SELECT p."toolCallId", p."toolOutput"
-         FROM "${SCHEMA}"."agentMessagePart" p
-         JOIN "${SCHEMA}"."agentMessage" m ON m.id = p."messageId"
+         FROM "${SCHEMA}"."inboxMessagePart" p
+         JOIN "${SCHEMA}"."inboxMessage" m ON m.id = p."messageId"
          WHERE m."threadId" = $1 AND p."toolName" = 'propose_tool_call'
            AND p."toolOutput"->'result'->>'status' = 'pending'`,
         [threadId],
@@ -141,11 +290,8 @@ describe('Send chat message workflow step', () => {
 
       expect(part.toolOutput.result).toMatchObject({
         status: 'pending',
-        proposal: {
-          template: 'recordUpdate',
-          recordId: companyId,
-          currentValues: { employees: 10 },
-        },
+        isPostedByWorkflow: true,
+        proposal: expectedProposal,
       });
 
       const answer = await answerToolCall({
@@ -177,7 +323,7 @@ describe('Send chat message workflow step', () => {
 
     afterEach(async () => {
       if (postedThreadId !== undefined) {
-        await destroyAgentChatThread({ threadId: postedThreadId });
+        await destroyInboxThread({ threadId: postedThreadId });
         postedThreadId = undefined;
       }
 
@@ -230,6 +376,40 @@ describe('Send chat message workflow step', () => {
       expect(await readEmployees()).toBe(30);
     }, 120000);
 
+    it('does not send an approved email from an account the recipient cannot use', async () => {
+      const { stepResult } = await runWorkflowActionStep({
+        name: 'Approve an email from a colleague account',
+        stepType: 'SEND_CHAT_MESSAGE',
+        input: {
+          workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JANE,
+          title: 'Email to approve',
+          text: 'Send this email?',
+          toolCall: {
+            toolName: 'send_email',
+            arguments: {
+              recipients: { to: 'customer@example.com' },
+              subject: 'Follow-up',
+              body: { type: 'text', text: 'Hello' },
+              connectedAccountId: JONY_CONNECTED_ACCOUNT_ID,
+            },
+          },
+        },
+        whileRunning: ({ workflowRunId, stepId }) =>
+          answerPostedCall({
+            workflowRunId,
+            stepId,
+            response: { decision: 'approve' },
+            expectedProposal: { template: 'email' },
+          }),
+      });
+
+      expect(stepResult).toMatchObject({
+        outcome: 'failed',
+        toolName: 'send_email',
+        error: expect.stringContaining('is not usable by user workspace'),
+      });
+    }, 120000);
+
     it('keeps waiting when the step posts its call again, then reads the answer', async () => {
       const toolCall = {
         toolName: 'update_one_company',
@@ -267,6 +447,13 @@ describe('Send chat message workflow step', () => {
               workflowRunId,
               workspaceId: SEED_APPLE_WORKSPACE_ID,
             });
+          const permissions =
+            await getAppProviderByClassName<WorkflowExecutionContextService>(
+              'WorkflowExecutionContextService',
+            ).getExecutionContext({
+              workflowRunId,
+              workspaceId: SEED_APPLE_WORKSPACE_ID,
+            });
 
           postAgain = () =>
             getAppProviderByClassName<AgentCallerConversationService>(
@@ -284,10 +471,7 @@ describe('Send chat message workflow step', () => {
               fallbackThreadKey: `${workflowRunId}:${workflowRunId}:${stepId}`,
               awaitedToolCall: {
                 ...toolCall,
-                caller: {
-                  type: 'WORKFLOW_STEP',
-                  ref: { workflowRunId, stepId },
-                },
+                permissions,
                 // the message was already written, so the call is not built again
                 waitOnAnswer: async () => {},
               },
@@ -428,8 +612,8 @@ describe('Send chat message workflow step', () => {
 
             const readCall = async () => {
               const [part] = await global.testDataSource.query(
-                `SELECT p."toolCallId", p."toolOutput" FROM "${SCHEMA}"."agentMessagePart" p
-                 JOIN "${SCHEMA}"."agentMessage" m ON m.id = p."messageId"
+                `SELECT p."toolCallId", p."toolOutput" FROM "${SCHEMA}"."inboxMessagePart" p
+                 JOIN "${SCHEMA}"."inboxMessage" m ON m.id = p."messageId"
                  WHERE m."threadId" = $1 AND p."toolName" = 'propose_tool_call'`,
                 [threadId],
               );
@@ -512,8 +696,8 @@ describe('Send chat message workflow step', () => {
       });
 
       const proposalStatuses = await global.testDataSource.query(
-        `SELECT p."toolOutput"->'result'->>'status' AS status FROM "${SCHEMA}"."agentMessagePart" p
-         JOIN "${SCHEMA}"."agentMessage" m ON m.id = p."messageId"
+        `SELECT p."toolOutput"->'result'->>'status' AS status FROM "${SCHEMA}"."inboxMessagePart" p
+         JOIN "${SCHEMA}"."inboxMessage" m ON m.id = p."messageId"
          WHERE m."threadId" = $1 AND p."toolName" = 'propose_tool_call'
          ORDER BY m."createdAt"`,
         [postedThreadId],
@@ -560,12 +744,12 @@ describe('Send chat message workflow step', () => {
       });
 
       const [thread] = await global.testDataSource.query(
-        `SELECT "pendingQuestionMessageId" FROM "${SCHEMA}"."agentChatThread" WHERE id = $1`,
+        `SELECT "pendingQuestionMessageId" FROM "${SCHEMA}"."inboxThread" WHERE id = $1`,
         [postedThreadId],
       );
       const [part] = await global.testDataSource.query(
-        `SELECT p."toolOutput" FROM "${SCHEMA}"."agentMessagePart" p
-         JOIN "${SCHEMA}"."agentMessage" m ON m.id = p."messageId"
+        `SELECT p."toolOutput" FROM "${SCHEMA}"."inboxMessagePart" p
+         JOIN "${SCHEMA}"."inboxMessage" m ON m.id = p."messageId"
          WHERE m."threadId" = $1 AND p."toolName" = 'propose_tool_call'`,
         [postedThreadId],
       );

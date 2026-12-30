@@ -15,48 +15,43 @@ import {
 } from 'vite';
 import svgr from 'vite-plugin-svgr';
 
-import { createWywProfilingPlugin } from 'twenty-shared/vite';
+import { FRONT_COMPONENT_MCP_APP_RUNTIME_PATH } from 'twenty-shared/application';
+import {
+  createEmojibaseDataPlugin,
+  createWywProfilingPlugin,
+} from 'twenty-shared/vite';
 
 import {
   API_PROXY_PATHS,
   buildApiProxyMatcher,
 } from './src/config/apiProxyPrefixes';
 
-const EMOJIBASE_DATA_FILE_NAMES = ['data.json', 'messages.json'];
-
-// The emoji picker fetches Emojibase data at runtime; serving it ourselves
-// keeps it working where its default CDN is unreachable
-const emojibaseDataPlugin = (): PluginOption => {
-  const emojibaseDataDirectory = path.dirname(
-    createRequire(import.meta.url).resolve('emojibase-data/en/data.json'),
-  );
+// MCP App hosts load the front component runtime from the front's origin, like its other static assets
+const frontComponentMcpAppRuntimePlugin = (): PluginOption => {
+  const readRuntime = () =>
+    fs.readFileSync(
+      createRequire(import.meta.url).resolve(
+        'twenty-front-component-renderer/mcp-app-runtime',
+      ),
+    );
 
   return {
-    name: 'emojibase-data',
+    name: 'front-component-mcp-app-runtime',
     configureServer: (server) => {
-      server.middlewares.use('/emojibase/en', (request, response, next) => {
-        const fileName = (request.url ?? '').replace(/^\//, '');
-
-        if (!EMOJIBASE_DATA_FILE_NAMES.includes(fileName)) {
-          next();
-
-          return;
-        }
-
-        response.setHeader('Content-Type', 'application/json');
-        response.end(
-          fs.readFileSync(path.join(emojibaseDataDirectory, fileName)),
-        );
-      });
+      server.middlewares.use(
+        `/${FRONT_COMPONENT_MCP_APP_RUNTIME_PATH}`,
+        (_request, response) => {
+          response.setHeader('Content-Type', 'text/javascript');
+          response.end(readRuntime());
+        },
+      );
     },
     generateBundle() {
-      for (const fileName of EMOJIBASE_DATA_FILE_NAMES) {
-        this.emitFile({
-          type: 'asset',
-          fileName: `emojibase/en/${fileName}`,
-          source: fs.readFileSync(path.join(emojibaseDataDirectory, fileName)),
-        });
-      }
+      this.emitFile({
+        type: 'asset',
+        fileName: FRONT_COMPONENT_MCP_APP_RUNTIME_PATH,
+        source: readRuntime(),
+      });
     },
   };
 };
@@ -130,7 +125,8 @@ export default defineConfig(({ mode }) => {
         plugins: [['@lingui/swc-plugin', {}]],
       }),
       svgr(),
-      emojibaseDataPlugin(),
+      createEmojibaseDataPlugin(),
+      frontComponentMcpAppRuntimePlugin(),
       lingui({
         configPath: path.resolve(__dirname, './lingui.config.ts'),
       }),
@@ -216,6 +212,9 @@ export default defineConfig(({ mode }) => {
         '@react-spring/web',
         'd3-shape',
         '@tiptap/pm/tables',
+        '@calcom/embed-react',
+        // Loaded by variable locale, so a new one would miss CI's cached optimizer output
+        'date-fns/locale/*',
       ],
     },
 

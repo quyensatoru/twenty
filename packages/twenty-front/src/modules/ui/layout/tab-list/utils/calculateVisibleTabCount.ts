@@ -5,12 +5,13 @@ import { type TabWidthsById } from '@/ui/layout/tab-list/types/TabWidthsById';
 import { isDefined } from 'twenty-shared/utils';
 
 type CalculateVisibleTabCountParams = {
-  visibleTabs: SingleTabProps[];
+  visibleTabs: Pick<SingleTabProps, 'id'>[];
   tabWidthsById: TabWidthsById;
   containerWidth: number;
   moreButtonWidth: number;
   addButtonWidth?: number;
   rightPadding?: number;
+  horizontalPadding?: number;
 };
 
 export const calculateVisibleTabCount = ({
@@ -20,6 +21,7 @@ export const calculateVisibleTabCount = ({
   moreButtonWidth,
   addButtonWidth = 0,
   rightPadding = 0,
+  horizontalPadding = TAB_LIST_HORIZONTAL_PADDING,
 }: CalculateVisibleTabCountParams): number => {
   const measuredTabWidths = visibleTabs
     .map((tab) => tabWidthsById[tab.id])
@@ -35,25 +37,24 @@ export const calculateVisibleTabCount = ({
 
   const availableWidth =
     containerWidth -
-    TAB_LIST_HORIZONTAL_PADDING -
+    horizontalPadding -
     rightPadding -
     (addButtonWidth > 0 ? addButtonWidth + TAB_LIST_GAP : 0);
 
   let totalWidth = 0;
+  let visibleTabCountWithMore = 0;
 
-  for (let i = 0; i < visibleTabs.length; i++) {
-    const tabWidth = tabWidthsById[visibleTabs[i].id] ?? unmeasuredTabWidth;
+  for (const [index, tab] of visibleTabs.entries()) {
+    const tabWidth = tabWidthsById[tab.id] ?? unmeasuredTabWidth;
 
-    totalWidth += i > 0 ? TAB_LIST_GAP + tabWidth : tabWidth;
+    totalWidth += index > 0 ? TAB_LIST_GAP + tabWidth : tabWidth;
 
-    const overflowButtonWidth =
-      i < visibleTabs.length - 1 ? TAB_LIST_GAP + moreButtonWidth : 0;
+    if (totalWidth > availableWidth) {
+      return visibleTabCountWithMore;
+    }
 
-    if (totalWidth + overflowButtonWidth > availableWidth) {
-      // Keeping a tab that does not fit next to the overflow button would clip
-      // it against the row and leave it out of the menu, so it goes to overflow
-      // together with everything after it, even when nothing is left on the row.
-      return i;
+    if (totalWidth + TAB_LIST_GAP + moreButtonWidth <= availableWidth) {
+      visibleTabCountWithMore = index + 1;
     }
   }
 

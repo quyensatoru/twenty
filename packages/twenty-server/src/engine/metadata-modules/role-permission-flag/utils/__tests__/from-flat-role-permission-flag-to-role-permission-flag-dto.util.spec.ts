@@ -6,7 +6,7 @@ import { type FlatRolePermissionFlag } from 'src/engine/metadata-modules/flat-ro
 import {
   PermissionsException,
   PermissionsExceptionCode,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
+} from 'src/engine/permissions/permissions.exception';
 import { fromFlatRolePermissionFlagToRolePermissionFlagDto } from 'src/engine/metadata-modules/role-permission-flag/utils/from-flat-role-permission-flag-to-role-permission-flag-dto.util';
 
 const buildFlatRolePermissionFlag = (
@@ -30,6 +30,10 @@ const buildFlatPermissionFlag = (): FlatPermissionFlag => ({
   description: null,
   icon: null,
   permissionType: 'settings',
+  isRelevantForUsers: true,
+  isRelevantForAgents: true,
+  isRelevantForApiKeys: true,
+  position: 0,
   rolePermissionFlagIds: [],
   rolePermissionFlagUniversalIdentifiers: [],
   createdAt: '2026-05-13T00:00:00.000Z',
@@ -56,6 +60,7 @@ describe('fromFlatRolePermissionFlagToRolePermissionFlagDto', () => {
     ).toEqual({
       id: 'role-permission-flag-id',
       roleId: 'role-id',
+      permissionFlagUniversalIdentifier: 'permission-flag-universal-id',
       flag: PermissionFlagType.WORKSPACE,
     });
   });

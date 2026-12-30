@@ -3,7 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 
 import { msg } from '@lingui/core/macro';
 import { TWENTY_ICONS_BASE_URL } from 'twenty-shared/constants';
-import { isDefined } from 'twenty-shared/utils';
+import { isDefined, isWorkEmail } from 'twenty-shared/utils';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 import {
   IsNull,
@@ -12,9 +12,8 @@ import {
   type DataSource,
   type QueryRunner,
 } from 'typeorm';
-import { v4 } from 'uuid';
 
-import { POSTGRESQL_ERROR_CODES } from 'src/engine/api/graphql/workspace-query-runner/constants/postgres-error-codes.constants';
+import { POSTGRESQL_ERROR_CODES } from 'src/engine/workspace-query-executor/constants/postgres-error-codes.constant';
 import { USER_SIGNUP_EVENT_NAME } from 'src/engine/api/graphql/workspace-query-runner/constants/user-signup-event-name.constants';
 import { type QueryFailedErrorWithCode } from 'src/engine/api/graphql/workspace-query-runner/utils/workspace-query-runner-graphql-api-exception-handler.util';
 import { EventLogEmitterService } from 'src/engine/core-modules/event-logs/emit/event-log-emitter.service';
@@ -24,8 +23,12 @@ import {
   type AppTokenEntity,
   AppTokenType,
 } from 'src/engine/core-modules/app-token/app-token.entity';
-import { ApplicationService } from 'src/engine/core-modules/application/application.service';
-import { FileStorageService } from 'src/engine/core-modules/file-storage/services/file-storage.service';
+import {
+  BillingException,
+  BillingExceptionCode,
+} from 'src/engine/core-modules/billing/billing.exception';
+import { BILLING_SEAT_LIMIT_REACHED_MESSAGE } from 'src/engine/core-modules/billing/constants/billing-seat-limit-reached-message.constant';
+import { BillingSeatService } from 'src/engine/core-modules/billing/services/billing-seat.service';
 import { BillingService } from 'src/engine/core-modules/billing/services/billing.service';
 import {
   AuthException,
@@ -60,14 +63,13 @@ import { UserEntity } from 'src/engine/core-modules/user/user.entity';
 import { WorkspaceInvitationService } from 'src/engine/core-modules/workspace-invitation/services/workspace-invitation.service';
 import { AuthProviderEnum } from 'src/engine/core-modules/workspace/types/workspace.type';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { WorkspaceManagerService } from 'src/engine/workspace-manager/workspace-manager.service';
 import {
   WorkspaceException,
   WorkspaceExceptionCode,
 } from 'src/engine/core-modules/workspace/workspace.exception';
-import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
 import { getDomainFromEmailOrThrow } from 'src/utils/get-domain-from-email-or-throw';
-import { isWorkEmail } from 'src/utils/is-work-email';
 
 @Injectable()
 // oxlint-disable-next-line twenty/inject-workspace-repository
@@ -87,14 +89,13 @@ export class SignInUpService {
     private readonly subdomainManagerService: SubdomainManagerService,
     private readonly userService: UserService,
     private readonly metricsService: MetricsService,
-    private readonly workspaceCacheService: WorkspaceCacheService,
-    private readonly applicationService: ApplicationService,
     private readonly fileCorePictureService: FileCorePictureService,
-    private readonly fileStorageService: FileStorageService,
     private readonly exceptionHandlerService: ExceptionHandlerService,
     private readonly enterprisePlanService: EnterprisePlanService,
     private readonly eventLogEmitterService: EventLogEmitterService,
     private readonly billingService: BillingService,
+    private readonly billingSeatService: BillingSeatService,
+    private readonly workspaceManagerService: WorkspaceManagerService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -237,9 +238,7 @@ export class SignInUpService {
       email,
     );
 
-    await this.userService.markEmailAsVerified(updatedUser.id);
-
-    return updatedUser;
+    return await this.userService.markEmailAsVerified(updatedUser.id);
   }
 
   private async throwIfWorkspaceIsNotReadyForSignInUp(
@@ -296,22 +295,16 @@ export class SignInUpService {
         newUserWithPicture: PartialUserWithPicture;
       };
 
-      const user = await this.saveNewUser(userData.newUserWithPicture, {
-        canAccessFullAdminPanel: false,
-        canImpersonate: false,
+      const user = await this.createNewUserForWorkspace({
+        workspace: params.workspace,
+        newUserWithPicture: userData.newUserWithPicture,
       });
 
-      await this.activateOnboardingForUser({
+      await this.addUserToWorkspaceWithinSeatLimit({
         user,
         workspace: params.workspace,
-        shouldShowConnectAccountStep: true,
+        roleId: params.roleId,
       });
-
-      await this.userWorkspaceService.addUserToWorkspaceIfUserNotInWorkspace(
-        user,
-        params.workspace,
-        params.roleId,
-      );
 
       return user;
     }
@@ -323,13 +316,92 @@ export class SignInUpService {
 
     const user = userData.existingUser;
 
-    await this.userWorkspaceService.addUserToWorkspaceIfUserNotInWorkspace(
+    await this.addUserToWorkspaceWithinSeatLimit({
       user,
-      params.workspace,
-      params.roleId,
-    );
+      workspace: params.workspace,
+      roleId: params.roleId,
+    });
 
     return user;
+  }
+
+  async signUpWithoutJoiningWorkspace({
+    workspace,
+    newUserWithPicture,
+  }: {
+    workspace: WorkspaceEntity;
+    newUserWithPicture: PartialUserWithPicture;
+  }) {
+    await this.throwIfWorkspaceIsNotReadyForSignInUp(workspace, {
+      userData: { type: 'newUserWithPicture', newUserWithPicture },
+    });
+
+    return await this.createNewUserForWorkspace({
+      workspace,
+      newUserWithPicture,
+    });
+  }
+
+  private async createNewUserForWorkspace({
+    workspace,
+    newUserWithPicture,
+  }: {
+    workspace: WorkspaceEntity;
+    newUserWithPicture: PartialUserWithPicture;
+  }) {
+    if (await this.billingSeatService.isWorkspaceAtSeatLimit(workspace.id)) {
+      throw this.buildSeatLimitReachedException();
+    }
+
+    const user = await this.saveNewUser(newUserWithPicture, {
+      canAccessFullAdminPanel: false,
+      canImpersonate: false,
+    });
+
+    await this.activateOnboardingForUser({
+      user,
+      workspace,
+      shouldShowConnectAccountStep: true,
+    });
+
+    return user;
+  }
+
+  private async addUserToWorkspaceWithinSeatLimit({
+    user,
+    workspace,
+    roleId,
+  }: {
+    user: UserEntity;
+    workspace: WorkspaceEntity;
+    roleId?: string | null;
+  }) {
+    try {
+      await this.userWorkspaceService.addUserToWorkspaceIfUserNotInWorkspace(
+        user,
+        workspace,
+        roleId,
+      );
+    } catch (error) {
+      if (
+        error instanceof BillingException &&
+        error.code === BillingExceptionCode.BILLING_SEAT_LIMIT_REACHED
+      ) {
+        throw this.buildSeatLimitReachedException();
+      }
+
+      throw error;
+    }
+  }
+
+  private buildSeatLimitReachedException() {
+    return new AuthException(
+      'This workspace has used all its seats. Contact your workspace admin to add more.',
+      AuthExceptionCode.FORBIDDEN_EXCEPTION,
+      {
+        userFriendlyMessage: BILLING_SEAT_LIMIT_REACHED_MESSAGE,
+      },
+    );
   }
 
   private async activateOnboardingForUser(
@@ -420,7 +492,8 @@ export class SignInUpService {
   }
 
   private async isSignUpEnabled(): Promise<boolean> {
-    const workspaceCount = await this.workspaceRepository.count();
+    const workspaceCount =
+      await this.workspaceManagerService.countWorkspacesExcludingPreCreated();
 
     return (
       this.twentyConfigService.get('IS_MULTIWORKSPACE_ENABLED') ||
@@ -449,7 +522,8 @@ export class SignInUpService {
       isWorkspaceCreationLimitedToServerAdmins: this.twentyConfigService.get(
         'IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS',
       ),
-      workspaceCount: await this.workspaceRepository.count(),
+      workspaceCount:
+        await this.workspaceManagerService.countWorkspacesExcludingPreCreated(),
     });
 
     if (decision === 'allowed') {
@@ -498,7 +572,8 @@ export class SignInUpService {
   ): Promise<void> {
     await this.assertSignUpEnabled();
 
-    const workspaceCount = await this.workspaceRepository.count();
+    const workspaceCount =
+      await this.workspaceManagerService.countWorkspacesExcludingPreCreated();
 
     if (workspaceCount === 0) {
       return;
@@ -639,7 +714,11 @@ export class SignInUpService {
 
   async signUpOnNewWorkspace(
     userData: ExistingUserOrPartialUserWithPicture['userData'],
-    options?: { displayName?: string; subdomain?: string; partner?: string },
+    options?: {
+      displayName?: string;
+      subdomain?: string;
+      affiliatePartnerName?: string;
+    },
   ) {
     const email =
       userData.type === 'newUserWithPicture'
@@ -682,40 +761,23 @@ export class SignInUpService {
 
     const isWorkEmailFound = isWorkEmail(email);
 
-    const workspaceId = v4();
-    const workspaceCustomApplicationId = v4();
-
     try {
       const { user, workspace, customApplicationUniversalIdentifier } =
         await this.dataSource.transaction(async (entityManager) => {
           const queryRunner = entityManager.queryRunner as QueryRunner;
 
-          const workspaceToCreate = this.workspaceRepository.create({
-            id: workspaceId,
-            subdomain: isDefined(requestedSubdomain)
-              ? requestedSubdomain
-              : await this.subdomainManagerService.generateSubdomain(
-                  isWorkEmailFound ? { userEmail: email } : {},
-                ),
-            workspaceCustomApplicationId,
-            displayName,
-            inviteHash: v4(),
-            activationStatus: WorkspaceActivationStatus.PENDING_CREATION,
-          });
+          const subdomain = isDefined(requestedSubdomain)
+            ? requestedSubdomain
+            : await this.subdomainManagerService.generateSubdomain(
+                isWorkEmailFound ? { userEmail: email } : {},
+              );
 
-          const workspace = await queryRunner.manager.save(
-            WorkspaceEntity,
-            workspaceToCreate,
-          );
-
-          const customApplication =
-            await this.applicationService.createWorkspaceCustomApplication(
-              {
-                workspaceId,
-                applicationId: workspaceCustomApplicationId,
-              },
+          const { workspace, customApplicationUniversalIdentifier } =
+            await this.workspaceManagerService.createOrClaimWorkspace({
+              subdomain,
+              displayName,
               queryRunner,
-            );
+            });
 
           const isExistingUser = userData.type === 'existingUser';
           const user = isExistingUser
@@ -738,7 +800,7 @@ export class SignInUpService {
                 ? undefined
                 : userData.newUserWithPicture.picture,
               applicationUniversalIdentifier:
-                customApplication.universalIdentifier,
+                customApplicationUniversalIdentifier,
               locale: user.locale,
             },
             queryRunner,
@@ -764,15 +826,18 @@ export class SignInUpService {
           return {
             user,
             workspace,
-            customApplicationUniversalIdentifier:
-              customApplication.universalIdentifier,
+            customApplicationUniversalIdentifier,
           };
         });
+
+      await this.workspaceManagerService.refreshCachesAndRefillPreCreatedWorkspaces(
+        workspace.id,
+      );
 
       if (isWorkEmailFound) {
         const inferredLogoFileId = await this.uploadInferredWorkspaceLogo({
           email,
-          workspaceId,
+          workspaceId: workspace.id,
           applicationUniversalIdentifier: customApplicationUniversalIdentifier,
         });
 
@@ -782,7 +847,7 @@ export class SignInUpService {
       }
 
       void this.eventLogEmitterService
-        .createContext({ workspaceId })
+        .createContext({ workspaceId: workspace.id })
         .insertWorkspaceEvent(WORKSPACE_CREATED_EVENT, {});
 
       if (this.billingService.isBillingEnabled()) {
@@ -790,17 +855,12 @@ export class SignInUpService {
           userEmail: email,
           workspaceId: workspace.id,
           workspaceDisplayName: workspace.displayName,
-          partner: options?.partner,
+          affiliatePartnerName: options?.affiliatePartnerName,
         });
       }
 
       return { user, workspace };
     } catch (error) {
-      await this.fileStorageService.invalidateStorageStock({
-        workspaceId,
-        applicationId: workspaceCustomApplicationId,
-      });
-
       const isSubdomainConflict =
         error instanceof QueryFailedError &&
         (error as QueryFailedErrorWithCode).code ===
@@ -814,10 +874,6 @@ export class SignInUpService {
       }
 
       throw error;
-    } finally {
-      await this.workspaceCacheService.invalidateAndRecompute(workspaceId, [
-        'flatApplicationMaps',
-      ]);
     }
   }
 

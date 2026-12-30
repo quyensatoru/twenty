@@ -11,7 +11,7 @@ import { ThreadMessagePort } from '@quilted/threads';
 
 import { isDefined } from 'twenty-shared/utils';
 
-import { frontComponentHostCommunicationApi } from '@/remote/worker/thread/states/frontComponentHostCommunicationApi';
+import { frontComponentHostCommunicationApi } from '@/remote/environment/states/frontComponentHostCommunicationApi';
 import { HTML_TAG_TO_CUSTOM_ELEMENT_TAG } from '@/constants/HtmlTagToCustomElementTag';
 import { installClipboardPolyfill } from '@/polyfills/clipboard/utils/installClipboardPolyfill';
 import { installImageLoadingPolyfill } from '@/polyfills/image/utils/installImageLoadingPolyfill';
@@ -41,6 +41,7 @@ import { resolvePolyfillHooks } from '@/polyfills/dom/utils/resolvePolyfillHooks
 import { installPointerCapturePolyfill } from '@/polyfills/events/utils/installPointerCapturePolyfill';
 import { installEventConstructorPolyfills } from '@/polyfills/events/utils/installEventConstructorPolyfills';
 import { installHostEventRetargetingPolyfill } from '@/polyfills/events/utils/installHostEventRetargetingPolyfill';
+import { installOutsidePressObservation } from '@/polyfills/events/utils/installOutsidePressObservation';
 import { installSelectorMethodsPolyfill } from '@/polyfills/selectors/utils/installSelectorMethodsPolyfill';
 import { workerGeometryStore } from '@/polyfills/geometry/states/workerGeometryStore';
 import { installElementGeometryPolyfill } from '@/polyfills/geometry/utils/installElementGeometryPolyfill';
@@ -63,12 +64,14 @@ import { exposeGlobals } from '@/utils/exposeGlobals';
 import { installAriaBooleanPropertyAccessors } from '@/remote/elements/utils/installAriaBooleanPropertyAccessors';
 import { installStylePropertyOnRemoteElements } from '@/remote/elements/utils/installStylePropertyOnRemoteElements';
 import { patchRemoteElementAttributes } from '@/remote/elements/utils/patchRemoteElementAttributes';
+import { dispatchOutsidePressEvent } from '@/remote/elements/utils/dispatchOutsidePressEvent';
+import { dispatchOwnedPressEvent } from '@/remote/elements/utils/dispatchOwnedPressEvent';
 import { resolveRemoteElementPrototypes } from '@/remote/elements/utils/resolveRemoteElementPrototypes';
-import { buildFrontComponentHostCommunicationApiFromThreadImports } from '@/remote/worker/thread/utils/buildFrontComponentHostCommunicationApiFromThreadImports';
-import { handleCommandConfirmationModalResult } from '@/remote/worker/thread/utils/handleCommandConfirmationModalResult';
+import { buildFrontComponentHostCommunicationApiFromThreadImports } from '@/remote/thread/utils/buildFrontComponentHostCommunicationApiFromThreadImports';
+import { handleCommandConfirmationModalResult } from '@/remote/thread/utils/handleCommandConfirmationModalResult';
 import { installErrorEventBridge } from '@/remote/worker/thread/utils/installErrorEventBridge';
 import { renderFrontComponent } from '@/remote/worker/rendering/utils/renderFrontComponent';
-import { setFrontComponentExecutionContext } from '@/remote/worker/environment/utils/setFrontComponentExecutionContext';
+import { setFrontComponentExecutionContext } from '@/remote/environment/utils/setFrontComponentExecutionContext';
 import { type FrontComponentHostThread } from '@/types/FrontComponentHostThread';
 import { type FrontComponentHostThreadExports } from '@/types/FrontComponentHostThreadExports';
 import { type WorkerExports } from '@/types/WorkerExports';
@@ -132,10 +135,11 @@ const workerPointerCapture = installPointerCapturePolyfill({
   elementPrototype: HTMLElement.prototype,
   documentTarget: document,
 });
+const polyfillHooks = resolvePolyfillHooks(
+  resolveGlobalScopeInstallTargets(toGlobalScopeRecord(globalThis)),
+);
 installActiveElementDetachmentHook({
-  hooks: resolvePolyfillHooks(
-    resolveGlobalScopeInstallTargets(toGlobalScopeRecord(globalThis)),
-  ),
+  hooks: polyfillHooks,
   activeElementStore: workerActiveElementStore,
   onRemoveSubtree: (node) => {
     workerFocusTransport.blurFocusedElementWithinSubtree(node);
@@ -143,6 +147,10 @@ installActiveElementDetachmentHook({
     workerScrollStore.scheduleDetachedElementSweep();
     workerPointerCapture.scheduleDetachedCaptureSweep();
   },
+});
+const workerOutsidePressObservation = installOutsidePressObservation({
+  hooks: polyfillHooks,
+  documentTarget: document,
 });
 installHostEventRetargetingPolyfill(HTMLElement.prototype);
 installElementClickMethodPolyfill(HTMLElement.prototype);
@@ -293,6 +301,12 @@ const workerExports: WorkerExports = {
   pushCapturedPointerEvent: async (update) => {
     workerPointerCapture.dispatchCapturedPointerEvent(update);
   },
+  pushOutsidePressEvent: async (eventData) => {
+    dispatchOutsidePressEvent({ documentTarget: document, eventData });
+  },
+  pushOwnedPressEvent: async (eventData) => {
+    dispatchOwnedPressEvent({ documentTarget: document, eventData });
+  },
   pushMediaSessionEvents: async (batch) => {
     workerMediaBridge.dispatchEvents(batch);
   },
@@ -316,6 +330,7 @@ self.addEventListener('message', (event) => {
 
   workerGeometryStore.connectTransport(nextHostThread.imports);
   workerMediaBridge.connectTransport(nextHostThread.imports);
+  workerOutsidePressObservation.connectTransport(nextHostThread.imports);
 
   transferredPort.start();
 });

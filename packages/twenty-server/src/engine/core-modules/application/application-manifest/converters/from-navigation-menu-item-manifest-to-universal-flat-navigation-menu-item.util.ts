@@ -1,5 +1,9 @@
-import { type NavigationMenuItemManifest } from 'twenty-shared/application';
+import {
+  normalizeNavigationMenuItemManifest,
+  type NavigationMenuItemManifest,
+} from 'twenty-shared/application';
 
+import { fromConditionalAvailabilityExpressionToNodeOrThrow } from 'src/engine/core-modules/application/application-manifest/converters/from-conditional-availability-expression-to-node-or-throw.util';
 import { type UniversalFlatNavigationMenuItem } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-navigation-menu-item.type';
 
 export const fromNavigationMenuItemManifestToUniversalFlatNavigationMenuItem =
@@ -23,15 +27,32 @@ export const fromNavigationMenuItemManifestToUniversalFlatNavigationMenuItem =
       viewUniversalIdentifier:
         navigationMenuItemManifest.viewUniversalIdentifier ?? null,
       link: navigationMenuItemManifest.link ?? null,
-      folderUniversalIdentifier:
-        navigationMenuItemManifest.folderUniversalIdentifier ?? null,
+      nativePageKey: navigationMenuItemManifest.nativePageKey ?? null,
+      builtInSectionKey: navigationMenuItemManifest.builtInSectionKey ?? null,
+      visibleItemLimit: navigationMenuItemManifest.visibleItemLimit ?? null,
+      conditionalAvailability:
+        fromConditionalAvailabilityExpressionToNodeOrThrow({
+          expression: navigationMenuItemManifest.conditionalAvailability,
+          metadataName: 'navigationMenuItem',
+          fields: undefined,
+          entityLabel:
+            navigationMenuItemManifest.name ??
+            navigationMenuItemManifest.universalIdentifier,
+        }),
+      parentUniversalIdentifier:
+        normalizeNavigationMenuItemManifest(navigationMenuItemManifest)
+          .parentUniversalIdentifier ?? null,
       targetObjectMetadataUniversalIdentifier:
         navigationMenuItemManifest.targetObjectUniversalIdentifier ?? null,
       pageLayoutUniversalIdentifier:
         navigationMenuItemManifest.pageLayoutUniversalIdentifier ?? null,
       agentChatChannelUniversalIdentifier: null,
+      workflowUniversalIdentifier: null,
+      agentUniversalIdentifier: null,
       targetRecordId: null,
       userWorkspaceId: null,
+      isActive: true,
+      overrides: null,
       createdAt: now,
       updatedAt: now,
     };

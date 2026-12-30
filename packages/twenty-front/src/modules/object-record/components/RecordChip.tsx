@@ -1,17 +1,17 @@
 import { getChipLabel } from '@/ui/field/display/utils/getChipLabel';
 import { getLinkToShowPage } from '@/object-metadata/utils/getLinkToShowPage';
+import { RecordAvatar } from '@/object-record/components/RecordAvatar';
 import { useRecordChipData } from '@/object-record/hooks/useRecordChipData';
+import { useOpenRecordShowPage } from '@/object-record/record-index/hooks/useOpenRecordShowPage';
 import { useResolveOpenRecordIn } from '@/object-record/record-index/hooks/useResolveOpenRecordIn';
 import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
-import { AvatarOrIcon } from '@/ui/field/display/components/internal/AvatarOrIcon/AvatarOrIcon';
 import { LinkChip } from '@/ui/navigation/link/components/LinkChip/LinkChip';
 import { type TriggerEventType } from '@/ui/navigation/types/TriggerEventType';
 import { type MouseEvent } from 'react';
-import { CoreObjectNameSingular, OpenRecordIn } from 'twenty-shared/types';
+import { StandardObjectNameSingular, OpenRecordIn } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 import { Chip, type ChipSize } from 'twenty-ui/primitives/data-display';
-import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 
 type RecordChipProps = {
   objectNameSingular: string;
@@ -50,25 +50,15 @@ export const RecordChip = ({
   const { text: label, content } = getChipLabel(recordChipData.name);
 
   const { openRecordInSidePanel } = useOpenRecordInSidePanel();
+  const { openRecordShowPage } = useOpenRecordShowPage();
 
   const openRecordIn = useResolveOpenRecordIn(objectNameSingular);
-
-  const handleCustomClick = isDefined(onClick)
-    ? onClick
-    : openRecordIn === OpenRecordIn.SIDE_PANEL
-      ? (_event: MouseEvent<HTMLElement>) => {
-          openRecordInSidePanel({
-            recordId: record.id,
-            objectNameSingular,
-          });
-        }
-      : undefined;
 
   // TODO temporary until we create a record show page for Workspaces members
 
   if (
     forceDisableClick ||
-    objectNameSingular === CoreObjectNameSingular.WorkspaceMember
+    objectNameSingular === StandardObjectNameSingular.WorkspaceMember
   ) {
     return (
       <Chip
@@ -77,20 +67,31 @@ export const RecordChip = ({
         maxWidth={maxWidth}
         variant="plain"
         startElement={
-          isIconHidden ? null : (
-            <AvatarOrIcon
-              name={recordChipData.name}
-              colorSeed={record.id}
-              shape={recordChipData.avatarShape}
-              src={getAbsoluteImageUrl(recordChipData.avatarUrl ?? '')}
-            />
-          )
+          isIconHidden ? null : <RecordAvatar recordChipData={recordChipData} />
         }
       >
         {isLabelHidden ? undefined : content}
       </Chip>
     );
   }
+
+  const recordShowPagePath =
+    to ?? getLinkToShowPage(objectNameSingular, record);
+
+  const getRecordChipClickHandler = () => {
+    if (isDefined(onClick)) {
+      return onClick;
+    }
+
+    if (openRecordIn === OpenRecordIn.SIDE_PANEL) {
+      return () =>
+        openRecordInSidePanel({ recordId: record.id, objectNameSingular });
+    }
+
+    if (openRecordIn === OpenRecordIn.SPLIT_VIEW && !isDefined(to)) {
+      return () => openRecordShowPage({ recordShowPagePath, openRecordIn });
+    }
+  };
 
   return (
     <LinkChip
@@ -99,19 +100,12 @@ export const RecordChip = ({
       weight={isBold ? 'medium' : 'regular'}
       aria-label={isLabelHidden ? label : undefined}
       startElement={
-        isIconHidden ? null : (
-          <AvatarOrIcon
-            name={recordChipData.name}
-            colorSeed={record.id}
-            shape={recordChipData.avatarShape}
-            src={getAbsoluteImageUrl(recordChipData.avatarUrl ?? '')}
-          />
-        )
+        isIconHidden ? null : <RecordAvatar recordChipData={recordChipData} />
       }
       variant={variant === 'ghost' ? 'plain' : (variant ?? 'soft')}
       clickable={variant !== 'ghost'}
-      to={to ?? getLinkToShowPage(objectNameSingular, record)}
-      onClick={handleCustomClick}
+      to={recordShowPagePath}
+      onClick={getRecordChipClickHandler()}
       triggerEvent={triggerEvent}
     >
       {isLabelHidden ? undefined : content}

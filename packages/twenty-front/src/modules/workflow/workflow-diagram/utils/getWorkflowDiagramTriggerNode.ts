@@ -1,3 +1,4 @@
+import { AUTOMATICALLY_LAID_OUT_NODE_PLACEHOLDER_POSITION } from '@/workflow/workflow-diagram/constants/AutomaticallyLaidOutNodePlaceholderPosition';
 import { type WorkflowTrigger } from '@/workflow/types/Workflow';
 import { getWorkflowStepDisplayName } from '@/workflow/utils/getWorkflowStepDisplayName';
 import { splitWorkflowTriggerEventName } from '@/workflow/utils/splitWorkflowTriggerEventName';
@@ -36,6 +37,12 @@ export const getWorkflowDiagramTriggerNode = ({
 
       break;
     }
+    case 'APP_EVENT': {
+      triggerDefaultLabel = doNotTranslate('App event');
+      triggerIcon = getTriggerIcon(trigger);
+
+      break;
+    }
     case 'DATABASE_EVENT': {
       const triggerEvent = splitWorkflowTriggerEventName(
         trigger.settings.eventName,
@@ -67,17 +74,16 @@ export const getWorkflowDiagramTriggerNode = ({
         type: trigger.type,
       }),
       icon: triggerIcon,
+      ...(trigger.type === 'APP_EVENT'
+        ? {
+            eventUniversalIdentifier: trigger.settings.eventUniversalIdentifier,
+          }
+        : {}),
       stepId: 'trigger',
       hasNextStepIds:
         isDefined(trigger.nextStepIds) && trigger.nextStepIds.length > 0,
-      position: trigger.position ?? {
-        x: 0,
-        y: 0,
-      },
     } satisfies WorkflowDiagramStepNodeData,
-    position: trigger.position ?? {
-      x: 0,
-      y: 0,
-    },
+    position:
+      trigger.position ?? AUTOMATICALLY_LAID_OUT_NODE_PLACEHOLDER_POSITION,
   };
 };

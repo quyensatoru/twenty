@@ -1,10 +1,21 @@
 import { AppChip } from '@/applications/components/AppChip';
 import { useNumberFormat } from '@/localization/hooks/useNumberFormat';
+import { ApplicationPlanInclusionLine } from '@/marketplace/components/ApplicationPlanInclusionLine';
+import { type ApplicationPricingLine } from '@/marketplace/types/ApplicationPricingLine';
+import { type ApplicationContentLink } from '@/settings/applications/types/ApplicationContentLink';
 import { getInstallCountEstimate } from '@/settings/applications/utils/getInstallCountEstimate';
+import { css } from '@linaria/core';
 import { styled } from '@linaria/react';
-import { plural, t } from '@lingui/core/macro';
+import { type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { plural } from '@lingui/core/macro';
 import { isNonEmptyString } from '@sniptt/guards';
-import { emailSchema, isDefined, isSafeUrl } from 'twenty-shared/utils';
+import {
+  emailSchema,
+  isDefined,
+  isNonEmptyArray,
+  isSafeUrl,
+} from 'twenty-shared/utils';
 import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import {
   IconAlertTriangle,
@@ -13,6 +24,7 @@ import {
   IconCurrencyDollar,
   IconDownload,
   IconLink,
+  IconListDetails,
   IconMail,
   IconShare2,
   IconTag,
@@ -22,6 +34,7 @@ import {
 } from 'twenty-ui/icon';
 import { Button } from 'twenty-ui/primitives/input';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 export type DeveloperLinks = {
   websiteUrl?: string;
@@ -42,14 +55,16 @@ type SettingsApplicationAboutSidebarProps = {
   installCount?: number;
   category?: string;
   pricingDescription?: string;
-  billsCredits?: boolean;
+  pricingLines?: ApplicationPricingLine[];
+  isPaid?: boolean;
   developerLinks?: DeveloperLinks;
+  contentLink?: ApplicationContentLink;
 };
 
 type AboutRow = {
   Icon: IconComponent;
   label: string;
-  tooltip?: string;
+  tooltip?: ReactNode;
 };
 
 type ResourceLink = AboutRow & {
@@ -121,6 +136,7 @@ const StyledSectionLabel = styled.div`
 const StyledRow = styled.div`
   align-items: center;
   color: ${themeCssVariables.font.color.secondary};
+  cursor: default;
   display: flex;
   font-size: ${themeCssVariables.font.size.sm};
   font-weight: ${themeCssVariables.font.weight.medium};
@@ -129,7 +145,7 @@ const StyledRow = styled.div`
   min-height: ${themeCssVariables.spacing[6]};
 `;
 
-const StyledResourceLink = styled.a`
+const sidebarLinkClassName = css`
   align-items: center;
   color: ${themeCssVariables.font.color.secondary};
   display: flex;
@@ -150,6 +166,12 @@ const StyledRowIcon = styled.div`
   flex-shrink: 0;
 `;
 
+const StyledPricingLines = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing['0.5']};
+`;
+
 export const SettingsApplicationAboutSidebar = ({
   applicationId,
   logoUrl,
@@ -161,9 +183,12 @@ export const SettingsApplicationAboutSidebar = ({
   installCount,
   category,
   pricingDescription,
-  billsCredits = false,
+  pricingLines = [],
+  isPaid = false,
   developerLinks,
+  contentLink,
 }: SettingsApplicationAboutSidebarProps) => {
+  const { t } = useLingui();
   const theme = useTheme();
   const { formatNumber } = useNumberFormat();
 
@@ -198,6 +223,28 @@ export const SettingsApplicationAboutSidebar = ({
     ];
   };
 
+  const getPaidAppTooltip = (): ReactNode => {
+    if (!isNonEmptyArray(pricingLines)) {
+      return trimmedPricingDescription;
+    }
+
+    return (
+      <StyledPricingLines>
+        {pricingLines.map(({ label, isPlanInclusion }, index) =>
+          isPlanInclusion ? (
+            <ApplicationPlanInclusionLine
+              key={index}
+              label={label}
+              isInTooltip
+            />
+          ) : (
+            <div key={index}>{label}</div>
+          ),
+        )}
+      </StyledPricingLines>
+    );
+  };
+
   const aboutRows: AboutRow[] = [
     ...(isDefined(trimmedAuthor)
       ? [{ Icon: IconUserCircle, label: t`by ${trimmedAuthor}` }]
@@ -209,12 +256,12 @@ export const SettingsApplicationAboutSidebar = ({
     ...(isDefined(trimmedCategory)
       ? [{ Icon: IconTag, label: trimmedCategory }]
       : []),
-    ...(billsCredits
+    ...(isPaid
       ? [
           {
             Icon: IconCurrencyDollar,
-            label: t`Bills credits`,
-            tooltip: trimmedPricingDescription,
+            label: t`Paid app`,
+            tooltip: getPaidAppTooltip(),
           },
         ]
       : []),
@@ -286,7 +333,7 @@ export const SettingsApplicationAboutSidebar = ({
         )}
       </StyledHeader>
 
-      {aboutRows.length > 0 && (
+      {(aboutRows.length > 0 || isDefined(contentLink)) && (
         <StyledSection>
           <StyledSectionLabel>{t`About`}</StyledSectionLabel>
           {aboutRows.map(({ Icon, label, tooltip }) => (
@@ -297,10 +344,22 @@ export const SettingsApplicationAboutSidebar = ({
               <OverflowingTextWithTooltip
                 text={label}
                 tooltipContent={tooltip}
+                isTooltipMultiline
                 alwaysShowTooltip={isDefined(tooltip)}
               />
             </StyledRow>
           ))}
+          {isDefined(contentLink) && (
+            <Link className={sidebarLinkClassName} to={contentLink.path}>
+              <StyledRowIcon>
+                <IconListDetails size={theme.icon.size.sm} />
+              </StyledRowIcon>
+              {plural(contentLink.itemCount, {
+                one: `${formatNumber(contentLink.itemCount)} resource`,
+                other: `${formatNumber(contentLink.itemCount)} resources`,
+              })}
+            </Link>
+          )}
         </StyledSection>
       )}
 
@@ -308,7 +367,8 @@ export const SettingsApplicationAboutSidebar = ({
         <StyledSection>
           <StyledSectionLabel>{t`Resources`}</StyledSectionLabel>
           {resourceLinks.map(({ Icon, label, href }) => (
-            <StyledResourceLink
+            <a
+              className={sidebarLinkClassName}
               key={label}
               href={href}
               target="_blank"
@@ -318,7 +378,7 @@ export const SettingsApplicationAboutSidebar = ({
                 <Icon size={theme.icon.size.sm} />
               </StyledRowIcon>
               <OverflowingTextWithTooltip text={label} />
-            </StyledResourceLink>
+            </a>
           ))}
         </StyledSection>
       )}

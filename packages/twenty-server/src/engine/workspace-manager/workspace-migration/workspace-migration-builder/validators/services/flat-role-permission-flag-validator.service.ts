@@ -5,12 +5,15 @@ import { ALL_METADATA_NAME } from 'twenty-shared/metadata';
 import { isDefined } from 'twenty-shared/utils';
 
 import { findFlatEntityByUniversalIdentifier } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier.util';
-import { PermissionsExceptionCode } from 'src/engine/metadata-modules/permissions/permissions.exception';
+import { PermissionsExceptionCode } from 'src/engine/permissions/permissions.exception';
 import { FailedFlatEntityValidation } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/types/failed-flat-entity-validation.type';
 import { getEmptyFlatEntityValidationError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/utils/get-flat-entity-validation-error.util';
 import { FlatEntityUpdateValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-update-validation-args.type';
 import { UniversalFlatEntityValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-validation-args.type';
 import { getPermissionFlagNotFoundError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-permission-flag-not-found-error.util';
+import { findEditableApplicationGrant } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/find-editable-application-grant.util';
+import { getRequestedPermissionRemovedError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-requested-permission-removed-error.util';
+import { getRoleNotEditableErrors } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-role-not-editable-errors.util';
 import { validateRoleBelongsToCallerApplication } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-role-belongs-to-caller-application.util';
 
 @Injectable()
@@ -21,10 +24,18 @@ export class FlatRolePermissionFlagValidatorService {
       flatPermissionFlagMaps,
       flatRolePermissionFlagMaps: optimisticFlatRolePermissionFlagMaps,
       flatRoleMaps,
+      flatRoleTargetMaps,
     },
+    additionalCacheDataMaps: { featureFlagsMap },
     buildOptions,
-  }: UniversalFlatEntityValidationArgs<
-    typeof ALL_METADATA_NAME.rolePermissionFlag
+  }: Pick<
+    UniversalFlatEntityValidationArgs<
+      typeof ALL_METADATA_NAME.rolePermissionFlag
+    >,
+    | 'additionalCacheDataMaps'
+    | 'buildOptions'
+    | 'flatEntityToValidate'
+    | 'optimisticFlatEntityMapsAndRelatedFlatEntityMaps'
   >): FailedFlatEntityValidation<'rolePermissionFlag', 'create'> {
     const validationResult = getEmptyFlatEntityValidationError({
       flatEntityMinimalInformation: {
@@ -72,13 +83,23 @@ export class FlatRolePermissionFlagValidatorService {
         }),
       );
 
-      if (!referencedRole.isEditable) {
-        validationResult.errors.push({
-          code: PermissionsExceptionCode.ROLE_NOT_EDITABLE,
-          message: t`Role is not editable`,
-          userFriendlyMessage: msg`This role cannot be modified because it is a system role. Only custom roles can be edited.`,
-        });
-      }
+      validationResult.errors.push(
+        ...getRoleNotEditableErrors({
+          flatRole: referencedRole,
+          buildOptions,
+          isEditableGrantChange:
+            flatRolePermissionFlagToValidate.scope === 'ALL_ITEMS' &&
+            isDefined(
+              findEditableApplicationGrant({
+                flatRole: referencedRole,
+                flatRoleMaps,
+                flatRoleTargetMaps,
+                featureFlagsMap,
+                buildOptions,
+              }),
+            ),
+        }),
+      );
     }
 
     const referencedPermissionFlag = findFlatEntityByUniversalIdentifier({
@@ -179,13 +200,9 @@ export class FlatRolePermissionFlagValidatorService {
         }),
       );
 
-      if (!referencedRole.isEditable) {
-        validationResult.errors.push({
-          code: PermissionsExceptionCode.ROLE_NOT_EDITABLE,
-          message: t`Role is not editable`,
-          userFriendlyMessage: msg`This role cannot be modified because it is a system role. Only custom roles can be edited.`,
-        });
-      }
+      validationResult.errors.push(
+        ...getRoleNotEditableErrors({ flatRole: referencedRole, buildOptions }),
+      );
     }
 
     const updatedPermissionFlagUniversalIdentifier =
@@ -234,7 +251,10 @@ export class FlatRolePermissionFlagValidatorService {
     optimisticFlatEntityMapsAndRelatedFlatEntityMaps: {
       flatRolePermissionFlagMaps: optimisticFlatRolePermissionFlagMaps,
       flatRoleMaps,
+      flatRoleTargetMaps,
     },
+    additionalCacheDataMaps: { featureFlagsMap },
+    buildOptions,
   }: UniversalFlatEntityValidationArgs<
     typeof ALL_METADATA_NAME.rolePermissionFlag
   >): FailedFlatEntityValidation<'rolePermissionFlag', 'delete'> {
@@ -264,12 +284,35 @@ export class FlatRolePermissionFlagValidatorService {
         flatEntityMaps: flatRoleMaps,
       });
 
-      if (isDefined(referencedRole) && !referencedRole.isEditable) {
-        validationResult.errors.push({
-          code: PermissionsExceptionCode.ROLE_NOT_EDITABLE,
-          message: t`Role is not editable`,
-          userFriendlyMessage: msg`This role cannot be modified because it is a system role. Only custom roles can be edited.`,
+      if (isDefined(referencedRole)) {
+        const editableGrant = findEditableApplicationGrant({
+          flatRole: referencedRole,
+          flatRoleMaps,
+          flatRoleTargetMaps,
+          featureFlagsMap,
+          buildOptions,
         });
+
+        validationResult.errors.push(
+          ...getRoleNotEditableErrors({
+            flatRole: referencedRole,
+            buildOptions,
+            isEditableGrantChange: isDefined(editableGrant),
+          }),
+        );
+
+        const isPermissionFlagRequested =
+          editableGrant?.requestedFlatRole?.rolePermissionFlagUniversalIdentifiers.some(
+            (requestedUniversalIdentifier) =>
+              optimisticFlatRolePermissionFlagMaps.byUniversalIdentifier[
+                requestedUniversalIdentifier
+              ]?.permissionFlagUniversalIdentifier ===
+              existingFlatRolePermissionFlag.permissionFlagUniversalIdentifier,
+          ) ?? false;
+
+        if (isPermissionFlagRequested) {
+          validationResult.errors.push(getRequestedPermissionRemovedError());
+        }
       }
     }
 

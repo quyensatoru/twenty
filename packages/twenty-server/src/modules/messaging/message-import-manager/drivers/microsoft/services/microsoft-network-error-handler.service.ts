@@ -1,24 +1,30 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { z } from 'zod';
+
 import {
   MessageImportDriverException,
   MessageImportDriverExceptionCode,
 } from 'src/modules/messaging/message-import-manager/drivers/exceptions/message-import-driver.exception';
-import { isMicrosoftClientTemporaryError } from 'src/modules/messaging/message-import-manager/drivers/microsoft/utils/is-temporary-error.utils';
+import { isMicrosoftClientTemporaryError } from 'src/modules/messaging/message-import-manager/drivers/microsoft/utils/is-temporary-error.util';
 
 @Injectable()
 export class MicrosoftNetworkErrorHandler {
   private readonly logger = new Logger(MicrosoftNetworkErrorHandler.name);
 
-  // oxlint-disable-next-line typescript/no-explicit-any
-  public handleError(error: any): MessageImportDriverException | null {
-    const isBodyString = error.body && typeof error.body === 'string';
+  public handleError(
+    error: Error & {
+      code?: string;
+      body?: unknown;
+    },
+  ): MessageImportDriverException | null {
+    const parsedBody = z.string().safeParse(error.body);
     const isTemporaryError =
-      isBodyString && isMicrosoftClientTemporaryError(error.body);
+      parsedBody.success && isMicrosoftClientTemporaryError(parsedBody.data);
 
     if (isTemporaryError) {
       return new MessageImportDriverException(
-        `code: ${error.code} - body: ${error.body}`,
+        `code: ${error.code} - body: ${parsedBody.data}`,
         MessageImportDriverExceptionCode.TEMPORARY_ERROR,
         { cause: error },
       );

@@ -16,9 +16,9 @@ import {
   type WorkflowManifest,
   workflowManifestSchema,
 } from 'twenty-shared/application';
-import { WorkflowVisibility } from 'twenty-shared/types';
-import { v4 } from 'uuid';
+import { v4, v7 } from 'uuid';
 
+import { APPLICATION_RUN_IDENTITY } from 'src/engine/core-modules/run-identity/constants/application-run-identity.constant';
 import { WorkflowVersionStatus } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
 import { type FlatWorkflow } from 'src/engine/metadata-modules/flat-workflow/types/flat-workflow.type';
 import { type FlatWorkflowVersion } from 'src/engine/metadata-modules/flat-workflow-version/types/flat-workflow-version.type';
@@ -29,6 +29,7 @@ import { type WorkflowTrigger } from 'src/modules/workflow/workflow-trigger/type
 const fromFlatWorkflowVersionToUniversalFlatWorkflowVersion = ({
   workspaceId: _workspaceId,
   applicationId: _applicationId,
+  coreWorkflowId: _coreWorkflowId,
   ...universalFlatWorkflowVersion
 }: FlatWorkflowVersion): UniversalFlatWorkflowVersion & { id: string } =>
   universalFlatWorkflowVersion;
@@ -40,7 +41,7 @@ const buildPublishedFlatUniversalWorkflowVersion = ({
   UniversalFlatWorkflowVersion,
   | 'universalIdentifier'
   | 'applicationUniversalIdentifier'
-  | 'coreWorkflowId'
+  | 'coreWorkflowUniversalIdentifier'
   | 'workflowId'
   | 'steps'
   | 'createdAt'
@@ -50,7 +51,6 @@ const buildPublishedFlatUniversalWorkflowVersion = ({
   trigger: WorkflowTrigger;
 }): UniversalFlatWorkflowVersion & { id: string } => ({
   ...version,
-  workspaceWorkflowVersionId: null,
   isSystemSideEffect: true,
   status: WorkflowVersionStatus.ACTIVE,
   triggers: [trigger],
@@ -85,10 +85,10 @@ export const fromWorkflowManifestToUniversalFlatWorkflowOrThrow = ({
     );
   }
   const definition = parsed.data;
-  const workflowId = existingWorkflow?.id ?? v4();
+  const workflowId = existingWorkflow?.id ?? v7();
 
-  const steps = definition.version.steps.map((step, index) =>
-    fromWorkflowStepManifestToActionOrThrow({ step, index, references }),
+  const steps = definition.version.steps.map((step) =>
+    fromWorkflowStepManifestToActionOrThrow({ step, references }),
   );
 
   const trigger = fromWorkflowTriggerManifestToTriggerOrThrow({
@@ -98,9 +98,9 @@ export const fromWorkflowManifestToUniversalFlatWorkflowOrThrow = ({
 
   const keptActiveVersion =
     isDefined(activeVersion) &&
-    isSameWorkflowVersionDefinition(activeVersion, {
-      triggers: [trigger],
-      steps,
+    isSameWorkflowVersionDefinition({
+      left: activeVersion,
+      right: { triggers: [trigger], steps },
     })
       ? activeVersion
       : undefined;
@@ -108,7 +108,7 @@ export const fromWorkflowManifestToUniversalFlatWorkflowOrThrow = ({
   const flatUniversalWorkflowVersion = isDefined(keptActiveVersion)
     ? fromFlatWorkflowVersionToUniversalFlatWorkflowVersion(keptActiveVersion)
     : buildPublishedFlatUniversalWorkflowVersion({
-        id: existingVersion?.id ?? v4(),
+        id: existingVersion?.id ?? v7(),
         universalIdentifier: isWorkspaceCustomApplication
           ? v4()
           : getWorkflowVersionUniversalIdentifier({
@@ -116,7 +116,7 @@ export const fromWorkflowManifestToUniversalFlatWorkflowOrThrow = ({
               workflowUniversalIdentifier: definition.universalIdentifier,
             }),
         applicationUniversalIdentifier,
-        coreWorkflowId: workflowId,
+        coreWorkflowUniversalIdentifier: definition.universalIdentifier,
         workflowId: existingWorkflow?.workspaceWorkflowId ?? null,
         trigger,
         steps,
@@ -136,13 +136,12 @@ export const fromWorkflowManifestToUniversalFlatWorkflowOrThrow = ({
     applicationUniversalIdentifier,
     name: definition.name,
     isSystem: definition.isSystem ?? false,
-    visibility: WorkflowVisibility.WORKSPACE,
+    isPrivate: false,
     createdByUserWorkspaceId: null,
+    runAs: APPLICATION_RUN_IDENTITY,
     workspaceWorkflowId: null,
-    lastPublishedVersionId: isDefined(keptActiveVersion)
-      ? (existingWorkflow?.lastPublishedVersionId ?? null)
-      : null,
     lastPublishedCoreWorkflowVersionId: versionId,
+    navigationMenuItemUniversalIdentifiers: [],
     createdAt: existingWorkflow?.createdAt ?? now,
     updatedAt: now,
     versionDefinitionHash: isDefined(keptActiveVersion)

@@ -18,6 +18,9 @@ const appAgent: FlatAgent = {
   name: 'researcher',
   label: 'Researcher',
   icon: 'IconRobot',
+  avatarColor: null,
+  avatarShape: null,
+  avatarFace: null,
   description: 'Finds things',
   prompt: 'Research the company',
   modelId: 'auto',
@@ -26,7 +29,11 @@ const appAgent: FlatAgent = {
   triggers: [],
   isSystem: true,
   isActive: true,
+  isPrivate: false,
+  createdByUserWorkspaceId: null,
   overrides: null,
+  navigationMenuItemIds: [],
+  navigationMenuItemUniversalIdentifiers: [],
   createdAt: '2026-10-01T00:00:00.000Z',
   updatedAt: '2026-10-01T00:00:00.000Z',
   deletedAt: null,
@@ -59,7 +66,7 @@ const updateAsWorkspace = (
   fromUpdateAgentInputToFlatAgentToUpdate({
     updateAgentInput,
     flatAgentMaps,
-    flatRoleTargetByAgentIdMaps: {},
+    flatRoleTargetMaps: createEmptyFlatEntityMaps(),
     flatRoleMaps: createEmptyFlatEntityMaps(),
     callerApplicationUniversalIdentifier:
       WORKSPACE_CUSTOM_APPLICATION_UNIVERSAL_IDENTIFIER,
@@ -94,7 +101,11 @@ describe('fromUpdateAgentInputToFlatAgentToUpdate', () => {
       },
     });
     expect(
-      fromFlatAgentWithRoleIdToAgentDto({ ...flatAgentToUpdate, roleId: null }),
+      fromFlatAgentWithRoleIdToAgentDto({
+        flatAgentWithRoleId: { ...flatAgentToUpdate, roleId: null },
+        flatObjectMetadataMaps: createEmptyFlatEntityMaps(),
+        flatFieldMetadataMaps: createEmptyFlatEntityMaps(),
+      }),
     ).toMatchObject({
       name: 'researcher',
       label: 'Market researcher',
@@ -123,7 +134,7 @@ describe('fromUpdateAgentInputToFlatAgentToUpdate', () => {
         },
         flatEntityMaps: createEmptyFlatEntityMaps(),
       }),
-      flatRoleTargetByAgentIdMaps: {},
+      flatRoleTargetMaps: createEmptyFlatEntityMaps(),
       flatRoleMaps: createEmptyFlatEntityMaps(),
       callerApplicationUniversalIdentifier:
         WORKSPACE_CUSTOM_APPLICATION_UNIVERSAL_IDENTIFIER,
@@ -140,7 +151,7 @@ describe('fromUpdateAgentInputToFlatAgentToUpdate', () => {
     const { flatAgentToUpdate } = updateAsWorkspace({
       id: appAgent.id,
       label: 'Market researcher',
-      isActive: null as unknown as boolean,
+      isActive: null,
     });
 
     expect(flatAgentToUpdate.isActive).toBe(true);

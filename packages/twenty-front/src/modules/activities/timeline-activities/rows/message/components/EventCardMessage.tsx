@@ -1,7 +1,7 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { styled } from '@linaria/react';
 import { Trans } from '@lingui/react/macro';
-import { CoreObjectNameSingular } from 'twenty-shared/types';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { isDefined, isFieldValueRestricted } from 'twenty-shared/utils';
 import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import { themeCssVariables } from 'twenty-ui/theme';
@@ -10,6 +10,7 @@ import { type EmailThreadMessage } from '@/activities/emails/types/EmailThreadMe
 import { EventCardMessageForbidden } from '@/activities/timeline-activities/rows/message/components/EventCardMessageForbidden';
 import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
 import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
+import { EventCardMessageSkeleton } from '@/activities/timeline-activities/rows/message/components/EventCardMessageSkeleton';
 
 const StyledEventCardMessageContainer = styled.div`
   cursor: pointer;
@@ -66,7 +67,7 @@ export const EventCardMessage = ({
     loading,
     error,
   } = useFindOneRecord<EmailThreadMessage>({
-    objectNameSingular: CoreObjectNameSingular.Message,
+    objectNameSingular: StandardObjectNameSingular.Message,
     objectRecordId: messageId,
     recordGqlFields: {
       id: true,
@@ -105,7 +106,7 @@ export const EventCardMessage = ({
   }
 
   if (loading) {
-    return <Trans>Loading...</Trans>;
+    return <EventCardMessageSkeleton />;
   }
 
   if (!isDefined(message)) {
@@ -125,7 +126,7 @@ export const EventCardMessage = ({
     if (isDefined(message.messageThreadId)) {
       openRecordInSidePanel({
         recordId: message.messageThreadId,
-        objectNameSingular: CoreObjectNameSingular.MessageThread,
+        objectNameSingular: StandardObjectNameSingular.MessageThread,
       });
     }
   };

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { t } from '@lingui/core/macro';
 
+import { OPTION_DESCRIPTION_MAX_CHAR_LENGTH } from 'twenty-shared/metadata';
 import { themeColorSchema } from 'twenty-ui/utilities';
 import { computeOptionValueFromLabel } from '@/object-metadata/utils/computeOptionValueFromLabel';
 
@@ -11,6 +12,13 @@ const selectOptionSchema = z
     label: z.string().trim().min(1),
     position: z.number(),
     value: z.string(),
+    description: z
+      .string()
+      .max(OPTION_DESCRIPTION_MAX_CHAR_LENGTH)
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional(),
+    applicationId: z.string().optional(),
   })
   .refine(
     (option) => {
@@ -44,7 +52,7 @@ export const selectOptionsSchema = z
       return new Set(optionValues).size === options.length;
     },
     {
-      error: () => t`Options must have unique values`,
+      error: () => t`Options must have unique API values`,
     },
   )
   .refine(

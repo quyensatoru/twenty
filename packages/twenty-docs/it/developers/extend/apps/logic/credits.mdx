@@ -5,7 +5,7 @@ description: Dichiara per cosa viene fatturata la tua app e addebita crediti del
 
 import { PageBanner } from "/snippets/page-banner.mdx"
 
-## Panoramica
+## Panoramica {#overview}
 
 <Warning>
   Non è ancora attivo. L'addebito dei crediti per le app verrà lanciato ufficialmente a ottobre. Questa pagina viene pubblicata in anticipo per i partner che vogliono sperimentarla.
@@ -19,14 +19,7 @@ import { defineApplication } from 'twenty-sdk/define';
 export default defineApplication({
   // ...identity, variables...
   billing: {
-    description: '$20/month + $0.02 per minute recorded',
-    recurring: {
-      platformFee: {
-        period: 'MONTH',
-        amountMicroCredits: 20_000_000,
-        label: 'Platform fee',
-      },
-    },
+    description: '$0.02 per minute recorded',
     operations: {
       recordMeeting: {
         operationType: 'CALL_RECORDING',
@@ -37,73 +30,99 @@ export default defineApplication({
 });
 ```
 
-* `recurring` — tariffe fisse e per membro che la **piattaforma** applica per te, una volta per periodo di fatturazione.
+* `recurring` — rimosso, non più addebitato. Dichiara invece i [prezzi](#prices).
 * `operations` — ciò per cui addebiti durante l'utilizzo, da una funzione di logica.
 * `description` — una riga descrittiva visualizzata agli acquirenti nella scheda della tua app sul marketplace.
 
-Tutti e tre confluiscono nello stesso contatore di crediti e nella stessa ripartizione in **Impostazioni > Utilizzo**, quindi un workspace vede un'unica fattura.
+Le operazioni vengono conteggiate nel contatore dei crediti dello spazio di lavoro e nella relativa ripartizione **Impostazioni > Utilizzo**.
 
-## Addebiti ricorrenti
+## Addebiti ricorrenti {#recurring-charges}
 
-Un addebito ricorrente è una tariffa di abbonamento: un importo mensile fisso, un importo per membro del workspace o entrambi. Dichiari l'importo e la piattaforma lo addebita. La tua app non chiama mai `chargeCredits` per questi.
+<Warning>
+  Rimosso a favore dei [prezzi](#prices). La piattaforma non effettua più addebiti `recurring` e la compilazione continua a segnalarli. Dichiara invece `billing.prices`.
+</Warning>
+
+## Prezzi {#prices}
+
+Un prezzo viene addebitato in valuta reale anziché in crediti. Viene fatturato come voce dell'abbonamento Twenty dello spazio di lavoro, in modo che lo spazio di lavoro mantenga un'unica fattura. Per ora i prezzi sono solo in dollari statunitensi.
 
 ```ts src/application-config.ts
 billing: {
-  recurring: {
-    platformFee: {
-      period: 'MONTH',
-      amountMicroCredits: 20_000_000,
-      label: 'Platform fee',
+  prices: [
+    {
+      universalIdentifier: '3f0c9a52-6b1e-4d7a-9c35-8e2f1a4b7d60',
+      label: 'Platform',
+      type: 'RECURRING',
+      billingPeriod: 'MONTHLY',
+      amountCents: 2000,
     },
-    seat: {
-      period: 'MONTH',
-      amountMicroCredits: 5_000_000,
-      per: 'WORKSPACE_MEMBER',
+    {
+      universalIdentifier: 'b7e41d08-2a93-4f5c-8d16-0c9e3b5a7f21',
       label: 'Per member',
+      description: 'Monthly price per workspace member',
+      type: 'RECURRING',
+      billingPeriod: 'MONTHLY',
+      amountCents: 1000,
+      currency: 'USD',
+      per: 'WORKSPACE_MEMBER',
     },
-  },
+  ],
 },
 ```
 
-| Campo                | Descrizione                                                                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `periodo`            | `MONTH` — l'unico periodo disponibile oggi                                                                                                                                               |
-| `amountMicroCredits` | Importo in micro-crediti (1 USD = 1.000.000), un numero intero positivo fino a 100.000.000 ($100). Per un addebito `WORKSPACE_MEMBER`, questa è la tariffa **per membro**, non il totale |
-| `per`                | Ometti per una tariffa fissa. `WORKSPACE_MEMBER` moltiplica l'importo per il numero di membri nel workspace quando viene addebitato il periodo                                           |
-| `label`              | Ciò che gli amministratori leggono per quella riga in Utilizzo                                                                                                                           |
+| Campo                 | Descrizione                                                                                                                                                                                                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `universalIdentifier` | Un UUID che identifica il prezzo tra le versioni della tua app. Generalo una volta e non modificarlo mai: un nuovo identificatore corrisponde a un nuovo prezzo                                                                                                                                 |
+| `label`               | Ciò che gli amministratori leggono per quella voce                                                                                                                                                                                                                                              |
+| `description`         | Facoltativo. Una spiegazione più dettagliata di ciò che copre il prezzo                                                                                                                                                                                                                         |
+| `type`                | `RECURRING`, l'unico tipo per ora                                                                                                                                                                                                                                                               |
+| `billingPeriod`       | `MONTHLY`, l'unico periodo per ora                                                                                                                                                                                                                                                              |
+| `amountCents`         | Prezzo mensile in centesimi USD, un numero intero positivo fino a 8.333.333                                                                                                                                                                                                                     |
+| `valuta`              | Facoltativo. `USD` è per ora l'unica valuta supportata, nonché quella predefinita                                                                                                                                                                                                               |
+| `per`                 | Ometti per una tariffa fissa. `WORKSPACE_MEMBER` rende l'importo una tariffa per membro del workspace. `CONNECTED_ACCOUNT` lo rende una tariffa per account connesso tramite uno dei provider di connessione della tua app [provider di connessione](/it/developers/extend/apps/logic/connections) |
 
-Modalità di applicazione:
+Un prezzo segue l'intervallo di fatturazione dello spazio di lavoro: uno spazio di lavoro con un piano Twenty mensile paga l'importo mensile, mentre uno spazio di lavoro con un piano annuale paga una volta all'anno 12 volte l'importo mensile.
 
-* Una volta per periodo di fatturazione del workspace, alla scadenza del periodo del workspace stesso, non il primo giorno del mese.
-* Non proporzionati. A un'app installata a metà periodo viene addebitato l'intero importo per quel periodo; la disinstallazione interrompe il periodo successivo, ma non rimborsa quello corrente.
-* Gli addebiti per membro conteggiano tutti i membri del workspace nel momento in cui viene applicato l'addebito, quindi un workspace che cresce a metà periodo paga il conteggio più alto a partire dal periodo successivo.
-* Solo per gli abbonamenti mensili. A un workspace con piano annuale non viene addebitata una tariffa `MONTH`, anziché essere addebitato una volta per l'intero anno.
-* Limitati. Una tariffa dichiarata superiore a $100, o un addebito per membro la cui tariffa moltiplicata per il numero di membri supererebbe $1.000 per il periodo, viene rifiutata e non viene aumentata. La piattaforma applica questi addebiti autonomamente, quindi non registrerà un addebito che non può giustificare.
+La fatturazione inizia quando l'installazione viene completata e termina con la disinstallazione, ripartita proporzionalmente ai giorni rimanenti del periodo di fatturazione. Un prezzo `per: 'WORKSPACE_MEMBER'` segue il numero di membri del workspace. Un prezzo `per: 'CONNECTED_ACCOUNT'` segue il numero di account connessi alla tua app nello spazio di lavoro. Gli account di tutti i provider di connessione della tua app vengono conteggiati insieme: con un provider Google e uno Microsoft, uno spazio di lavoro con due account Google e un account Microsoft paga per tre. Il prezzo non viene fatturato quando non è connesso alcun account e un account disconnesso non viene più fatturato. A uno spazio di lavoro in prova non viene addebitato nulla prima della fine del periodo di prova.
 
-## Operazioni fatturabili
+L'addebito viene effettuato prima che l'installazione o il nuovo account collegato vadano a buon fine. Se il metodo di pagamento dello spazio di lavoro viene rifiutato, l'installazione non riesce o l'account non viene collegato, all'amministratore viene chiesto di aggiornare il metodo di pagamento e il resto dello spazio di lavoro non subisce alcuna conseguenza.
 
-Un'operazione è ciò per cui la tua app addebita mentre funziona. Ogni voce associa un nome di operazione scelto da te alla categoria di fatturazione misurata dalla piattaforma, oltre all'etichetta mostrata agli amministratori del workspace in **Impostazioni > Utilizzo**.
+Uno spazio di lavoro mantiene i prezzi con cui ha installato la tua app, anche dopo l'aggiornamento. Quando modifichi, aggiungi o rimuovi un prezzo, solo le nuove installazioni ottengono i nuovi prezzi.
+
+La prima versione della tua app imposta i prezzi da `billing.prices`. Successivamente, modificali nella scheda **Config** della tua app nelle impostazioni sviluppatore: i prezzi dichiarati dalle versioni successive vengono ignorati.
+
+I prezzi non vengono fatturati su un server senza fatturazione abilitata, né per un'app sincronizzata da un'origine locale con `twenty app dev`.
+
+La build rifiuta un `universalIdentifier` mancante, duplicato o non valido, un `label` o una `description` vuoti, un `type`, `billingPeriod` o `per` sconosciuto, un `amountCents` che non è un numero intero positivo o supera 8.333.333 (12 volte tale importo è il massimo che Stripe accetta per un prezzo), una `currency` diversa da `USD` e un prezzo `per: 'CONNECTED_ACCOUNT'` in un'app che non dichiara alcun provider di connessione.
+
+## Operazioni fatturabili {#billable-operations}
+
+Un'operazione è ciò per cui la tua app addebita mentre funziona. Ogni voce denomina un'operazione scelta da te e l'etichetta mostrata agli amministratori dello spazio di lavoro in **Impostazioni > Utilizzo** e a te nel grafico di monitoraggio **Crediti utilizzati** della tua app. Facoltativamente, può essere associata a una delle categorie di fatturazione della piattaforma.
 
 ```ts src/application-config.ts
 billing: {
   operations: {
+    enrichPerson: {
+      label: 'Person enrichment',
+      icon: 'IconUserSearch',
+    },
     recordMeeting: {
       operationType: 'CALL_RECORDING',
       label: 'Meeting recording',
-    },
-    summarizeMeeting: {
-      operationType: 'AI_CHAT_TOKEN',
-      label: 'Meeting summary',
     },
   },
 },
 ```
 
-`operationType` deve essere una delle categorie di fatturazione della piattaforma: `AI_CHAT_TOKEN`, `AI_WORKFLOW_TOKEN`, `WORKFLOW_EXECUTION`, `CODE_EXECUTION`, `WEB_SEARCH`, `CALL_RECORDING`, `EMAIL_SEND`. Determina il modo in cui la spesa viene misurata e quale unità di conteggio si applica (token, invocazioni, minuti), ma non è ciò che leggono gli amministratori. Lo è `label`.
+`icon` è facoltativo: un nome di icona Twenty (ad es. `IconUserSearch`) visualizzato accanto all'etichetta nella ripartizione dei crediti della tua app nella relativa pagina delle impostazioni.
 
-La build rifiuta un `operationType` sconosciuto, un `label` vuoto e un nome utilizzato sia da un addebito ricorrente sia da un'operazione.
+`operationType` è facoltativo e per impostazione predefinita è `APP_OPERATION`, la categoria dedicata agli addebiti delle app. Impostalo solo quando la spesa rientra effettivamente in una delle categorie della piattaforma: `AI_CHAT_TOKEN`, `AI_WORKFLOW_TOKEN`, `WORKFLOW_EXECUTION`, `CODE_EXECUTION`, `WEB_SEARCH`, `CALL_RECORDING`, `EMAIL_SEND`, `APP_OPERATION`. Determina il modo in cui la spesa viene misurata e quale unità di conteggio si applica (token, invocazioni, minuti), ma non è ciò che leggono gli amministratori. Lo è `label`.
 
-## Addebito
+`CODE_EXECUTION` è il punto in cui la piattaforma contabilizza le esecuzioni delle tue funzioni, quindi gli addebiti registrati lì vengono mescolati con esse; preferisci l'impostazione predefinita.
+
+La compilazione rifiuta un `operationType` sconosciuto, un `label` vuoto e un nome di operazione dichiarato anche in `billing.recurring`, che è stato rimosso.
+
+## Addebito {#charging}
 
 Addebita un'operazione dichiarata in base al nome:
 
@@ -112,24 +131,51 @@ import { chargeCredits } from 'twenty-sdk/billing';
 
 await chargeCredits({
   operation: 'recordMeeting',
+  quantity: 12,
+});
+```
+
+Allo spazio di lavoro viene addebitato l'importo impostato per l'operazione, una volta per unità. `quantity` indica quante unità copre l'addebito, nell'unità implicata dalla categoria dell'operazione — minuti per `CALL_RECORDING`, invocazioni per `CODE_EXECUTION` e così via. Il valore predefinito è 1.
+
+### Impostare l'importo di un'operazione {#setting-the-amount-of-an-operation}
+
+<Warning>
+  In fase di distribuzione e disattivato per impostazione predefinita: finché non viene abilitato per il tuo spazio di lavoro, **Crediti operazione** non viene visualizzato e un addebito deve avere il proprio importo in `creditsUsedMicro`.
+</Warning>
+
+Vai a **Impostazioni > Sviluppatori > App**, apri la tua app e imposta i crediti addebitati per unità di ciascuna operazione in **Crediti operazione**, nella scheda **Configurazione**. Un credito equivale a un dollaro statunitense, quindi `0.02` addebita due centesimi per unità.
+
+* L'importo viene impostato al di fuori del codice, quindi puoi modificarlo senza pubblicare una versione.
+* Uno spazio di lavoro mantiene l'importo con cui ha installato la tua app, anche dopo averla aggiornata. Una modifica si applica solo alle nuove installazioni.
+* Uno spazio di lavoro che ha installato la tua app prima che un'operazione abbia un importo ottiene tale importo quando esegue l'aggiornamento. Impostalo prima di pubblicare la versione che smette di inviare `creditsUsedMicro`, altrimenti gli addebiti di tale versione vengono rifiutati.
+* Un'app sincronizzata con `twenty app dev` utilizza l'importo impostato a partire dalla sincronizzazione successiva.
+* Puoi impostare l'importo di un'operazione prima che una versione la dichiari. Si applica quando lo fa una versione pubblicata.
+
+### Inviare autonomamente l'importo {#sending-the-amount-yourself}
+
+Passa `creditsUsedMicro` per addebitare un importo calcolato dal tuo codice, in microcrediti (1 USD = 1.000.000). Sostituisce l'importo impostato per l'operazione, per l'intero addebito e non per unità:
+
+```ts
+await chargeCredits({
+  operation: 'recordMeeting',
   creditsUsedMicro: 250_000,
   quantity: 12,
 });
 ```
 
-`creditsUsedMicro` è l'importo in micro-crediti (1 USD = 1,000,000). `quantity` indica quante unità copre l'addebito, nell'unità implicata dalla categoria dell'operazione — minuti per `CALL_RECORDING`, invocazioni per `CODE_EXECUTION` e così via.
+Usalo quando un importo fisso per unità non può esprimere l'addebito, ad esempio minuti gratuiti sottratti da una registrazione. Un addebito che indica un'operazione senza un importo impostato e non ne invia alcuno viene rifiutato: allo spazio di lavoro non viene addebitato nulla e l'errore viene registrato.
 
 Note:
 
 * La dichiarazione delle operazioni consente a Utilizzo di suddividere la spesa della tua app in base a ciò per cui ha addebitato. Un'app che non dichiara nulla viene comunque riportata come un'unica sezione sotto il suo nome visualizzato.
 * L'addebito di un'operazione non dichiarata dal tuo manifest viene rifiutato. Aggiungila a `billing.operations` e sincronizza.
-* Più operazioni possono condividere uno stesso `operationType`. Due operazioni di arricchimento, entrambe misurate come `CODE_EXECUTION`, vengono comunque visualizzate come due sezioni etichettate.
-* Senza `operation`, indica direttamente la categoria di fatturazione con `operationType`, facoltativamente con un `resourceContext` in formato libero. Le due forme si escludono a vicenda: `operation` contiene l'etichetta, `operationType` no.
+* Più operazioni possono condividere uno stesso `operationType`. Due operazioni di arricchimento, entrambe contabilizzate come `APP_OPERATION`, vengono comunque visualizzate come due segmenti etichettati.
+* Senza `operation`, l'addebito confluisce in `APP_OPERATION`, oppure nella categoria indicata con `operationType`, facoltativamente con un `resourceContext` in formato libero, e `creditsUsedMicro` è obbligatorio. Le due forme si escludono a vicenda: `operation` contiene l'etichetta, `operationType` no.
 * L'addebito non fa mai fallire la tua funzione. Un errore di fatturazione viene registrato e ignorato, e la chiamata non esegue alcuna operazione al di fuori del runtime della funzione di logica, affinché le esecuzioni locali e i test non si arrestino in modo anomalo.
 
-## Verificare prima di spendere
+## Verificare prima di spendere {#checking-before-you-spend}
 
-Un workspace può esaurire i crediti. Quando ciò accade, la tua funzione viene rifiutata prima che il codice inizi e anche il lavoro della piattaforma si interrompe: `runAgent` restituisce un errore invece di essere eseguito e gli altri punti di ingresso dell'IA rifiutano del tutto. `sendInboxMessage` non esegue alcun modello e non aggiunge alcun addebito AI proprio, sebbene la funzione che la chiama venga rifiutata come qualsiasi altra; la risposta di un membro viene addebitata come qualsiasi turno di chat. Gli hook di disinstallazione e disconnessione costituiscono l'eccezione e vengono sempre eseguiti, quindi un'app può comunque essere rimossa correttamente. Un'esecuzione che riesce a passare può comunque fallire più tardi, durante una chiamata della piattaforma che non ha scritto, se lo spazio di lavoro esaurisce le risorse durante l'esecuzione.
+Un workspace può esaurire i crediti. Quando ciò accade, la tua funzione viene rifiutata prima che il codice inizi e anche il lavoro della piattaforma si interrompe: `runAgent` restituisce un errore invece di essere eseguito e gli altri punti di ingresso dell'IA rifiutano del tutto. `sendInboxMessage` non esegue alcun modello e non aggiunge alcun addebito AI proprio, sebbene la funzione che la chiama venga rifiutata come qualsiasi altra; la risposta di un membro viene addebitata come qualsiasi turno di chat. Gli hook di disinstallazione e disconnessione costituiscono l'eccezione e vengono sempre eseguiti, quindi un'app può comunque essere rimossa correttamente. Un'esecuzione che arriva attraverso può ancora fallire tardi, su una chiamata di piattaforma non ha scritto, se il workspace termina a metà corso; `ai. enerate` poi risolve con `successo: false` e la ragione in `error`.
 
 Chiedi prima:
 
@@ -147,12 +193,33 @@ Quando i crediti non sono disponibili, viene fornito un `reason`: `no-credits`, 
 
 Note:
 
-* Indica se la tua app può spendere in questo spazio di lavoro, non quanto le rimane. La tua app non vede il saldo, il piano o i relativi limiti.
+* Indica se la tua app può spendere in questo spazio di lavoro, non quanto le rimane. La tua app non vede il saldo né i relativi limiti.
 * In caso di errore, consente l'operazione. Se il controllo va in timeout o il server non è raggiungibile, segnala che i crediti sono disponibili, così un problema dell'infrastruttura non interrompe la tua app. Consideralo un suggerimento che vale la pena rispettare, non una decisione di autorizzazione.
 * È un'istantanea. I crediti possono esaurirsi tra il controllo e l'operazione — anche a causa dei tuoi addebiti, poiché ogni addebito che effettui fa avanzare lo stesso contatore letto qui.
 * Il controllo non viene applicato in modo uniforme. Non tutti i percorsi delle email in uscita sono vincolati dai crediti, quindi un valore `false` qui indica che la tua app non dovrebbe spendere in questo momento, anziché prevedere esattamente quali chiamate avranno esito negativo.
 
-## Informare le persone sui costi
+## Lettura dell'abbonamento {#reading-the-subscription}
+
+Per definire i tuoi prezzi in base al piano del workspace, ad esempio l'utilizzo gratuito per postazione, consulta il relativo abbonamento. Funziona da una funzione logica e da un componente front-end:
+
+```ts
+import { getBillingSubscription } from 'twenty-sdk/billing';
+
+const subscription = await getBillingSubscription();
+```
+
+Restituisce `null` quando la fatturazione è disattivata o il workspace non ha un abbonamento, altrimenti:
+
+| Campo              | Descrizione                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `planKey`          | Il piano, ad esempio `PRO_V2` o `ORGANIZATION_V2`, oppure `null` quando non è noto                                                                                                |
+| `isTrialing`       | Indica se il workspace è nel periodo di prova. `false` non significa che sia a pagamento: un abbonamento scaduto o sospeso restituisce comunque il relativo piano e le postazioni |
+| `posti`            | Le postazioni fatturate dall'abbonamento                                                                                                                                          |
+| `currentPeriodEnd` | La fine del periodo di fatturazione corrente come data ISO. Con un piano annuale, il periodo dura un anno                                                                         |
+
+A differenza degli helper sopra, genera un errore quando non è possibile raggiungere il server o quando non risponde entro 5 secondi, quindi un errore non viene mai interpretato come un workspace senza abbonamento.
+
+## Informare le persone sui costi {#telling-people-what-it-costs}
 
 Dichiarare gli addebiti indica alla piattaforma come *misurare* la tua app; non indica a un acquirente quanto pagherà. Imposta `billing.description` per questo: una breve riga amichevole mostrata nella scheda della tua app nel marketplace, prima che qualcuno la installi.
 
@@ -164,23 +231,20 @@ billing: {
 
 È testo libero per scelta: i prezzi reali includono livelli, minimi e tariffe per unità che un singolo numero non può esprimere. Limitati a una riga.
 
-Un'app che dichiara `operations` o `recurring` chiede anche il consenso dell'amministratore che effettua l'installazione: la schermata di installazione elenca "Addebita crediti al tuo spazio di lavoro", mentre la pagina dell'app mostra "Addebita crediti", con la tua `description` al passaggio del mouse.
+Un'app che dichiara `operations` chiede anche il consenso all'amministratore che esegue l'installazione: la schermata di installazione elenca "Addebita crediti al tuo spazio di lavoro" e la pagina dell'app mostra "Addebita crediti", con la tua `description` al passaggio del mouse.
 
-## Attribuzione
+## Attribuzione {#attribution}
 
 La spesa viene attribuita a chi ha attivato l'esecuzione, quindi viene mostrata in **Utilizzo per utente**. Le esecuzioni senza nessuno che le ha avviate (un webhook, un cron) non hanno una persona attivante: passa `userWorkspaceId` se la tua app sa a chi appartiene la spesa. Deve appartenere al workspace in cui è installata l'app e viene ignorato quando l'esecuzione ha un utente attivante.
 
 ```ts
 await chargeCredits({
   operation: 'recordMeeting',
-  creditsUsedMicro: 250_000,
   quantity: 12,
   userWorkspaceId: ownerUserWorkspaceId,
 });
 ```
 
 Dove ottenerne uno: `context.userWorkspaceId` in un'esecuzione attivata oppure [`listConnections()`](/it/developers/extend/apps/logic/connections), che restituisce il `userWorkspaceId` del proprietario di ogni connessione.
-
-Gli addebiti ricorrenti non hanno una persona attivante, quindi vengono riportati solo per l'app, mai per un membro.
 
 <PageBanner illustration="card-page-charging-credits" />

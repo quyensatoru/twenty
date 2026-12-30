@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/node';
 import GraphQLJSON from 'graphql-type-json';
 import { ApiPath } from 'twenty-shared/types';
 
+import { GRAPHQL_FIELD_RESOLVER_ENHANCERS } from 'src/engine/api/graphql/graphql-config/constants/graphql-field-resolver-enhancers.constant';
 import { NodeEnvironment } from 'src/engine/core-modules/twenty-config/interfaces/node-environment.interface';
 
 import { METADATA_GRAPHQL_OPERATIONS_TO_CACHE } from 'src/engine/api/graphql/graphql-config/constants/metadata-graphql-operations-to-cache.constant';
@@ -23,6 +24,8 @@ import { type DataloaderService } from 'src/engine/dataloaders/dataloader.servic
 import { renderApolloPlayground } from 'src/engine/utils/render-apollo-playground.util';
 import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { ModulesModule } from 'src/modules/modules.module';
+import { WORKSPACE_CACHE_TTL_MS } from 'src/engine/workspace-cache/constants/workspace-cache-ttl-ms.constant';
+import { getWorkspaceCacheVersion } from 'src/engine/workspace-cache/utils/get-workspace-cache-version.util';
 
 export const metadataModuleFactory = async (
   twentyConfigService: TwentyConfigService,
@@ -38,6 +41,7 @@ export const metadataModuleFactory = async (
     autoSchemaFile: true,
     include: [MetadataGraphQLApiModule, ModulesModule],
     resolverSchemaScope: 'metadata',
+    fieldResolverEnhancers: GRAPHQL_FIELD_RESOLVER_ENHANCERS,
     buildSchemaOptions: {
       orphanedTypes: [ClientConfig],
     },
@@ -54,13 +58,22 @@ export const metadataModuleFactory = async (
         twentyConfigService,
       }),
       useCachedMetadata({
-        cacheGetter: cacheStorageService.get.bind(cacheStorageService),
-        cacheSetter: cacheStorageService.set.bind(cacheStorageService),
+        cacheVersion: getWorkspaceCacheVersion(twentyConfigService),
+        cacheGetter: async (key: string) => {
+          await cacheStorageService.expire(key, WORKSPACE_CACHE_TTL_MS);
+
+          return cacheStorageService.get(key);
+        },
+        cacheSetter: (key: string, value: unknown) =>
+          cacheStorageService.set(key, value, WORKSPACE_CACHE_TTL_MS),
         operationsToCache: METADATA_GRAPHQL_OPERATIONS_TO_CACHE,
         dependencyHashGetter:
           workspaceCacheService.getOrRecomputeCombinedHash.bind(
             workspaceCacheService,
           ),
+        onCacheMiss: workspaceCacheService.markWorkspaceLocalCacheStale.bind(
+          workspaceCacheService,
+        ),
       }),
       useDisableIntrospectionAndSuggestionsForUnauthenticatedUsers(
         twentyConfigService.get('NODE_ENV') === NodeEnvironment.PRODUCTION,

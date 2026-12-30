@@ -8,9 +8,18 @@ import { type MetadataEntityPropertyName } from 'src/engine/metadata-modules/fla
 export const WORKSPACE_OWNED_PROPERTIES_BY_METADATA_NAME: Partial<{
   [P in AllMetadataName]: MetadataEntityPropertyName<P>[];
 }> = {
+  agent: ['createdByUserWorkspaceId', 'isPrivate'],
   agentChatChannel: ['name', 'icon', 'color', 'position'],
   mcpServer: ['isActive'],
   pageLayout: ['isFirstTabPinned'],
-  view: ['createdByUserWorkspaceId'],
-  workflow: ['createdByUserWorkspaceId', 'workspaceWorkflowId', 'visibility'],
+  pageLayoutFilter: ['defaultValue'],
+  role: ['canBeAssignedToApplications'],
+  trigger: ['isActive'],
+  view: ['createdByUserWorkspaceId', 'isPrivate'],
+  workflow: [
+    'createdByUserWorkspaceId',
+    'workspaceWorkflowId',
+    'isPrivate',
+    'runAs',
+  ],
 };

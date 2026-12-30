@@ -8,11 +8,16 @@ import { jestExpectToBeDefined } from 'test/utils/jest-expect-to-be-defined.util
 import { ToolCategory } from 'twenty-shared/ai';
 import { FeatureFlagKey } from 'twenty-shared/types';
 
+const AGENT_WRITE_PERMISSION_LABEL_BY_TOOL_NAME = {
+  create_agent: 'Create private agents',
+  update_agent: 'Edit agents',
+  delete_agent: 'Delete agents',
+};
+
 const AGENT_TOOL_NAMES = [
   'list_agents',
-  'create_agent',
-  'update_agent',
-  'delete_agent',
+  ...Object.keys(AGENT_WRITE_PERMISSION_LABEL_BY_TOOL_NAME),
+  'run_agent',
 ];
 
 type AgentSummary = {
@@ -24,6 +29,7 @@ type AgentSummary = {
     type: string;
     isActive: boolean;
     instructions: string | null;
+    conversation?: { scope: string };
     settings: Record<string, unknown>;
   }[];
 };
@@ -80,9 +86,11 @@ const listAgentIds = async (): Promise<string[]> => {
 const expectToolRefused = async ({
   toolName,
   token,
+  refusal,
 }: {
   toolName: string;
   token: string;
+  refusal: string;
 }) => {
   const result = await callMcpTool({
     toolName: 'execute_tool',
@@ -93,7 +101,7 @@ const expectToolRefused = async ({
   expect(result.isError).toBe(true);
   expect(JSON.parse(result.content[0].text)).toMatchObject({
     success: false,
-    message: `Tool "${toolName}" not found`,
+    message: expect.stringContaining(`Tool "${toolName}" ${refusal}`),
   });
 };
 
@@ -146,7 +154,11 @@ describe('MCP agent tools (integration)', () => {
           instructions: 'Write a note about the new opportunity.',
           settings: { eventName: 'opportunity.created' },
         },
-        { type: 'CRON', settings: { pattern: '0 9 * * 1' } },
+        {
+          type: 'CRON',
+          conversation: { scope: 'TRIGGER' },
+          settings: { pattern: '0 9 * * 1' },
+        },
       ],
     });
 
@@ -163,6 +175,11 @@ describe('MCP agent tools (integration)', () => {
       isActive: true,
       instructions: 'Write a note about the new opportunity.',
       settings: { eventName: 'opportunity.created' },
+    });
+    expect(agent.triggers[0].conversation).toBeUndefined();
+    expect(agent.triggers[1]).toMatchObject({
+      type: 'CRON',
+      conversation: { scope: 'TRIGGER' },
     });
     expect(await listAgentIds()).toContain(agent.id);
 
@@ -202,11 +219,59 @@ describe('MCP agent tools (integration)', () => {
     expect(created.error).toContain('cron');
   });
 
-  // AI_SETTINGS is a settings flag, so the member's canAccessAllTools does not grant it
+  it('refuses to run an agent that does not exist', async () => {
+    const run = await executeTool('run_agent', {
+      agentId: randomUUID(),
+      input: 'Summarise the open deals.',
+    });
+
+    expect(run.success).toBe(false);
+    expect(run.error).toContain('not found');
+  });
+
+  // The member's canAccessAllTools grants AI but not AI_SETTINGS, a settings flag
   describe('for a member without AI_SETTINGS', () => {
-    it('should hide the agent category from the catalog', async () => {
+    it('should list only the agent tools that change no agent', async () => {
       const catalog = await getMcpToolCatalog({
         token: APPLE_JONY_MEMBER_ACCESS_TOKEN,
+      });
+
+      expect(catalog[ToolCategory.AGENT]?.map(({ name }) => name)).toEqual([
+        'list_agents',
+        'run_agent',
+      ]);
+    });
+
+    it('should list the agents', async () => {
+      const result = await callMcpTool({
+        toolName: 'execute_tool',
+        toolArguments: { toolName: 'list_agents', arguments: {} },
+        token: APPLE_JONY_MEMBER_ACCESS_TOKEN,
+      });
+
+      expect(result.isError).toBe(false);
+      expect(JSON.parse(result.content[0].text)).toMatchObject({
+        success: true,
+      });
+    });
+
+    it.each(Object.entries(AGENT_WRITE_PERMISSION_LABEL_BY_TOOL_NAME))(
+      'should refuse %s',
+      async (toolName, permissionLabel) => {
+        await expectToolRefused({
+          toolName,
+          token: APPLE_JONY_MEMBER_ACCESS_TOKEN,
+          refusal: `needs the "${permissionLabel}" permission`,
+        });
+      },
+    );
+  });
+
+  // The seeded guest role cannot access tools, so it lacks AI
+  describe('for a guest without AI', () => {
+    it('should hide the agent category from the catalog', async () => {
+      const catalog = await getMcpToolCatalog({
+        token: APPLE_PHIL_GUEST_ACCESS_TOKEN,
       });
 
       expect(Object.keys(catalog)).not.toContain(ToolCategory.AGENT);
@@ -215,7 +280,11 @@ describe('MCP agent tools (integration)', () => {
     it.each(AGENT_TOOL_NAMES)('should refuse %s', async (toolName) => {
       await expectToolRefused({
         toolName,
-        token: APPLE_JONY_MEMBER_ACCESS_TOKEN,
+        token: APPLE_PHIL_GUEST_ACCESS_TOKEN,
+        refusal:
+          toolName === 'run_agent'
+            ? 'needs the "Run agents"'
+            : 'needs the "See agents"',
       });
     });
   });
@@ -235,8 +304,24 @@ describe('MCP agent tools (integration)', () => {
       expect(Object.keys(catalog)).not.toContain(ToolCategory.AGENT);
     });
 
+    it('should report the agent tools as not found, with no permission to ask for', async () => {
+      const result = await callMcpTool({
+        toolName: 'learn_tools',
+        toolArguments: { toolNames: AGENT_TOOL_NAMES },
+        token: API_KEY_ACCESS_TOKEN,
+      });
+      const payload = JSON.parse(result.content[0].text);
+
+      expect(payload.notFound).toEqual(AGENT_TOOL_NAMES);
+      expect(payload.permissionDenied).toBeUndefined();
+    });
+
     it.each(AGENT_TOOL_NAMES)('should refuse %s', async (toolName) => {
-      await expectToolRefused({ toolName, token: API_KEY_ACCESS_TOKEN });
+      await expectToolRefused({
+        toolName,
+        token: API_KEY_ACCESS_TOKEN,
+        refusal: 'not found',
+      });
     });
   });
 });

@@ -1,9 +1,10 @@
 import { workflowFindRecordsActionSettingsSchema } from '../find-records-action-settings-schema';
 
-const buildSettings = (filter: unknown) => ({
+const buildSettings = (filter: unknown, orderBy?: unknown) => ({
   input: {
     objectName: 'company',
     filter,
+    orderBy,
   },
   outputSchema: {},
   errorHandlingOptions: {
@@ -34,7 +35,7 @@ describe('workflowFindRecordsActionSettingsSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('should drop properties derived from field metadata', () => {
+  it('should refuse properties derived from field metadata', () => {
     const result = workflowFindRecordsActionSettingsSchema.safeParse(
       buildSettings({
         recordFilters: [
@@ -48,8 +49,13 @@ describe('workflowFindRecordsActionSettingsSchema', () => {
       }),
     );
 
-    expect(result.success).toBe(true);
-    expect(result.data?.input.filter?.recordFilters?.[0]).toEqual(recordFilter);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        code: 'unrecognized_keys',
+        keys: ['type', 'label', 'displayValue'],
+      }),
+    ]);
   });
 
   it('should accept a record filter without an id or a value, like chart filters', () => {
@@ -89,6 +95,44 @@ describe('workflowFindRecordsActionSettingsSchema', () => {
     const result = workflowFindRecordsActionSettingsSchema.safeParse(
       buildSettings({
         recordFilterGroups: [{ id: 'group-id', logicalOperator: 'XOR' }],
+      }),
+    );
+
+    expect(result.success).toBe(false);
+  });
+
+  it('should accept record sorts that reference fields by id', () => {
+    const recordSort = {
+      fieldMetadataId: 'field-id',
+      direction: 'DESC',
+      subFieldName: 'lastName',
+    };
+
+    const result = workflowFindRecordsActionSettingsSchema.safeParse(
+      buildSettings(undefined, { recordSorts: [recordSort] }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data?.input.orderBy?.recordSorts).toEqual([recordSort]);
+  });
+
+  it('should reject a GraphQL order, which the run computes from record sorts', () => {
+    const result = workflowFindRecordsActionSettingsSchema.safeParse(
+      buildSettings(undefined, {
+        recordSorts: [{ fieldMetadataId: 'field-id', direction: 'ASC' }],
+        gqlOperationOrderBy: [{ name: 'AscNullsLast' }],
+      }),
+    );
+
+    expect(result.success).toBe(false);
+  });
+
+  it('should refuse the id a record sort was stored with before sorts lost it', () => {
+    const result = workflowFindRecordsActionSettingsSchema.safeParse(
+      buildSettings(undefined, {
+        recordSorts: [
+          { id: 'sort-id', fieldMetadataId: 'field-id', direction: 'ASC' },
+        ],
       }),
     );
 

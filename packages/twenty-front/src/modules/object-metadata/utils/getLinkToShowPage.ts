@@ -1,5 +1,4 @@
-import { AppPath, CoreObjectNameSingular } from 'twenty-shared/types';
-import { getAppPath } from 'twenty-shared/utils';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { getBasePathToShowPage } from '@/object-metadata/utils/getBasePathToShowPage';
 import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 
@@ -12,27 +11,20 @@ export const getLinkToShowPage = (
   });
 
   const isWorkspaceMemberObjectMetadata =
-    objectNameSingular === CoreObjectNameSingular.WorkspaceMember;
+    objectNameSingular === StandardObjectNameSingular.WorkspaceMember;
 
-  if (objectNameSingular === CoreObjectNameSingular.NoteTarget) {
+  if (objectNameSingular === StandardObjectNameSingular.NoteTarget) {
     return (
       getBasePathToShowPage({
-        objectNameSingular: CoreObjectNameSingular.Note,
+        objectNameSingular: StandardObjectNameSingular.Note,
       }) + record.note?.id
     );
   }
 
-  if (
-    objectNameSingular === CoreObjectNameSingular.AgentChatThread &&
-    record.id
-  ) {
-    return getAppPath(AppPath.AiChat, { threadId: record.id });
-  }
-
-  if (objectNameSingular === CoreObjectNameSingular.TaskTarget) {
+  if (objectNameSingular === StandardObjectNameSingular.TaskTarget) {
     return (
       getBasePathToShowPage({
-        objectNameSingular: CoreObjectNameSingular.Task,
+        objectNameSingular: StandardObjectNameSingular.Task,
       }) + record.task?.id
     );
   }

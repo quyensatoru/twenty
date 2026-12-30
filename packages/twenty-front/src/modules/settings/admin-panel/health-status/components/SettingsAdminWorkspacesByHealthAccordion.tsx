@@ -1,14 +1,14 @@
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SettingsPath } from 'twenty-shared/types';
 import { getSettingsPath } from 'twenty-shared/utils';
-import { IconChevronDown, IconChevronRight } from 'twenty-ui/icon';
+import { ExpansionChevron } from 'twenty-ui/icon';
 import { Collapsible } from 'twenty-ui/primitives/layout';
 import { ListItem } from 'twenty-ui/primitives/navigation';
 import { Card } from 'twenty-ui/primitives/surfaces';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledAccordionHeader = styled(Card.Content)`
   align-items: center;
@@ -50,6 +50,7 @@ export const SettingsAdminWorkspacesByHealthAccordion = ({
   workspaces,
   defaultExpanded = false,
 }: SettingsAdminWorkspacesByHealthAccordionProps) => {
+  const { t } = useLingui();
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 
   if (workspaces.length === 0) {
@@ -65,11 +66,11 @@ export const SettingsAdminWorkspacesByHealthAccordion = ({
       <Collapsible.Root open={isExpanded} onOpenChange={setIsExpanded}>
         <StyledAccordionHeader render={<Collapsible.Trigger />}>
           <span>{filledLabel}</span>
-          {isExpanded ? (
-            <IconChevronDown size={16} />
-          ) : (
-            <IconChevronRight size={16} />
-          )}
+          <ExpansionChevron
+            isExpanded={isExpanded}
+            variant="disclosure"
+            size={16}
+          />
         </StyledAccordionHeader>
         <Collapsible.Panel dimension="height">
           <StyledAccordionContent>

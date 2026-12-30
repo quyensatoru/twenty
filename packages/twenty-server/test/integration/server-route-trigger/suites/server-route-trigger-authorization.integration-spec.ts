@@ -16,7 +16,11 @@ import {
 } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
-import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
+import { SERVER_ROUTE_APPLICATION_NOT_INSTALLED_REASON } from 'src/engine/core-modules/server-route-trigger/constants/server-route-application-not-installed-reason.constant';
+import {
+  SEED_APPLE_WORKSPACE_ID,
+  SEED_YCOMBINATOR_WORKSPACE_ID,
+} from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
 
 const OWNER_WORKSPACE_ID = SEED_APPLE_WORKSPACE_ID;
 
@@ -37,6 +41,31 @@ const GET_HANDSHAKE_RESOLVER_UNIVERSAL_IDENTIFIER =
   '6f6f983f-5c1a-4c60-a3c8-7d0e2a4a66f6';
 const AUTHORIZATION_ECHO_RESOLVER_UNIVERSAL_IDENTIFIER =
   '7a7f983f-5c1a-4c60-a3c8-7d0e2a4a77a7';
+const ROUTES_URL_ECHO_RESOLVER_UNIVERSAL_IDENTIFIER =
+  '8b8f983f-5c1a-4c60-a3c8-7d0e2a4a88b8';
+
+const OTHER_APPLICATION_REGISTRATION_ID =
+  '9c9f983f-5c1a-4c60-a3c8-7d0e2a4a99c9';
+const NOT_INSTALLED_WORKSPACE_RESOLVER_UNIVERSAL_IDENTIFIER =
+  'a1af983f-5c1a-4c60-a3c8-7d0e2a4aa1a1';
+const UNKNOWN_TARGET_RESOLVER_UNIVERSAL_IDENTIFIER =
+  'b2bf983f-5c1a-4c60-a3c8-7d0e2a4ab2b2';
+const UNKNOWN_TARGET_FUNCTION_UNIVERSAL_IDENTIFIER =
+  'c3cf983f-5c1a-4c60-a3c8-7d0e2a4ac3c3';
+
+const CUSTOM_RESPONSE_DISPATCH_RESOLVER_UNIVERSAL_IDENTIFIER =
+  'd4df983f-5c1a-4c60-a3c8-7d0e2a4ad4d4';
+const CUSTOM_RESPONSE_NOT_INSTALLED_WORKSPACE_RESOLVER_UNIVERSAL_IDENTIFIER =
+  'e5ef983f-5c1a-4c60-a3c8-7d0e2a4ae5e5';
+
+const findApplicationRegistrationId = async (): Promise<string> => {
+  const [{ id }]: { id: string }[] = await globalThis.testDataSource.query(
+    `SELECT id FROM core."applicationRegistration" WHERE "universalIdentifier" = $1`,
+    [APP_UNIVERSAL_IDENTIFIER],
+  );
+
+  return id;
+};
 
 const TARGET_FUNCTION_RESPONSE = { greeting: 'hello from target function' };
 
@@ -45,6 +74,34 @@ const TARGET_FUNCTION_RESPONSE = { greeting: 'hello from target function' };
 const RESOLVER_BUILT_HANDLER_CODE = `export const main = async () => ({
   workspaceId: '${OWNER_WORKSPACE_ID}',
   targetLogicFunctionUniversalIdentifier: '${TARGET_FUNCTION_UNIVERSAL_IDENTIFIER}',
+});
+`;
+
+const NOT_INSTALLED_WORKSPACE_RESOLVER_BUILT_HANDLER_CODE = `export const main = async () => ({
+  workspaceId: '${SEED_YCOMBINATOR_WORKSPACE_ID}',
+  targetLogicFunctionUniversalIdentifier: '${TARGET_FUNCTION_UNIVERSAL_IDENTIFIER}',
+});
+`;
+
+const UNKNOWN_TARGET_RESOLVER_BUILT_HANDLER_CODE = `export const main = async () => ({
+  workspaceId: '${OWNER_WORKSPACE_ID}',
+  targetLogicFunctionUniversalIdentifier: '${UNKNOWN_TARGET_FUNCTION_UNIVERSAL_IDENTIFIER}',
+});
+`;
+
+const CUSTOM_RESPONSE_STATUS = 202;
+const CUSTOM_RESPONSE_BODY = { text: 'received' };
+
+const buildCustomResponseResolverBuiltHandlerCode = (
+  workspaceId: string,
+) => `export const main = async () => ({
+  workspaceId: '${workspaceId}',
+  targetLogicFunctionUniversalIdentifier: '${TARGET_FUNCTION_UNIVERSAL_IDENTIFIER}',
+  response: {
+    ${LOGIC_FUNCTION_HTTP_RESPONSE_MARKER}: true,
+    status: ${CUSTOM_RESPONSE_STATUS},
+    body: ${JSON.stringify(CUSTOM_RESPONSE_BODY)},
+  },
 });
 `;
 
@@ -69,6 +126,13 @@ const AUTHORIZATION_ECHO_RESOLVER_BUILT_HANDLER_CODE = `export const main = asyn
   ${LOGIC_FUNCTION_HTTP_RESPONSE_MARKER}: true,
   status: 200,
   body: { authorization: event.headers.authorization ?? null },
+});
+`;
+
+const ROUTES_URL_ECHO_RESOLVER_BUILT_HANDLER_CODE = `export const main = async () => ({
+  ${LOGIC_FUNCTION_HTTP_RESPONSE_MARKER}: true,
+  status: 200,
+  body: { serverRoutesUrl: process.env.TWENTY_SERVER_ROUTES_URL },
 });
 `;
 
@@ -171,8 +235,37 @@ describe('ServerRouteTrigger authorization (integration)', () => {
     });
 
     await uploadBuiltHandlerFile({
+      builtHandlerPath: 'dist/routes-url-echo-resolver.mjs',
+      builtHandlerCode: ROUTES_URL_ECHO_RESOLVER_BUILT_HANDLER_CODE,
+    });
+
+    await uploadBuiltHandlerFile({
       builtHandlerPath: 'dist/target-function.mjs',
       builtHandlerCode: TARGET_BUILT_HANDLER_CODE,
+    });
+
+    await uploadBuiltHandlerFile({
+      builtHandlerPath: 'dist/not-installed-workspace-resolver.mjs',
+      builtHandlerCode: NOT_INSTALLED_WORKSPACE_RESOLVER_BUILT_HANDLER_CODE,
+    });
+
+    await uploadBuiltHandlerFile({
+      builtHandlerPath: 'dist/unknown-target-resolver.mjs',
+      builtHandlerCode: UNKNOWN_TARGET_RESOLVER_BUILT_HANDLER_CODE,
+    });
+
+    await uploadBuiltHandlerFile({
+      builtHandlerPath: 'dist/custom-response-dispatch-resolver.mjs',
+      builtHandlerCode:
+        buildCustomResponseResolverBuiltHandlerCode(OWNER_WORKSPACE_ID),
+    });
+
+    await uploadBuiltHandlerFile({
+      builtHandlerPath:
+        'dist/custom-response-not-installed-workspace-resolver.mjs',
+      builtHandlerCode: buildCustomResponseResolverBuiltHandlerCode(
+        SEED_YCOMBINATOR_WORKSPACE_ID,
+      ),
     });
 
     await syncApplication({
@@ -221,9 +314,43 @@ describe('ServerRouteTrigger authorization (integration)', () => {
               forwardedRequestHeaders: ['authorization'],
             }),
             buildLogicFunctionManifest({
+              universalIdentifier:
+                ROUTES_URL_ECHO_RESOLVER_UNIVERSAL_IDENTIFIER,
+              name: 'routes-url-echo-resolver',
+              serverRouteExposed: true,
+              authRequired: false,
+            }),
+            buildLogicFunctionManifest({
               universalIdentifier: TARGET_FUNCTION_UNIVERSAL_IDENTIFIER,
               name: 'target-function',
               serverRouteExposed: false,
+              authRequired: false,
+            }),
+            buildLogicFunctionManifest({
+              universalIdentifier:
+                NOT_INSTALLED_WORKSPACE_RESOLVER_UNIVERSAL_IDENTIFIER,
+              name: 'not-installed-workspace-resolver',
+              serverRouteExposed: true,
+              authRequired: false,
+            }),
+            buildLogicFunctionManifest({
+              universalIdentifier: UNKNOWN_TARGET_RESOLVER_UNIVERSAL_IDENTIFIER,
+              name: 'unknown-target-resolver',
+              serverRouteExposed: true,
+              authRequired: false,
+            }),
+            buildLogicFunctionManifest({
+              universalIdentifier:
+                CUSTOM_RESPONSE_DISPATCH_RESOLVER_UNIVERSAL_IDENTIFIER,
+              name: 'custom-response-dispatch-resolver',
+              serverRouteExposed: true,
+              authRequired: false,
+            }),
+            buildLogicFunctionManifest({
+              universalIdentifier:
+                CUSTOM_RESPONSE_NOT_INSTALLED_WORKSPACE_RESOLVER_UNIVERSAL_IDENTIFIER,
+              name: 'custom-response-not-installed-workspace-resolver',
+              serverRouteExposed: true,
               authRequired: false,
             }),
           ],
@@ -261,6 +388,52 @@ describe('ServerRouteTrigger authorization (integration)', () => {
       expect(response.body).toEqual({ queued: true });
     }, 60000);
 
+    it('acks without queuing when the resolver routes to a workspace that does not have the app', async () => {
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${NOT_INSTALLED_WORKSPACE_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({ any: 'payload' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        queued: false,
+        reason: SERVER_ROUTE_APPLICATION_NOT_INSTALLED_REASON,
+      });
+    }, 60000);
+
+    it('acks a queued dispatch with the response the resolver chose', async () => {
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${CUSTOM_RESPONSE_DISPATCH_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({ any: 'payload' });
+
+      expect(response.status).toBe(CUSTOM_RESPONSE_STATUS);
+      expect(response.body).toEqual(CUSTOM_RESPONSE_BODY);
+    }, 60000);
+
+    it('acks a dispatch to a workspace that does not have the app with the response the resolver chose', async () => {
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${CUSTOM_RESPONSE_NOT_INSTALLED_WORKSPACE_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({ any: 'payload' });
+
+      expect(response.status).toBe(CUSTOM_RESPONSE_STATUS);
+      expect(response.body).toEqual(CUSTOM_RESPONSE_BODY);
+    }, 60000);
+
+    it('still answers 404 when the resolver routes to a function its installed app does not have', async () => {
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${UNKNOWN_TARGET_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({ any: 'payload' });
+
+      expect(response.status).toBe(404);
+    }, 60000);
+
     it('answers the caller with the response returned by the resolver', async () => {
       const response = await request(baseUrl)
         .post(`/webhooks/server/${HANDSHAKE_RESOLVER_UNIVERSAL_IDENTIFIER}`)
@@ -269,6 +442,56 @@ describe('ServerRouteTrigger authorization (integration)', () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ challenge: 'abc123' });
     }, 60000);
+
+    it('gives the resolver the server routes URL of its application registration', async () => {
+      const applicationRegistrationId = await findApplicationRegistrationId();
+
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${applicationRegistrationId}/${ROUTES_URL_ECHO_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({});
+
+      expect(response.status).toBe(200);
+      expect(response.body.serverRoutesUrl).toMatch(
+        new RegExp(`/webhooks/server/${applicationRegistrationId}$`),
+      );
+    }, 60000);
+
+    it('answers through the application registration scoped route', async () => {
+      const applicationRegistrationId = await findApplicationRegistrationId();
+
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${applicationRegistrationId}/${HANDSHAKE_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({ type: 'url_verification', challenge: 'abc123' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ challenge: 'abc123' });
+    }, 60000);
+
+    it('does not find a resolver under another application registration', async () => {
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${OTHER_APPLICATION_REGISTRATION_ID}/${HANDSHAKE_RESOLVER_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({ type: 'url_verification', challenge: 'abc123' });
+
+      expect(response.status).toBe(404);
+    });
+
+    it('does not expose a function without server route settings through the scoped route', async () => {
+      const applicationRegistrationId = await findApplicationRegistrationId();
+
+      const response = await request(baseUrl)
+        .post(
+          `/webhooks/server/${applicationRegistrationId}/${TARGET_FUNCTION_UNIVERSAL_IDENTIFIER}`,
+        )
+        .send({});
+
+      expect(response.status).toBe(404);
+    });
 
     it('forwards a third-party JWT to a resolver that asked for it', async () => {
       const thirdPartyToken = jwt.sign(

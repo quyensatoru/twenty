@@ -41,7 +41,7 @@ describe('useApplyCurrentViewFiltersToCurrentRecordFilters', () => {
   const allCompaniesViewData = mockedViews.find(
     (v) => v.name === 'All Companies',
   )!;
-  const allCompaniesView = allCompaniesViewData as unknown as View;
+  const allCompaniesView: View = allCompaniesViewData;
 
   const mockFieldMetadataItem = mockObjectMetadataItem.fields[0];
 
@@ -64,6 +64,7 @@ describe('useApplyCurrentViewFiltersToCurrentRecordFilters', () => {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     viewId: allCompaniesViewData.id,
+    isActive: true,
     positionInViewFilterGroup: 0,
     viewFilterGroupId: 'group-1',
     subFieldName: null,

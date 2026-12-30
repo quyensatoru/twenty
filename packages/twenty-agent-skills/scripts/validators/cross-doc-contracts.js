@@ -14,7 +14,7 @@ const assertTwentyMcpFormattingContract = (fail) => {
 
   const requiredSkillFragments = [
     '# Output Contract',
-    'If the tool output includes `recordReferences`',
+    'If the tool output includes record `id`s',
     'MUST link each display name back to Twenty',
     '{workspaceOrigin}/object/{objectNameSingular}/{recordId}',
     'Never show unlinked record names',
@@ -31,9 +31,9 @@ const assertTwentyMcpFormattingContract = (fail) => {
   const requiredFormattingFragments = [
     '## Workspace Origin',
     'derive the origin from it by removing the trailing `/mcp`',
-    'If `recordReferences` and workspace origin are both available',
+    'If the records have an `id` and the workspace origin is known',
     'the first record-name column or record heading MUST link the display name',
-    'For recent companies with `recordReferences`, link the company name',
+    'For recent companies returned with their `id`, link the company name',
   ];
 
   for (const fragment of requiredFormattingFragments) {
@@ -393,7 +393,7 @@ const assertTestingGuidance = (fail) => {
   const requiredManageFragments = [
     'run tests for my Twenty app',
     'references/develop-app/tests.md',
-    'docker start twenty-app-dev-test',
+    'twenty local start --test',
     'TWENTY_API_URL=http://localhost:2021 yarn test',
     'Do not run integration tests against the dev instance on `http://localhost:2020`',
   ];
@@ -423,7 +423,7 @@ const assertTestingGuidance = (fail) => {
 
   const requiredCliFragments = [
     'Integration tests install and uninstall the app on their target server',
-    'docker start twenty-app-dev-test',
+    'twenty local start --test',
     'port `2021`',
     '../develop-app/tests.md',
   ];

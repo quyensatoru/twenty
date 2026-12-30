@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { useColumnDefinitionsFromObjectMetadata } from '@/object-metadata/hooks/useColumnDefinitionsFromObjectMetadata';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
@@ -44,21 +44,25 @@ export const useHandleToggleTrashColumnFilter = ({
       (field: { name: string }) => field.name === 'deletedAt',
     );
 
-    if (!isDefined(trashFieldMetadata)) return;
+    if (!isDefined(trashFieldMetadata)) {
+      return;
+    }
 
     const correspondingColumnDefinition = columnDefinitions.find(
       (columnDefinition) =>
         columnDefinition.fieldMetadataId === trashFieldMetadata.id,
     );
 
-    if (!isDefined(correspondingColumnDefinition)) return;
+    if (!isDefined(correspondingColumnDefinition)) {
+      return;
+    }
 
     const filterType = getFilterTypeFromFieldType(
       correspondingColumnDefinition?.type,
     );
 
     const newFilter: RecordFilter = {
-      id: v4(),
+      id: v7(),
       fieldMetadataId: trashFieldMetadata.id,
       operand: ViewFilterOperand.IS_NOT_EMPTY,
       displayValue: '',

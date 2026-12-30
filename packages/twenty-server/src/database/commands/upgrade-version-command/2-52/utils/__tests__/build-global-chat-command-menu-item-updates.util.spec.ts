@@ -2,10 +2,7 @@ import { TWENTY_STANDARD_APPLICATION_UNIVERSAL_IDENTIFIER } from 'twenty-shared/
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
 import {
   CommandMenuItemAvailabilityType,
-  MetadataReadability,
-  MetadataWritability,
   ObjectOpenRecordIn,
-  ObjectSharingReach,
 } from 'twenty-shared/types';
 
 import { buildGlobalChatCommandMenuItemUpdates } from 'src/database/commands/upgrade-version-command/2-52/utils/build-global-chat-command-menu-item-updates.util';
@@ -22,7 +19,7 @@ const NEW_AI_CHAT_UNIVERSAL_IDENTIFIER =
 const OPEN_AI_CHAT_UNIVERSAL_IDENTIFIER =
   STANDARD_COMMAND_MENU_ITEMS.viewPreviousAiChats.universalIdentifier;
 const AGENT_CHAT_THREAD_UNIVERSAL_IDENTIFIER =
-  STANDARD_OBJECTS.agentChatThread.universalIdentifier;
+  STANDARD_OBJECTS.inboxThread.universalIdentifier;
 const CUSTOM_APPLICATION_UNIVERSAL_IDENTIFIER =
   '20202020-3333-4333-8333-333333333333';
 const PREVIOUS_NEW_CHAT_AVAILABILITY_EXPRESSION =
@@ -52,6 +49,9 @@ const NEW_CHAT: FlatCommandMenuItem = {
   availabilityType: CommandMenuItemAvailabilityType.GLOBAL,
   conditionalAvailabilityExpression: 'permissionFlags.AI',
   conditionalPinnedExpression: NEW_CHAT_PINNED_EXPRESSION,
+  conditionalAvailability: null,
+  conditionalPinned: null,
+  availabilityNativePageKey: null,
   availabilityObjectMetadataId: null,
   availabilityObjectMetadataUniversalIdentifier: null,
   navigationTargetObjectMetadataId: null,
@@ -77,6 +77,8 @@ const OPEN_CHAT: FlatCommandMenuItem = {
   position: 44,
   isPinned: false,
   conditionalPinnedExpression: null,
+  conditionalAvailability: null,
+  conditionalPinned: null,
   engineComponentKey: EngineComponentKey.VIEW_PREVIOUS_AI_CHATS,
 };
 const CHAT_OBJECT_METADATA: FlatObjectMetadata = {
@@ -98,10 +100,6 @@ const CHAT_OBJECT_METADATA: FlatObjectMetadata = {
   isSystem: true,
   isUIEditable: true,
   isUICreatable: true,
-  readability: MetadataReadability.OPEN,
-  writability: MetadataWritability.OPEN,
-  sharingReach: ObjectSharingReach.WORKSPACE,
-  readabilityParentFieldUniversalIdentifiers: null,
   disabledObjectPermissionActions: null,
   openRecordIn: ObjectOpenRecordIn.USER_CHOICE,
   shortcut: null,
@@ -123,7 +121,9 @@ const CHAT_OBJECT_METADATA: FlatObjectMetadata = {
   objectPermissionIds: [],
   objectPermissionUniversalIdentifiers: [],
   fieldPermissionIds: [],
+  rowLevelPermissionRuleIds: [],
   fieldPermissionUniversalIdentifiers: [],
+  rowLevelPermissionRuleUniversalIdentifiers: [],
   pageLayoutIds: [],
   pageLayoutUniversalIdentifiers: [],
   navigationMenuItemIds: [],
@@ -156,6 +156,8 @@ describe('buildGlobalChatCommandMenuItemUpdates', () => {
       conditionalAvailabilityExpression:
         PREVIOUS_NEW_CHAT_AVAILABILITY_EXPRESSION,
       conditionalPinnedExpression: null,
+      conditionalAvailability: null,
+      conditionalPinned: null,
       isPinned: false,
       overrides: {
         [CUSTOM_APPLICATION_UNIVERSAL_IDENTIFIER]: { label: 'My new chat' },
@@ -195,6 +197,8 @@ describe('buildGlobalChatCommandMenuItemUpdates', () => {
         availabilityObjectMetadataUniversalIdentifier: null,
         conditionalAvailabilityExpression: 'permissionFlags.AI',
         conditionalPinnedExpression: NEW_CHAT_PINNED_EXPRESSION,
+        conditionalAvailability: null,
+        conditionalPinned: null,
         updatedAt: NOW,
       },
     ]);
@@ -235,6 +239,8 @@ describe('buildGlobalChatCommandMenuItemUpdates', () => {
         conditionalAvailabilityExpression:
           PREVIOUS_NEW_CHAT_AVAILABILITY_EXPRESSION,
         conditionalPinnedExpression: null,
+        conditionalAvailability: null,
+        conditionalPinned: null,
         isPinned: true,
       }),
     ]);

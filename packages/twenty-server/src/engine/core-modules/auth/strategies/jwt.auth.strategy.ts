@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 
 import { msg } from '@lingui/core/macro';
 import { type SecretOrKeyProvider, Strategy } from 'passport-jwt';
+import { ApplicationAuthorizationService } from 'src/engine/core-modules/application/application-authorization/services/application-authorization.service';
 import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
 import { isApiKeyExpired } from 'src/engine/core-modules/api-key/utils/is-api-key-expired.util';
 import {
@@ -29,6 +30,7 @@ import { type FlatWorkspace } from 'src/engine/core-modules/workspace/types/flat
 import { fromWorkspaceEntityToFlat } from 'src/engine/core-modules/workspace/utils/from-workspace-entity-to-flat.util';
 import { isWorkspaceDeletionRequestPending } from 'src/engine/core-modules/workspace/utils/is-workspace-deletion-request-pending.util';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { OAuthClientAccessService } from 'src/engine/permissions/application-access/oauth-client-access.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
@@ -42,9 +44,11 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
     private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly coreEntityCacheService: CoreEntityCacheService,
+    private readonly applicationAuthorizationService: ApplicationAuthorizationService,
     private readonly impersonationAuthorizationService: ImpersonationAuthorizationService,
     @InjectRepository(WorkspaceEntity)
     private readonly workspaceRepository: Repository<WorkspaceEntity>,
+    private readonly oAuthClientAccessService: OAuthClientAccessService,
   ) {
     const secretOrKeyProvider: SecretOrKeyProvider = (
       _request,
@@ -124,10 +128,7 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     // Only ACCESS tokens can carry impersonation; PLAYGROUND is always first-person.
-    if (
-      payload.type === JwtTokenTypeEnum.ACCESS &&
-      payload.isImpersonating === true
-    ) {
+    if (payload.type === JwtTokenTypeEnum.ACCESS && payload.isImpersonating) {
       context.impersonationContext = await this.validateImpersonation(payload);
     }
 
@@ -208,6 +209,7 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     return {
       ...context,
+      workspaceMemberId,
       workspaceMember,
     };
   }
@@ -312,6 +314,7 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
     return {
       impersonatorUserWorkspaceId: payload.impersonatorUserWorkspaceId,
       impersonatedUserWorkspaceId: payload.impersonatedUserWorkspaceId,
+      level: authorizationResult.level,
     };
   }
 
@@ -356,10 +359,28 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
       );
     }
 
-    const context: RawAuthContext = { application, workspace };
+    const grant =
+      await this.applicationAuthorizationService.findAccessTokenGrant(payload);
+
+    if (!isDefined(grant)) {
+      throw new AuthException(
+        'Application authorization was revoked',
+        AuthExceptionCode.UNAUTHENTICATED,
+      );
+    }
+
+    const context: RawAuthContext = {
+      application,
+      workspace,
+      oAuthScopes: grant.scopes,
+    };
 
     if (isDefined(payload.agentId)) {
       context.agentId = payload.agentId;
+    }
+
+    if (isDefined(payload.limits)) {
+      context.limits = payload.limits;
     }
 
     if (payload.userId && payload.userWorkspaceId) {
@@ -419,6 +440,19 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
           },
         ),
       );
+
+      if (
+        !(await this.oAuthClientAccessService.canMemberUseApplication({
+          workspaceId: workspace.id,
+          userWorkspaceId: userContext.userWorkspace.id,
+          application,
+        }))
+      ) {
+        throw new AuthException(
+          `The member's role does not authorize the application ${application.name}`,
+          AuthExceptionCode.UNAUTHENTICATED,
+        );
+      }
 
       context.workspaceMemberId = workspaceMemberId;
       context.workspaceMember = workspaceMember;

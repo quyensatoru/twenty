@@ -12,15 +12,18 @@ import {
 import { AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { AllFlatEntityOperationRecordByMetadataName } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-operation-record-by-metadata-name.type';
 import { MetadataUniversalFlatEntity } from 'src/engine/metadata-modules/flat-entity/types/metadata-universal-flat-entity.type';
+import { copyAllFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/copy-all-flat-entity-maps-or-throw.util';
 import { getMetadataFlatEntityMapsKey } from 'src/engine/metadata-modules/flat-entity/utils/get-metadata-flat-entity-maps-key.util';
 import { getMetadataRelatedMetadataNamesForValidation } from 'src/engine/metadata-modules/flat-entity/utils/get-metadata-related-metadata-names-for-validation.util';
 import { getSubAllFlatEntityMapsByApplicationIdsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/get-sub-all-flat-entity-maps-by-application-ids-or-throw.util';
+import { restrictFieldMetadataOptionsToSliceOptionRowsThroughMutation } from 'src/engine/metadata-modules/flat-field-metadata-option/utils/restrict-field-metadata-options-to-slice-option-rows-through-mutation.util';
 import { MetadataSideEffectEngineService } from 'src/engine/metadata-modules/metadata-side-effect/services/metadata-side-effect-engine.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { TWENTY_STANDARD_APPLICATION } from 'src/engine/workspace-manager/twenty-standard-application/constants/twenty-standard-applications';
 import { WORKSPACE_MIGRATION_ADDITIONAL_CACHE_DATA_MAPS_KEY } from 'src/engine/workspace-manager/workspace-migration/constant/workspace-migration-additional-cache-data-maps-key.constant';
 import { IdByUniversalIdentifierByMetadataName } from 'src/engine/workspace-manager/workspace-migration/services/utils/enrich-create-workspace-migration-action-with-ids.util';
 import { getTimelineActivityTypeTargetRelationApplicationIds } from 'src/engine/workspace-manager/workspace-migration/services/utils/get-timeline-activity-type-target-relation-application-ids.util';
+import { getTriggerSettingsApplicationIds } from 'src/engine/workspace-manager/workspace-migration/services/utils/get-trigger-settings-application-ids.util';
 import { WorkspaceMigrationBuilderAdditionalCacheDataMaps } from 'src/engine/workspace-manager/workspace-migration/types/workspace-migration-builder-additional-cache-data-maps.type';
 import { FromToAllUniversalFlatEntityMaps } from 'src/engine/workspace-manager/workspace-migration/types/workspace-migration-orchestrator.type';
 import { computeUniversalFlatEntityMapsFromToThroughMutation } from 'src/engine/workspace-manager/workspace-migration/utils/compute-universal-flat-entity-maps-from-to-through-mutation.util';
@@ -38,6 +41,7 @@ export type FlatEntityMapsBundle = {
 type ComputeFromToAllFlatEntityMapsAndBuildOptionsArgs = {
   allFlatEntityOperationRecordByMetadataName: AllFlatEntityOperationRecordByMetadataName;
   applicationUniversalIdentifier: string;
+  workspaceCustomApplicationUniversalIdentifier: string;
 } & FlatEntityMapsBundle;
 
 @Injectable()
@@ -85,6 +89,7 @@ export class WorkspaceMigrationFlatEntityMapsService {
   computeFromToAllFlatEntityMapsAndBuildOptions({
     allFlatEntityOperationRecordByMetadataName,
     applicationUniversalIdentifier,
+    workspaceCustomApplicationUniversalIdentifier,
     flatApplicationMaps,
     allRelatedFlatEntityMaps,
     allMetadataNameCacheToCompute,
@@ -99,6 +104,7 @@ export class WorkspaceMigrationFlatEntityMapsService {
       this.computeDependencyAndAdditionalCacheDataMaps({
         allFlatEntityOperationRecordByMetadataName,
         applicationUniversalIdentifier,
+        workspaceCustomApplicationUniversalIdentifier,
         flatApplicationMaps,
         allRelatedFlatEntityMaps,
         allMetadataNameCacheToCompute,
@@ -187,23 +193,32 @@ export class WorkspaceMigrationFlatEntityMapsService {
   private computeDependencyAndAdditionalCacheDataMaps({
     allFlatEntityOperationRecordByMetadataName,
     applicationUniversalIdentifier,
+    workspaceCustomApplicationUniversalIdentifier,
     flatApplicationMaps,
     allRelatedFlatEntityMaps,
     allMetadataNameCacheToCompute,
   }: ComputeFromToAllFlatEntityMapsAndBuildOptionsArgs) {
-    const applicationIds = this.computeAllInvolvedApplicationIds({
-      allFlatEntityOperationRecordByMetadataName,
-      flatApplicationMaps,
-      applicationUniversalIdentifier,
-      allRelatedFlatEntityMaps,
-    });
-
     const dependencyAllFlatEntityMaps =
-      getSubAllFlatEntityMapsByApplicationIdsOrThrow({
-        applicationIds,
-        metadataNames: allMetadataNameCacheToCompute,
-        fromAllFlatEntityMaps: allRelatedFlatEntityMaps,
-      });
+      applicationUniversalIdentifier ===
+      workspaceCustomApplicationUniversalIdentifier
+        ? copyAllFlatEntityMapsOrThrow({
+            metadataNames: allMetadataNameCacheToCompute,
+            fromAllFlatEntityMaps: allRelatedFlatEntityMaps,
+          })
+        : getSubAllFlatEntityMapsByApplicationIdsOrThrow({
+            applicationIds: this.computeAllInvolvedApplicationIds({
+              allFlatEntityOperationRecordByMetadataName,
+              flatApplicationMaps,
+              applicationUniversalIdentifier,
+              allRelatedFlatEntityMaps,
+            }),
+            metadataNames: allMetadataNameCacheToCompute,
+            fromAllFlatEntityMaps: allRelatedFlatEntityMaps,
+          });
+
+    restrictFieldMetadataOptionsToSliceOptionRowsThroughMutation({
+      allFlatEntityMapsToMutate: dependencyAllFlatEntityMaps,
+    });
 
     const additionalCacheDataMaps =
       WORKSPACE_MIGRATION_ADDITIONAL_CACHE_DATA_MAPS_KEY.reduce<WorkspaceMigrationBuilderAdditionalCacheDataMaps>(
@@ -273,6 +288,16 @@ export class WorkspaceMigrationFlatEntityMapsService {
       },
     )) {
       applicationIds.add(targetRelationApplicationId);
+    }
+
+    for (const triggerSettingsApplicationId of getTriggerSettingsApplicationIds(
+      {
+        triggerOperations: allFlatEntityOperationRecordByMetadataName.trigger,
+        flatObjectMetadataMaps: allRelatedFlatEntityMaps.flatObjectMetadataMaps,
+        flatFieldMetadataMaps: allRelatedFlatEntityMaps.flatFieldMetadataMaps,
+      },
+    )) {
+      applicationIds.add(triggerSettingsApplicationId);
     }
 
     for (const metadataName of Object.keys(

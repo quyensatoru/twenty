@@ -5,9 +5,11 @@ export type UninstallLogicFunctionConfig = Omit<
   LogicFunctionConfig,
   | 'cronTriggerSettings'
   | 'databaseEventTriggerSettings'
+  | 'eventTriggerSettings'
   | 'httpRouteTriggerSettings'
   | 'toolTriggerSettings'
   | 'workflowActionTriggerSettings'
+  | 'requiredPermissionFlagUniversalIdentifiers'
   | 'handler'
 > & {
   handler: UninstallHandler;

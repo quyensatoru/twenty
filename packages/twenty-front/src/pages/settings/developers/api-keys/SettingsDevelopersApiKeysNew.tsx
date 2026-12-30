@@ -1,4 +1,5 @@
 import { addDays } from 'date-fns';
+import { SETTINGS_DEVELOPERS_PAGE } from '@/settings/developers/constants/SettingsDevelopersPage';
 import { useCallback, useEffect, useState } from 'react';
 
 import { SaveAndCancelButtons } from '@/settings/components/SaveAndCancelButtons/SaveAndCancelButtons';
@@ -76,7 +77,9 @@ export const SettingsDevelopersApiKeysNew = () => {
   );
 
   const handleSave = async () => {
-    if (!formValues.name) return;
+    if (!formValues.name) {
+      return;
+    }
 
     const expiresAt = addDays(
       new Date(),
@@ -138,7 +141,7 @@ export const SettingsDevelopersApiKeysNew = () => {
           href: getSettingsPath(SettingsPath.General),
         },
         {
-          children: t`Developers`,
+          children: t(SETTINGS_DEVELOPERS_PAGE.label),
           href: getSettingsPath(
             SettingsPath.Developers,
             undefined,

@@ -1,16 +1,24 @@
-import { FieldActorSource } from 'twenty-shared/types';
+import {
+  FieldActorSource,
+  StandardObjectNameSingular,
+} from 'twenty-shared/types';
+import { useFieldMetadataItemById } from '@/object-metadata/hooks/useFieldMetadataItemById';
+import { getFieldMetadataItemCategories } from '@/object-metadata/utils/getFieldMetadataItemCategories';
+import { isCategoryCompositeSubField } from '@/object-metadata/utils/isCategoryCompositeSubField';
 import { AdvancedFilterContext } from '@/object-record/advanced-filter/states/context/AdvancedFilterContext';
 import { subFieldNameUsedInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/subFieldNameUsedInDropdownComponentState';
 import { FormCountryMultiSelectInput } from '@/object-record/record-field/ui/form-types/components/FormCountryMultiSelectInput';
 import { FormMultiSelectFieldInput } from '@/object-record/record-field/ui/form-types/components/FormMultiSelectFieldInput';
 import { FormNumberFieldInput } from '@/object-record/record-field/ui/form-types/components/FormNumberFieldInput';
 import { FormTextFieldInput } from '@/object-record/record-field/ui/form-types/components/FormTextFieldInput';
-import { FormWorkspaceMemberFilterValueInput } from '@/object-record/record-field/ui/form-types/components/FormWorkspaceMemberFilterValueInput';
+import { FormRelationFilterValueInput } from '@/object-record/record-field/ui/form-types/components/FormRelationFilterValueInput';
 
 import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
 import { useCurrencies } from '@/ui/input/components/internal/hooks/useCurrencies';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useContext } from 'react';
+import { isDefined } from 'twenty-shared/utils';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { type SelectOption } from 'twenty-ui/primitives/input';
 import { type JsonValue } from 'type-fest';
 
@@ -41,6 +49,37 @@ export const AdvancedFilterSidePanelValueFormCompositeFieldInput = ({
   const { readonly } = useContext(AdvancedFilterContext);
 
   const currencies = useCurrencies();
+
+  const { getIcon } = useIcons();
+
+  const { fieldMetadataItem } = useFieldMetadataItemById(
+    recordFilter.fieldMetadataId,
+  );
+
+  const categoryOptions: SelectOption[] = isDefined(fieldMetadataItem)
+    ? getFieldMetadataItemCategories(fieldMetadataItem).map((category) => ({
+        label: category.label,
+        value: category.value,
+        Icon: getIcon(category.icon),
+      }))
+    : [];
+
+  if (
+    isCategoryCompositeSubField({
+      fieldType: filterType,
+      subFieldName: recordFilter.subFieldName,
+    })
+  ) {
+    return (
+      <FormMultiSelectFieldInput
+        defaultValue={recordFilter.value}
+        onChange={onChange}
+        VariablePicker={VariablePicker}
+        options={categoryOptions}
+        readonly={readonly}
+      />
+    );
+  }
 
   return (
     <>
@@ -103,7 +142,8 @@ export const AdvancedFilterSidePanelValueFormCompositeFieldInput = ({
             VariablePicker={VariablePicker}
           />
         ) : recordFilter.subFieldName === 'workspaceMemberId' ? (
-          <FormWorkspaceMemberFilterValueInput
+          <FormRelationFilterValueInput
+            objectNameSingular={StandardObjectNameSingular.WorkspaceMember}
             defaultValue={recordFilter.value}
             onChange={onChange}
             onClear={onClear}

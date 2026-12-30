@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { WorkspaceMigrationRunnerActionHandler } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/interfaces/workspace-migration-runner-action-handler-service.interface';
 
+import { fromUniversalOverridesToOverrides } from 'src/engine/metadata-modules/overrides/utils/from-universal-overrides-to-overrides.util';
+import { type ViewFilterGroupOverrides } from 'src/engine/metadata-modules/view-filter-group/entities/view-filter-group.entity';
 import { getUniversalFlatEntityEmptyForeignKeyAggregators } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/utils/reset-universal-flat-entity-foreign-key-aggregators.util';
 import { resolveUniversalRelationIdentifiersToIds } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/utils/resolve-universal-relation-identifiers-to-ids.util';
 import {
@@ -26,11 +28,13 @@ export class CreateViewFilterGroupActionHandlerService extends WorkspaceMigratio
     flatApplication,
     workspaceId,
   }: WorkspaceMigrationActionRunnerArgs<UniversalCreateViewFilterGroupAction>): Promise<FlatCreateViewFilterGroupAction> {
+    const [universalFlatEntity] = action.flatEntities;
+
     const { parentViewFilterGroupId, viewId } =
       resolveUniversalRelationIdentifiersToIds({
         flatEntityMaps: allFlatEntityMaps,
         metadataName: action.metadataName,
-        universalForeignKeyValues: action.flatEntity,
+        universalForeignKeyValues: universalFlatEntity,
       });
 
     const emptyUniversalForeignKeyAggregators =
@@ -40,17 +44,28 @@ export class CreateViewFilterGroupActionHandlerService extends WorkspaceMigratio
 
     return {
       ...action,
-      flatEntity: {
-        ...action.flatEntity,
-        parentViewFilterGroupId,
-        viewId,
-        id: action.id ?? v4(),
-        applicationId: flatApplication.id,
-        workspaceId,
-        childViewFilterGroupIds: [],
-        viewFilterIds: [],
-        ...emptyUniversalForeignKeyAggregators,
-      },
+      flatEntities: [
+        {
+          ...universalFlatEntity,
+          parentViewFilterGroupId,
+          viewId,
+          overrides:
+            fromUniversalOverridesToOverrides<ViewFilterGroupOverrides>({
+              metadataName: 'viewFilterGroup',
+              universalOverrides: universalFlatEntity.universalOverrides,
+              allFlatEntityMaps,
+            }),
+          id:
+            action.createdEntityIdByUniversalIdentifier?.[
+              universalFlatEntity.universalIdentifier
+            ] ?? v7(),
+          applicationId: flatApplication.id,
+          workspaceId,
+          childViewFilterGroupIds: [],
+          viewFilterIds: [],
+          ...emptyUniversalForeignKeyAggregators,
+        },
+      ],
     };
   }
 
@@ -58,11 +73,11 @@ export class CreateViewFilterGroupActionHandlerService extends WorkspaceMigratio
     context: WorkspaceMigrationActionRunnerContext<FlatCreateViewFilterGroupAction>,
   ): Promise<void> {
     const { flatAction, queryRunner } = context;
-    const { flatEntity } = flatAction;
+    const { flatEntities } = flatAction;
 
     await this.insertFlatEntitiesInRepository({
       queryRunner,
-      flatEntities: [flatEntity],
+      flatEntities,
     });
   }
 

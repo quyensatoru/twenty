@@ -7,8 +7,8 @@ export const VIEW_GROUP_FRAGMENT = gql`
     fieldValue
     position
     viewId
+    isActive
     createdAt
     updatedAt
-    deletedAt
   }
 `;

@@ -30,25 +30,25 @@ export const useCreateStep = () => {
     useGetUpdatableWorkflowVersionOrThrow();
 
   const createStep = async ({
+    id = v4(),
     newStepType,
     parentStepId,
     nextStepId,
-    position,
     connectionOptions,
     shouldSelectNode = true,
     workflowVersionId: providedWorkflowVersionId,
     defaultSettings,
   }: {
+    id?: string;
     newStepType: WorkflowActionType;
     parentStepId: string | undefined;
     nextStepId: string | undefined;
-    position?: { x: number; y: number };
     connectionOptions?: WorkflowStepConnectionOptions;
     shouldSelectNode?: boolean;
     workflowVersionId?: string;
     defaultSettings?: Record<string, unknown>;
   }) => {
-    if (isLoading === true) {
+    if (isLoading) {
       return;
     }
 
@@ -57,7 +57,6 @@ export const useCreateStep = () => {
     try {
       const workflowVersionId =
         providedWorkflowVersionId ?? (await getUpdatableWorkflowVersion());
-      const id = v4();
 
       const workflowVersionStepChanges = (
         await createWorkflowVersionStep({
@@ -66,7 +65,6 @@ export const useCreateStep = () => {
           stepType: newStepType,
           parentStepId,
           nextStepId,
-          position,
           parentStepConnectionOptions: connectionOptions,
           defaultSettings,
         })

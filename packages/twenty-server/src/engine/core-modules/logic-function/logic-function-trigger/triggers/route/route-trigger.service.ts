@@ -9,11 +9,17 @@ import { IsNull, Not } from 'typeorm';
 import { HTTPMethod } from 'twenty-shared/types';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { buildWorkspaceAuthContextFromRequest } from 'src/engine/core-modules/auth/utils/build-workspace-auth-context-from-request.util';
 import { AuthException } from 'src/engine/core-modules/auth/auth.exception';
 import { isUsageRefusedError } from 'src/engine/core-modules/billing/utils/is-usage-refused-error.util';
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
 import { type RawAuthContext } from 'src/engine/core-modules/auth/types/raw-auth-context.type';
 import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
+import {
+  getHostnameFromUrlOrUndefined,
+  isHostUnderPublicFunctionDomain,
+} from 'src/engine/core-modules/domain/domain-server-config/utils/public-function-domain.util';
 import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import {
@@ -32,7 +38,10 @@ import {
   LogicFunctionExecutionException,
   LogicFunctionExecutionExceptionCode,
 } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
+import { PermissionsException } from 'src/engine/permissions/permissions.exception';
+import { removeLogicFunctionErrorCauses } from 'src/engine/core-modules/logic-function/logic-function-executor/utils/remove-logic-function-error-causes.util';
 import { CustomException } from 'src/utils/custom-exception';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 
@@ -223,6 +232,44 @@ export class RouteTriggerService {
     }
   }
 
+  private async authenticateRouteCallerOrThrow({
+    request,
+    authenticationContext,
+    workspaceId,
+  }: {
+    request: Request;
+    authenticationContext: RawAuthContext | undefined;
+    workspaceId: string;
+  }): Promise<WorkspaceAuthContext> {
+    const routeAuthenticationContext =
+      authenticationContext ??
+      (await this.accessTokenService.validateTokenByRequest(request));
+
+    if (!isDefined(routeAuthenticationContext.workspace)) {
+      throw new RouteTriggerException(
+        'Workspace not found',
+        RouteTriggerExceptionCode.WORKSPACE_NOT_FOUND,
+      );
+    }
+
+    if (routeAuthenticationContext.workspace.id !== workspaceId) {
+      throw new RouteTriggerException(
+        'You are not authorized',
+        RouteTriggerExceptionCode.FORBIDDEN_EXCEPTION,
+      );
+    }
+
+    // Routes authenticate the caller themselves, behind no AccessPolicyGuard
+    if (isDefined(routeAuthenticationContext.agentId)) {
+      throw new RouteTriggerException(
+        'This token is only accepted by MCP',
+        RouteTriggerExceptionCode.FORBIDDEN_EXCEPTION,
+      );
+    }
+
+    return buildWorkspaceAuthContextFromRequest(routeAuthenticationContext);
+  }
+
   private mapErrorToRouteTriggerCode(
     error: unknown,
   ): RouteTriggerExceptionCode {
@@ -235,12 +282,18 @@ export class RouteTriggerService {
       }
     }
 
+    if (error instanceof PermissionsException) {
+      return RouteTriggerExceptionCode.FORBIDDEN_EXCEPTION;
+    }
+
     if (error instanceof LogicFunctionException) {
       switch (error.code) {
         case LogicFunctionExceptionCode.LOGIC_FUNCTION_NOT_FOUND:
           return RouteTriggerExceptionCode.LOGIC_FUNCTION_NOT_FOUND;
         case LogicFunctionExceptionCode.LOGIC_FUNCTION_DISABLED:
           return RouteTriggerExceptionCode.FORBIDDEN_EXCEPTION;
+        case LogicFunctionExceptionCode.LOGIC_FUNCTION_WORKSPACE_SUSPENDED:
+          return RouteTriggerExceptionCode.WORKSPACE_SUSPENDED;
         case LogicFunctionExceptionCode.LOGIC_FUNCTION_DEPENDENCIES_SIZE_EXCEEDED:
           return RouteTriggerExceptionCode.LOGIC_FUNCTION_DEPENDENCIES_SIZE_EXCEEDED;
       }
@@ -255,7 +308,11 @@ export class RouteTriggerService {
   }: {
     request: Request;
     httpMethod: HTTPMethod;
-  }): Promise<{ response: RouteTriggerResponse; isPublicDomain: boolean }> {
+  }): Promise<{
+    response: RouteTriggerResponse;
+    isPublicDomain: boolean;
+    sandboxDocument: boolean;
+  }> {
     const { workspace, applicationId, isPublicDomain, authenticationContext } =
       await this.resolveRouteTriggerRequestContextOrFail(request);
 
@@ -282,39 +339,13 @@ export class RouteTriggerService {
 
     const httpRouteSettings = logicFunction.httpRouteTriggerSettings;
 
-    let userWorkspaceId: string | null = null;
-    let userId: string | null = null;
-
-    if (httpRouteSettings?.isAuthRequired) {
-      const routeAuthenticationContext =
-        authenticationContext ??
-        (await this.accessTokenService.validateTokenByRequest(request));
-
-      if (!isDefined(routeAuthenticationContext.workspace)) {
-        throw new RouteTriggerException(
-          'Workspace not found',
-          RouteTriggerExceptionCode.WORKSPACE_NOT_FOUND,
-        );
-      }
-
-      if (routeAuthenticationContext.workspace.id !== workspace.id) {
-        throw new RouteTriggerException(
-          'You are not authorized',
-          RouteTriggerExceptionCode.FORBIDDEN_EXCEPTION,
-        );
-      }
-
-      // Routes authenticate the caller themselves, behind no AuthPrincipalGuard
-      if (isDefined(routeAuthenticationContext.agentId)) {
-        throw new RouteTriggerException(
-          'This token is only accepted by MCP',
-          RouteTriggerExceptionCode.FORBIDDEN_EXCEPTION,
-        );
-      }
-
-      userWorkspaceId = routeAuthenticationContext.userWorkspaceId ?? null;
-      userId = routeAuthenticationContext.user?.id ?? null;
-    }
+    const authContext = httpRouteSettings?.isAuthRequired
+      ? await this.authenticateRouteCallerOrThrow({
+          request,
+          authenticationContext,
+          workspaceId: workspace.id,
+        })
+      : buildSystemAuthContext(workspace.id);
 
     let outcome;
 
@@ -326,8 +357,7 @@ export class RouteTriggerService {
         forwardedRequestHeaders:
           httpRouteSettings?.forwardedRequestHeaders ?? [],
         forwardAllHeaders: isPublicDomain,
-        userId,
-        userWorkspaceId,
+        authContext,
       });
     } catch (error) {
       if (
@@ -358,11 +388,22 @@ export class RouteTriggerService {
 
     if (outcome.kind === 'userError') {
       throw new RouteTriggerException(
-        outcome.errorMessage,
+        removeLogicFunctionErrorCauses(outcome.errorMessage),
         RouteTriggerExceptionCode.ROUTE_TRIGGER_USER_UNCAUGHT_ERROR,
       );
     }
 
-    return { response: outcome.response, isPublicDomain };
+    const isSharedPublicDomain = isHostUnderPublicFunctionDomain({
+      host: request.get('host'),
+      publicDomainBaseHostname: getHostnameFromUrlOrUndefined(
+        this.twentyConfigService.get('PUBLIC_DOMAIN_URL'),
+      ),
+    });
+
+    return {
+      response: outcome.response,
+      isPublicDomain,
+      sandboxDocument: !isPublicDomain || isSharedPublicDomain,
+    };
   }
 }

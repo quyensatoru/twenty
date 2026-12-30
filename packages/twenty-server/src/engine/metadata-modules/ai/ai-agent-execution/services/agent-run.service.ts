@@ -13,61 +13,58 @@ import {
   type RunAgentResult,
   type RunAgentThread,
 } from 'twenty-shared/application';
-import { type AgentResponseFormat } from 'twenty-shared/ai';
 import { type ActorMetadata } from 'twenty-shared/types';
 import { isDefined, isPlainObject } from 'twenty-shared/utils';
 import { agentResponseFormatSchema } from 'twenty-shared/workflow';
 import { z } from 'zod';
 
-import { buildActorMetadataFromAuthContext } from 'src/engine/core-modules/actor/utils/build-actor-metadata-from-auth-context.util';
-import { buildCreatedByFromApplication } from 'src/engine/core-modules/actor/utils/build-created-by-from-application.util';
-import { ApiKeyException } from 'src/engine/core-modules/api-key/exceptions/api-key.exception';
-import { ApiKeyRoleService } from 'src/engine/core-modules/api-key/services/api-key-role.service';
-import { ApiKeyService } from 'src/engine/core-modules/api-key/services/api-key.service';
-import { type FlatApiKey } from 'src/engine/core-modules/api-key/types/flat-api-key.type';
-import { fromApiKeyEntityToFlat } from 'src/engine/core-modules/api-key/utils/from-api-key-entity-to-flat.util';
-import { ApplicationLookupService } from 'src/engine/core-modules/application/application-lookup/application-lookup.service';
+import { findActiveFlatApplicationById } from 'src/engine/core-modules/application/utils/find-active-flat-application-by-id.util';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { type ApplicationCallerOperation } from 'src/engine/core-modules/application/types/application-caller-operation.type';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
+import { isApplicationInCallingApplicationScope } from 'src/engine/core-modules/application/utils/is-application-in-calling-application-scope.util';
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
-import { workspaceAuthContextStorage } from 'src/engine/core-modules/auth/storage/workspace-auth-context.storage';
 import {
-  type ApplicationWorkspaceAuthContext,
   type UserWorkspaceAuthContext,
+  type WorkspaceAuthContext,
 } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
-import { buildApiKeyAuthContext } from 'src/engine/core-modules/auth/utils/build-api-key-auth-context.util';
-import { UsageOperationType } from 'src/engine/core-modules/usage/enums/usage-operation-type.enum';
+import { runIdentitySchema } from 'src/engine/core-modules/run-identity/types/run-identity.schema';
+import { resolveAgentRunIdentityOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/resolve-agent-run-identity-or-throw.util';
+import { upgradeLegacyAgentApiRunCallerRef } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/upgrade-legacy-agent-api-run-caller-ref.util';
 import { type FlatWorkspace } from 'src/engine/core-modules/workspace/types/flat-workspace.type';
 import { AgentActorContextService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-actor-context.service';
+import { AgentRunCallerContextService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-caller-context.service';
 import { AgentRunCallerHandlerRegistryService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-caller-handler-registry.service';
 import { assertAgentResponseFormatHasOutputFieldsOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/assert-agent-response-format-has-output-fields-or-throw.util';
-import { RUN_AGENT_MAX_WAIT_MS } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/run-agent-max-wait-ms.const';
+import { RUN_AGENT_MAX_WAIT_MS } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/run-agent-max-wait-ms.constant';
 import { AgentRunSettlementService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-settlement.service';
 import { AgentRunSuspensionService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-suspension.service';
 import { AgentRunnerService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-runner.service';
-import { resolveApplicationRoleId } from 'src/engine/twenty-orm/utils/resolve-application-role-id.util';
-import { type AgentRunRoleIds } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-role-ids.type';
-import { type AgentRunCallerContext } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller-context.type';
 import { type AgentRunCallerOutcome } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller-outcome.type';
 import { type AgentRunCaller } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller.type';
 import { type AgentRunCallerInput } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller-input.type';
 import { type AgentRunCallerHandler } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller-handler.type';
 import { type OwnerWaitingState } from 'src/engine/core-modules/pending-wake-up/types/owner-waiting-state.type';
 import { type AgentRunExecutionContext } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-execution-context.type';
-import { type RunAsWorkspaceMemberContext } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/run-as-workspace-member-context.type';
 import { type SettledAgentRun } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/settled-agent-run.type';
-import { buildAgentRolePermissionConfig } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-agent-role-permission-config.util';
 import { buildAgentRunThreadId } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-agent-run-thread-id.util';
+import { parseAgentInputOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/parse-agent-input-or-throw.util';
 import { resolveRunAgentMessagesOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/resolve-run-agent-messages-or-throw.util';
-import { AGENT_RUN_BASE_SYSTEM_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent/constants/agent-run-base-system-prompt.const';
+import { AGENT_RUN_BASE_SYSTEM_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-run-base-system-prompt.constant';
 import { AgentEntity } from 'src/engine/metadata-modules/ai/ai-agent/entities/agent.entity';
 import { resolveEffectiveAgent } from 'src/engine/metadata-modules/flat-agent/utils/resolve-effective-agent.util';
-import { AgentChatThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread.service';
+import { InboxThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread.service';
 import {
   AiException,
   AiExceptionCode,
 } from 'src/engine/metadata-modules/ai/ai.exception';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+import { ApplicationAccessService } from 'src/engine/permissions/application-access/application-access.service';
+
+type CallingApplication = NonNullable<
+  ApplicationCallerOperation['callingApplication']
+>;
 
 type RunAgentServiceInput = {
   agentUniversalIdentifier: string;
@@ -81,18 +78,18 @@ type RunAgentServiceInput = {
   waitForCompletion?: boolean | null;
 };
 
-const agentApiRunCallerRefSchema = z.object({
-  // what a call waiting on the run listens to; absent on runs suspended before calls could wait
-  runId: z.string().optional(),
-  agentId: z.string(),
-  runAsWorkspaceMemberId: z.string().nullable(),
-  // who a run that names no member acts as, when it is not the agent's application
-  callerWorkspaceMemberId: z.string().optional(),
-  callerApiKeyId: z.string().optional(),
-  requestUserWorkspaceId: z.string().nullable(),
-  // the request's own actor cannot be read back once it is over
-  createdBy: z.custom<ActorMetadata>(isPlainObject),
-});
+const agentApiRunCallerRefSchema = z.preprocess(
+  upgradeLegacyAgentApiRunCallerRef,
+  z.object({
+    // what a call waiting on the run listens to; absent on runs suspended before calls could wait
+    runId: z.string().optional(),
+    agentId: z.string(),
+    identity: runIdentitySchema,
+    requestUserWorkspaceId: z.string().nullable(),
+    // the request's own actor cannot be read back once it is over
+    createdBy: z.custom<ActorMetadata>(isPlainObject),
+  }),
+);
 
 type AgentApiRunCallerRef = Omit<
   z.infer<typeof agentApiRunCallerRefSchema>,
@@ -108,13 +105,13 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
   constructor(
     private readonly agentActorContextService: AgentActorContextService,
     private readonly agentRunnerService: AgentRunnerService,
-    private readonly agentChatThreadService: AgentChatThreadService,
+    private readonly inboxThreadService: InboxThreadService,
     private readonly agentRunSettlementService: AgentRunSettlementService,
     private readonly agentRunSuspensionService: AgentRunSuspensionService,
     private readonly callerHandlerRegistry: AgentRunCallerHandlerRegistryService,
-    private readonly apiKeyRoleService: ApiKeyRoleService,
-    private readonly apiKeyService: ApiKeyService,
-    private readonly applicationLookupService: ApplicationLookupService,
+    private readonly agentRunCallerContextService: AgentRunCallerContextService,
+    private readonly workspaceCacheService: WorkspaceCacheService,
+    private readonly applicationAccessService: ApplicationAccessService,
     @InjectWorkspaceScopedRepository(AgentEntity)
     private readonly agentRepository: WorkspaceScopedRepository<AgentEntity>,
   ) {}
@@ -128,14 +125,14 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
     requestUserWorkspaceId,
     requestWorkspaceMemberId,
     callerApplication,
-    callerApiKey,
+    authContext,
     input,
   }: {
     workspace: FlatWorkspace;
     requestUserWorkspaceId: string | null;
     requestWorkspaceMemberId: string | null;
     callerApplication?: FlatApplication;
-    callerApiKey?: FlatApiKey;
+    authContext: WorkspaceAuthContext;
     input: RunAgentServiceInput;
   }): Promise<RunAgentResult> {
     const messages = resolveRunAgentMessagesOrThrow({
@@ -153,13 +150,6 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
 
     const thread = input.thread ?? null;
 
-    if (isDefined(thread) && !isDefined(callerApplication)) {
-      throw new AiException(
-        'Continuing a conversation requires an application access token',
-        AiExceptionCode.RUN_AGENT_NOT_ALLOWED,
-      );
-    }
-
     if (
       isDefined(thread) &&
       messages.some((message) => message.role !== 'user')
@@ -170,23 +160,23 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
       );
     }
 
-    const responseFormat = this.parseResponseFormatOrThrow(
-      input.responseFormat,
-    );
-
-    const agentRow = await this.agentRepository.findOne(workspace.id, {
-      where: {
-        universalIdentifier: input.agentUniversalIdentifier,
-      },
+    const responseFormat = parseAgentInputOrThrow({
+      schema: agentResponseFormatSchema.nullish(),
+      input: input.responseFormat,
+      label: 'response format',
     });
 
-    if (!isDefined(agentRow)) {
-      throw new NotFoundException(
-        `Agent ${input.agentUniversalIdentifier} not found`,
-      );
-    }
-
-    const agent = resolveEffectiveAgent(agentRow);
+    const agent = await this.findCallerAgentOrThrow({
+      workspaceId: workspace.id,
+      agentUniversalIdentifier: input.agentUniversalIdentifier,
+      canUseApplication: (applicationId) =>
+        this.applicationAccessService.isReachable({
+          applicationId,
+          authContext,
+          callingApplication: callerApplication,
+          operation: 'trigger',
+        }),
+    });
 
     if (!agent.isActive) {
       throw new AiException(
@@ -195,20 +185,14 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
       );
     }
 
-    if (
-      isDefined(callerApplication) &&
-      agent.applicationId !== callerApplication.id
-    ) {
-      throw new AiException(
-        `Agent ${input.agentUniversalIdentifier} belongs to another application`,
-        AiExceptionCode.RUN_AGENT_NOT_ALLOWED,
-      );
-    }
-
-    const application = await this.applicationLookupService.findById({
-      id: agent.applicationId,
-      workspaceId: workspace.id,
-    });
+    const { flatApplicationMaps } =
+      await this.workspaceCacheService.getOrRecompute(workspace.id, [
+        'flatApplicationMaps',
+      ]);
+    const application = findActiveFlatApplicationById(
+      flatApplicationMaps,
+      agent.applicationId,
+    );
 
     if (!application) {
       throw new NotFoundException(
@@ -216,18 +200,16 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
       );
     }
 
-    const runAsContext = await this.resolveRunAsContext({
+    this.assertCanRunAsWorkspaceMemberOrThrow({
       runAsWorkspaceMemberId: input.runAsWorkspaceMemberId,
       callerApplication,
       requestUserWorkspaceId,
       requestWorkspaceMemberId,
-      workspaceId: workspace.id,
-      application,
     });
 
     const threadId = isDefined(thread)
-      ? buildAgentRunThreadId({
-          applicationId: application.id,
+      ? this.buildCallerThreadIdOrThrow({
+          callerApplication,
           agentId: agent.id,
           threadKey: thread.key,
         })
@@ -235,32 +217,26 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
 
     const callerRef: AgentApiRunCallerRef = {
       agentId: agent.id,
-      runAsWorkspaceMemberId: input.runAsWorkspaceMemberId ?? null,
-      ...(isDefined(runAsContext)
-        ? {}
-        : this.resolveCallerRef({
-            callerApplication,
-            callerApiKey,
-            requestUserWorkspaceId,
-            requestWorkspaceMemberId,
-          })),
+      identity: resolveAgentRunIdentityOrThrow({
+        authContext,
+        requestUserWorkspaceId,
+        runAsWorkspaceMemberId: input.runAsWorkspaceMemberId,
+      }),
       requestUserWorkspaceId,
     };
 
-    const executionContext = await this.buildRunExecutionContext({
-      workspaceId: workspace.id,
+    const executionContext = await this.buildCallerExecutionContext({
+      workspace,
       ref: callerRef,
+      application,
+      callerApplication,
     });
 
-    const memberUserWorkspaceId = isUserAuthContext(
+    const memberWorkspaceMemberId = isUserAuthContext(
       executionContext.authContext,
     )
-      ? executionContext.authContext.userWorkspaceId
+      ? executionContext.authContext.workspaceMemberId
       : null;
-
-    const createdBy =
-      executionContext.actorContext ??
-      this.buildRunCreator({ callerApplication, application });
 
     const isContinuingConversation = isDefined(thread);
 
@@ -278,10 +254,7 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
 
     const title = isNonEmptyString(thread?.title) ? thread.title : agent.label;
 
-    if (
-      isContinuingConversation &&
-      isUserAuthContext(executionContext.authContext)
-    ) {
+    if (isUserAuthContext(executionContext.authContext)) {
       await this.claimThreadForMember({
         threadId,
         authContext: executionContext.authContext,
@@ -296,7 +269,11 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
       conversation: { threadId, isCreated: !isContinuingConversation },
       caller: {
         type: 'AGENT_API_RUN',
-        ref: { ...callerRef, runId, createdBy },
+        ref: {
+          ...callerRef,
+          runId,
+          createdBy: executionContext.turnCreatedBy,
+        },
       },
       spec: {
         agentId: agent.id,
@@ -308,18 +285,20 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
         // the call returns before anyone could answer, so the run can wait but not ask
         capabilities: {
           canAskHumans: false,
+          canDelegate: true,
         },
         toolLoadingStrategy: 'lazy',
       },
+      turnId: runId,
       prompt: {
         messages,
-        senderUserWorkspaceId: memberUserWorkspaceId,
+        senderWorkspaceMemberId: memberWorkspaceMemberId,
         senderApplicationId: callerApplication?.id ?? null,
       },
     });
 
-    if (input.waitForCompletion === false) {
-      return this.buildRunAgentResult({ threadId, status: 'RUNNING' });
+    if (isDefined(input.waitForCompletion) && !input.waitForCompletion) {
+      return this.buildRunAgentResult({ threadId, runId, status: 'RUNNING' });
     }
 
     const settledRun = await this.agentRunSettlementService.waitFor({
@@ -329,7 +308,95 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
 
     return this.buildRunAgentResult({
       threadId,
+      runId,
       ...(settledRun ?? { status: 'RUNNING' }),
+    });
+  }
+
+  async resolveConversationThreadIdOrThrow({
+    workspace,
+    callerApplication,
+    agentUniversalIdentifier,
+    threadKey,
+  }: {
+    workspace: Pick<FlatWorkspace, 'id' | 'workspaceCustomApplicationId'>;
+    callerApplication: CallingApplication;
+    agentUniversalIdentifier: string;
+    threadKey: string;
+  }): Promise<string> {
+    // only an application token reaches this, and its own agents are what it reads
+    const agent = await this.findCallerAgentOrThrow({
+      workspaceId: workspace.id,
+      agentUniversalIdentifier,
+      canUseApplication: (applicationId) =>
+        isApplicationInCallingApplicationScope({
+          callingApplication: callerApplication,
+          applicationId,
+          operation: 'read',
+          workspaceCustomApplicationId: workspace.workspaceCustomApplicationId,
+        }),
+    });
+
+    return this.buildCallerThreadIdOrThrow({
+      callerApplication,
+      agentId: agent.id,
+      threadKey,
+    });
+  }
+
+  private async findCallerAgentOrThrow({
+    workspaceId,
+    agentUniversalIdentifier,
+    canUseApplication,
+  }: {
+    workspaceId: string;
+    agentUniversalIdentifier: string;
+    canUseApplication: (applicationId: string) => boolean | Promise<boolean>;
+  }) {
+    const agentRow = await this.agentRepository.findOne(workspaceId, {
+      where: { universalIdentifier: agentUniversalIdentifier },
+    });
+
+    if (!isDefined(agentRow)) {
+      throw new AiException(
+        `Agent ${agentUniversalIdentifier} not found`,
+        AiExceptionCode.AGENT_NOT_FOUND,
+      );
+    }
+
+    const agent = resolveEffectiveAgent(agentRow);
+
+    if (!(await canUseApplication(agent.applicationId))) {
+      throw new AiException(
+        `Agent ${agentUniversalIdentifier} belongs to an application the caller cannot use`,
+        AiExceptionCode.RUN_AGENT_NOT_ALLOWED,
+      );
+    }
+
+    return agent;
+  }
+
+  // keyed by the caller, so an application never reaches another one's conversation with a shared agent
+  private buildCallerThreadIdOrThrow({
+    callerApplication,
+    agentId,
+    threadKey,
+  }: {
+    callerApplication: Pick<FlatApplication, 'id'> | undefined;
+    agentId: string;
+    threadKey: string;
+  }): string {
+    if (!isDefined(callerApplication)) {
+      throw new AiException(
+        'Continuing a conversation requires an application access token',
+        AiExceptionCode.RUN_AGENT_NOT_ALLOWED,
+      );
+    }
+
+    return buildAgentRunThreadId({
+      applicationId: callerApplication.id,
+      agentId,
+      threadKey,
     });
   }
 
@@ -346,7 +413,7 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
     title: string;
   }): Promise<void> {
     try {
-      await this.agentChatThreadService.claimThreadForRun({
+      await this.inboxThreadService.claimThreadForRun({
         threadId,
         workspaceId: authContext.workspace.id,
         workspaceMemberId: authContext.workspaceMemberId,
@@ -419,13 +486,15 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
 
   private buildRunAgentResult({
     threadId,
+    runId,
     status,
     result = null,
     error = null,
-  }: Pick<RunAgentResult, 'threadId' | 'status'> &
+  }: Pick<RunAgentResult, 'threadId' | 'runId' | 'status'> &
     Partial<Pick<RunAgentResult, 'result' | 'error'>>): RunAgentResult {
     return {
       threadId,
+      runId,
       status,
       result,
       error,
@@ -439,30 +508,10 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
     caller,
   }: AgentRunCallerInput): Promise<AgentRunExecutionContext> {
     const ref = agentApiRunCallerRefSchema.parse(caller.ref);
-
-    return {
-      ...(await this.buildRunExecutionContext({ workspaceId, ref })),
-      turnCreatedBy: ref.createdBy,
-    };
-  }
-
-  // run() builds the context before its caller, whose turn author depends on it
-  private async buildRunExecutionContext({
-    workspaceId,
-    ref,
-  }: {
-    workspaceId: string;
-    ref: AgentApiRunCallerRef;
-  }): Promise<Omit<AgentRunExecutionContext, 'turnCreatedBy'>> {
-    const agent = await this.agentRepository.findOne(workspaceId, {
-      where: { id: ref.agentId },
+    const agentContext = await this.findRunAgentContext({
+      workspaceId,
+      agentId: ref.agentId,
     });
-    const agentContext = isDefined(agent)
-      ? await this.agentActorContextService.buildApplicationAgentContext({
-          workspaceId,
-          agent,
-        })
-      : null;
 
     if (!isDefined(agentContext)) {
       throw new AiException(
@@ -471,227 +520,104 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
       );
     }
 
-    const runAsContext = isDefined(ref.runAsWorkspaceMemberId)
-      ? await this.agentActorContextService.buildRunAsWorkspaceMemberContext({
-          workspaceMemberId: ref.runAsWorkspaceMemberId,
-          workspaceId,
-          viaApplication: agentContext.application,
-        })
-      : undefined;
+    const executionContext = await this.buildCallerExecutionContext({
+      workspace: agentContext.authContext.workspace,
+      ref,
+      application: agentContext.application,
+      callerApplication: undefined,
+    });
 
-    const { authContext, actorContext, callerRoleIds }: AgentRunCallerContext =
-      isDefined(runAsContext)
-        ? {
-            authContext: runAsContext.authContext,
-            actorContext: runAsContext.actorContext,
-            callerRoleIds: { userWorkspaceRoleId: runAsContext.roleId },
-          }
-        : await this.resolveCallerContext({
-            workspaceId,
-            ref,
-            agentAuthContext: agentContext.authContext,
-          });
-
-    const memberWorkspaceMemberId = isUserAuthContext(authContext)
-      ? authContext.workspaceMemberId
-      : null;
-
-    // a run never exceeds the agent's application, whoever calls it
-    const agentRunRoleIds: AgentRunRoleIds = {
-      ...callerRoleIds,
-      ...resolveApplicationRoleId({
-        application: agentContext.application,
-        isMissingApplicationRoleTolerated: true,
-      }),
-    };
-
+    // the calling application is kept on the run's author, so a resumed run reads the thread as it did
     return {
-      authContext,
-      actorContext,
-      userWorkspaceId:
-        runAsContext?.authContext.userWorkspaceId ?? ref.requestUserWorkspaceId,
-      rolePermissionConfig: buildAgentRolePermissionConfig({
-        agentRoleId: agentContext.agentRoleId,
-        agentRunRoleIds,
-      }),
-      agentRunRoleIds,
-      conversationActor: isDefined(memberWorkspaceMemberId)
-        ? { type: 'user', workspaceMemberId: memberWorkspaceMemberId }
-        : { type: 'application', applicationId: agentContext.application.id },
-      usageOperationType: UsageOperationType.AI_WORKFLOW_TOKEN,
+      ...executionContext,
+      turnCreatedBy: ref.createdBy,
+      conversationViewer: {
+        workspaceMemberId:
+          executionContext.conversationViewer?.workspaceMemberId,
+        applicationId: ref.createdBy.context?.applicationId,
+      },
     };
+  }
+
+  private buildCallerExecutionContext({
+    workspace,
+    ref,
+    application,
+    callerApplication,
+  }: {
+    workspace: FlatWorkspace;
+    ref: AgentApiRunCallerRef;
+    application: FlatApplication;
+    callerApplication: FlatApplication | undefined;
+  }): Promise<AgentRunExecutionContext> {
+    return this.agentRunCallerContextService.buildExecutionContext({
+      workspace,
+      identity: ref.identity,
+      requestUserWorkspaceId: ref.requestUserWorkspaceId,
+      agentId: ref.agentId,
+      application,
+      callerApplication,
+    });
   }
 
   async getWaitingState({
     workspaceId,
     caller,
   }: AgentRunCallerInput): Promise<OwnerWaitingState> {
-    const {
-      agentId,
-      runAsWorkspaceMemberId,
-      callerWorkspaceMemberId,
-      callerApiKeyId,
-    } = agentApiRunCallerRefSchema.parse(caller.ref);
-    const agent = await this.agentRepository.findOne(workspaceId, {
-      where: { id: agentId },
-      select: ['id'],
+    const ref = agentApiRunCallerRefSchema.parse(caller.ref);
+    const agentContext = await this.findRunAgentContext({
+      workspaceId,
+      agentId: ref.agentId,
     });
 
-    if (!isDefined(agent)) {
+    if (!isDefined(agentContext)) {
       return 'GONE';
     }
 
-    if (isDefined(callerApiKeyId)) {
-      try {
-        await this.apiKeyService.validateApiKey(callerApiKeyId, workspaceId);
-
-        return 'WAITING';
-      } catch (error) {
-        if (error instanceof ApiKeyException) {
-          return 'GONE';
-        }
-
-        throw error;
-      }
-    }
-
-    const workspaceMemberId = runAsWorkspaceMemberId ?? callerWorkspaceMemberId;
-
-    if (!isDefined(workspaceMemberId)) {
-      return 'WAITING';
-    }
-
-    // a run acting as a member who left can never continue, so it must release its thread
-    try {
-      await this.agentActorContextService.buildRunAsWorkspaceMemberContext({
-        workspaceMemberId,
-        workspaceId,
+    // a run whose caller is gone can never continue, so it must release its thread
+    const callerAuthContext =
+      await this.agentRunCallerContextService.findCallerAuthContext({
+        workspace: agentContext.authContext.workspace,
+        identity: ref.identity,
+        application: agentContext.application,
       });
 
-      return 'WAITING';
-    } catch (error) {
-      if (
-        error instanceof AiException &&
-        error.code === AiExceptionCode.RUN_AS_WORKSPACE_MEMBER_NOT_FOUND
-      ) {
-        return 'GONE';
-      }
-
-      throw error;
-    }
+    return isDefined(callerAuthContext) ? 'WAITING' : 'GONE';
   }
 
-  private resolveCallerRef({
-    callerApplication,
-    callerApiKey,
-    requestUserWorkspaceId,
-    requestWorkspaceMemberId,
-  }: {
-    callerApplication?: FlatApplication;
-    callerApiKey?: FlatApiKey;
-    requestUserWorkspaceId: string | null;
-    requestWorkspaceMemberId: string | null;
-  }): Pick<AgentApiRunCallerRef, 'callerWorkspaceMemberId' | 'callerApiKeyId'> {
-    if (isDefined(requestWorkspaceMemberId)) {
-      return { callerWorkspaceMemberId: requestWorkspaceMemberId };
-    }
-
-    if (isDefined(callerApplication) && !isDefined(requestUserWorkspaceId)) {
-      return {};
-    }
-
-    if (isDefined(callerApiKey)) {
-      return { callerApiKeyId: callerApiKey.id };
-    }
-
-    throw new AiException(
-      'Running an agent requires a workspace member, an API key or the agent application',
-      AiExceptionCode.RUN_AGENT_NOT_ALLOWED,
-    );
-  }
-
-  private async resolveCallerContext({
+  private async findRunAgentContext({
     workspaceId,
-    ref,
-    agentAuthContext,
+    agentId,
   }: {
     workspaceId: string;
-    ref: AgentApiRunCallerRef;
-    agentAuthContext: ApplicationWorkspaceAuthContext;
-  }): Promise<AgentRunCallerContext> {
-    if (isDefined(ref.callerWorkspaceMemberId)) {
-      const { authContext, actorContext, roleId } =
-        await this.agentActorContextService.buildRunAsWorkspaceMemberContext({
-          workspaceMemberId: ref.callerWorkspaceMemberId,
+    agentId: string;
+  }) {
+    const agent = await this.agentRepository.findOne(workspaceId, {
+      where: { id: agentId },
+    });
+
+    return isDefined(agent)
+      ? this.agentActorContextService.buildApplicationAgentContext({
           workspaceId,
-          viaApplication: agentAuthContext.application,
-        });
-
-      return {
-        authContext,
-        actorContext,
-        callerRoleIds: { userWorkspaceRoleId: roleId },
-      };
-    }
-
-    if (isDefined(ref.callerApiKeyId)) {
-      const apiKey = await this.apiKeyService.validateApiKey(
-        ref.callerApiKeyId,
-        workspaceId,
-      );
-
-      return {
-        authContext: buildApiKeyAuthContext({
-          workspace: agentAuthContext.workspace,
-          apiKey: fromApiKeyEntityToFlat(apiKey),
-        }),
-        callerRoleIds: {
-          apiKeyRoleId: await this.apiKeyRoleService.getRoleIdForApiKeyId(
-            apiKey.id,
-            workspaceId,
-          ),
-        },
-      };
-    }
-
-    return { authContext: agentAuthContext };
+          agent,
+        })
+      : null;
   }
 
-  private buildRunCreator({
-    callerApplication,
-    application,
-  }: {
-    callerApplication?: FlatApplication;
-    application: FlatApplication;
-  }): ActorMetadata {
-    if (isDefined(callerApplication)) {
-      return buildCreatedByFromApplication({ application: callerApplication });
-    }
-
-    const requestAuthContext = workspaceAuthContextStorage.getStore();
-
-    return isDefined(requestAuthContext)
-      ? buildActorMetadataFromAuthContext(requestAuthContext)
-      : buildCreatedByFromApplication({ application });
-  }
-
-  private async resolveRunAsContext({
+  // the member itself is resolved with the run's execution context
+  private assertCanRunAsWorkspaceMemberOrThrow({
     runAsWorkspaceMemberId,
     callerApplication,
     requestUserWorkspaceId,
     requestWorkspaceMemberId,
-    workspaceId,
-    application,
   }: {
     runAsWorkspaceMemberId?: string;
     callerApplication?: FlatApplication;
     requestUserWorkspaceId: string | null;
     requestWorkspaceMemberId: string | null;
-    workspaceId: string;
-    application: FlatApplication;
-  }): Promise<RunAsWorkspaceMemberContext | undefined> {
+  }): void {
     if (!isDefined(runAsWorkspaceMemberId)) {
-      return undefined;
+      return;
     }
 
     if (!isDefined(callerApplication)) {
@@ -710,34 +636,5 @@ export class AgentRunService implements AgentRunCallerHandler, OnModuleInit {
         AiExceptionCode.RUN_AS_WORKSPACE_MEMBER_NOT_ALLOWED,
       );
     }
-
-    return this.agentActorContextService.buildRunAsWorkspaceMemberContext({
-      workspaceMemberId: runAsWorkspaceMemberId,
-      workspaceId,
-      viaApplication: application,
-    });
-  }
-
-  // the resolver runs no validation pipe, so the format is checked here before it reaches the model
-  private parseResponseFormatOrThrow(
-    responseFormat: unknown,
-  ): AgentResponseFormat | undefined {
-    if (!isDefined(responseFormat)) {
-      return undefined;
-    }
-
-    const parsedResponseFormat =
-      agentResponseFormatSchema.safeParse(responseFormat);
-
-    if (!parsedResponseFormat.success) {
-      throw new AiException(
-        `Invalid response format: ${parsedResponseFormat.error.issues
-          .map((issue) => issue.message)
-          .join(', ')}`,
-        AiExceptionCode.INVALID_AGENT_INPUT,
-      );
-    }
-
-    return parsedResponseFormat.data;
   }
 }

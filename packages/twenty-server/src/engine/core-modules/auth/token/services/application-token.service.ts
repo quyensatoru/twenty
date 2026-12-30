@@ -3,12 +3,13 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { type Repository } from 'typeorm';
 import { addMilliseconds } from 'date-fns';
-import { assertIsDefinedOrThrow } from 'twenty-shared/utils';
+import { assertIsDefinedOrThrow, isNonEmptyArray } from 'twenty-shared/utils';
 import ms from 'ms';
 
 import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrapper.service';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { isWorkspaceDeletionRequestPending } from 'src/engine/core-modules/workspace/utils/is-workspace-deletion-request-pending.util';
+import { type AccessLimit } from 'src/engine/core-modules/auth/types/access-limit.schema';
 import { type ApplicationAccessTokenJwtPayload } from 'src/engine/core-modules/auth/types/application-access-token-jwt-payload.type';
 import { type ApplicationRefreshTokenJwtPayload } from 'src/engine/core-modules/auth/types/application-refresh-token-jwt-payload.type';
 import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
@@ -48,6 +49,7 @@ export class ApplicationTokenService {
     userWorkspaceId,
     userId,
     agentId,
+    limits,
     expiresIn,
   }: {
     workspaceId: string;
@@ -55,6 +57,7 @@ export class ApplicationTokenService {
     userWorkspaceId?: string;
     userId?: string;
     agentId?: string;
+    limits?: AccessLimit[];
     expiresIn?: string;
   }): Promise<AuthToken> {
     await this.validateWorkspaceAndApplication(workspaceId, applicationId);
@@ -65,6 +68,7 @@ export class ApplicationTokenService {
       userWorkspaceId,
       userId,
       agentId,
+      limits,
       tokenType: JwtTokenTypeEnum.APPLICATION_ACCESS,
       expiresIn:
         expiresIn ??
@@ -128,11 +132,13 @@ export class ApplicationTokenService {
     applicationId,
     userWorkspaceId,
     userId,
+    applicationAuthorizationId,
   }: {
     workspaceId: string;
     applicationId: string;
     userWorkspaceId?: string;
     userId?: string;
+    applicationAuthorizationId?: string;
   }): Promise<{
     applicationAccessToken: AuthToken;
     applicationRefreshToken: AuthToken;
@@ -153,6 +159,7 @@ export class ApplicationTokenService {
           applicationId,
           userWorkspaceId,
           userId,
+          applicationAuthorizationId,
           tokenType: JwtTokenTypeEnum.APPLICATION_ACCESS,
           expiresIn: accessTokenExpiresIn,
         }),
@@ -287,6 +294,7 @@ export class ApplicationTokenService {
     applicationId: string;
     userWorkspaceId?: string;
     userId?: string;
+    applicationAuthorizationId?: string;
   }): Promise<{
     applicationAccessToken: AuthToken;
     applicationRefreshToken: AuthToken;
@@ -296,6 +304,7 @@ export class ApplicationTokenService {
       applicationId: payload.applicationId,
       userWorkspaceId: payload.userWorkspaceId,
       userId: payload.userId,
+      applicationAuthorizationId: payload.applicationAuthorizationId,
     });
   }
 
@@ -328,6 +337,8 @@ export class ApplicationTokenService {
     userWorkspaceId,
     userId,
     agentId,
+    limits,
+    applicationAuthorizationId,
     tokenType,
     expiresIn,
     workspaceDeletionRequestTimestamp,
@@ -337,6 +348,8 @@ export class ApplicationTokenService {
     userWorkspaceId?: string;
     userId?: string;
     agentId?: string;
+    limits?: AccessLimit[];
+    applicationAuthorizationId?: string;
     tokenType:
       | JwtTokenTypeEnum.APPLICATION_ACCESS
       | JwtTokenTypeEnum.APPLICATION_REFRESH;
@@ -358,6 +371,8 @@ export class ApplicationTokenService {
       ...(userWorkspaceId ? { userWorkspaceId } : {}),
       ...(userId ? { userId } : {}),
       ...(agentId ? { agentId } : {}),
+      ...(isNonEmptyArray(limits) ? { limits } : {}),
+      ...(applicationAuthorizationId ? { applicationAuthorizationId } : {}),
     };
 
     return {

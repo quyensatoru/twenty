@@ -15,6 +15,8 @@ import { ConnectionProviderEntity } from 'src/engine/core-modules/application/co
 import { ConnectionProviderException } from 'src/engine/core-modules/application/connection-provider/connection-provider.exception';
 import { type AppConnectionDto } from 'src/engine/core-modules/application/connection-provider/connections/dtos/app-connection.dto';
 import { isConnectionHiddenFromRequestUser } from 'src/engine/core-modules/application/connection-provider/connections/utils/is-connection-hidden-from-request-user.util';
+import { buildPublicAssetLogoUrl } from 'src/engine/core-modules/application/utils/build-public-asset-logo-url.util';
+import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import {
   ConnectedAccountEntity,
   type ConnectedAccountScope,
@@ -55,6 +57,7 @@ export class ApplicationConnectionsListService {
     private readonly refreshTokensService: ConnectedAccountRefreshTokensService,
     private readonly connectedAccountTokenEncryptionService: ConnectedAccountTokenEncryptionService,
     private readonly workspaceCacheService: WorkspaceCacheService,
+    private readonly twentyConfigService: TwentyConfigService,
     @InjectRepository(ConnectedAccountEntity)
     private readonly connectedAccountRepository: Repository<ConnectedAccountEntity>,
     @InjectWorkspaceScopedRepository(ConnectionProviderEntity)
@@ -117,14 +120,16 @@ export class ApplicationConnectionsListService {
 
     const refreshed = await Promise.all(
       accounts.map((account) =>
-        this.refreshAndMap(
+        this.refreshAndMap({
           account,
           workspaceId,
+          requestUserWorkspaceId,
           providerById,
-          flatWorkspaceMemberMaps.idByUserWorkspaceId[
-            account.userWorkspaceId
-          ] ?? null,
-        ),
+          workspaceMemberId:
+            flatWorkspaceMemberMaps.idByUserWorkspaceId[
+              account.userWorkspaceId
+            ] ?? null,
+        }),
       ),
     );
 
@@ -173,13 +178,15 @@ export class ApplicationConnectionsListService {
         'flatWorkspaceMemberMaps',
       ]);
 
-    const dto = await this.refreshAndMap(
+    const dto = await this.refreshAndMap({
       account,
       workspaceId,
-      new Map([[provider.id, provider]]),
-      flatWorkspaceMemberMaps.idByUserWorkspaceId[account.userWorkspaceId] ??
+      requestUserWorkspaceId,
+      providerById: new Map([[provider.id, provider]]),
+      workspaceMemberId:
+        flatWorkspaceMemberMaps.idByUserWorkspaceId[account.userWorkspaceId] ??
         null,
-    );
+    });
 
     if (!isDefined(dto)) {
       throw new ConnectionProviderException(
@@ -226,12 +233,19 @@ export class ApplicationConnectionsListService {
     ];
   }
 
-  private async refreshAndMap(
-    account: ConnectedAccountEntity,
-    workspaceId: string,
-    providerById: Map<string, ConnectionProviderEntity>,
-    workspaceMemberId: string | null,
-  ): Promise<AppConnectionDto | null> {
+  private async refreshAndMap({
+    account,
+    workspaceId,
+    requestUserWorkspaceId,
+    providerById,
+    workspaceMemberId,
+  }: {
+    account: ConnectedAccountEntity;
+    workspaceId: string;
+    requestUserWorkspaceId: string | null;
+    providerById: Map<string, ConnectionProviderEntity>;
+    workspaceMemberId: string | null;
+  }): Promise<AppConnectionDto | null> {
     const provider = isDefined(account.connectionProviderId)
       ? providerById.get(account.connectionProviderId)
       : undefined;
@@ -255,6 +269,12 @@ export class ApplicationConnectionsListService {
         name: account.name ?? account.handle,
         handle: account.handle,
         externalAccountId: account.externalAccountId,
+        logoUrl: buildPublicAssetLogoUrl({
+          logo: provider.logo,
+          serverUrl: this.twentyConfigService.get('SERVER_URL'),
+          workspaceId,
+          applicationId: provider.applicationId,
+        }),
         scope: account.scope,
         visibility: LEGACY_CONNECTION_VISIBILITY_BY_SCOPE[account.scope],
         userWorkspaceId: account.userWorkspaceId,
@@ -264,20 +284,18 @@ export class ApplicationConnectionsListService {
         authFailedReason: account.authFailedReason,
       };
 
-      if (provider.type === 'custom') {
-        return {
-          ...connectionFields,
-          providerType: 'custom',
-          accessToken: isDefined(account.accessToken)
-            ? await this.decryptAccessToken({ account, workspaceId })
-            : null,
-        };
-      }
+      const isRequestBoundToUser = isDefined(requestUserWorkspaceId);
+      const isAccessTokenMissing =
+        provider.type === 'custom' && !isDefined(account.accessToken);
 
       return {
         ...connectionFields,
-        providerType: 'oauth',
-        accessToken: await this.decryptAccessToken({ account, workspaceId }),
+        providerType:
+          provider.type === 'oauth-discovery' ? 'oauth' : provider.type,
+        accessToken:
+          isRequestBoundToUser || isAccessTokenMissing
+            ? null
+            : await this.decryptAccessToken({ account, workspaceId }),
       };
     } catch (error) {
       this.logger.warn(

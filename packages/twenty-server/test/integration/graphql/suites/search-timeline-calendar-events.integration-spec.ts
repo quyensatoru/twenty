@@ -3,6 +3,12 @@ import { createOneOperation } from 'test/integration/graphql/utils/create-one-op
 import { destroyOneOperationFactory } from 'test/integration/graphql/utils/destroy-one-operation-factory.util';
 import { makeGraphqlApiRequest } from 'test/integration/graphql/utils/make-graphql-api-request.util';
 import { deleteRecordsByIds } from 'test/integration/utils/delete-records-by-ids';
+import { syncChannelVisibilityRules } from 'test/integration/permissions/channel-visibility/utils/sync-channel-visibility-rules.util';
+import {
+  grantRoleWideAccessToChannelObjects,
+  revokeRoleWideAccessToChannelObjects,
+} from 'test/integration/utils/role-wide-access-to-channel-objects.util';
+import { waitForAllJobsToFinish } from 'test/integration/utils/wait-for-all-jobs-to-finish.util';
 import { isDefined } from 'twenty-shared/utils';
 
 import { CALENDAR_CHANNEL_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/core/constants/calendar-channel-seed-ids.constant';
@@ -118,6 +124,7 @@ const searchTimelineCalendarEvents = async (searchInput?: string) => {
 
 describe('searchTimelineCalendarEvents (integration)', () => {
   beforeAll(async () => {
+    await grantRoleWideAccessToChannelObjects();
     await createRecord({
       objectMetadataSingularName: 'company',
       input: {
@@ -160,9 +167,14 @@ describe('searchTimelineCalendarEvents (integration)', () => {
         });
       }
     }
+
+    await revokeRoleWideAccessToChannelObjects();
+    await syncChannelVisibilityRules();
+    await waitForAllJobsToFinish();
   });
 
   afterAll(async () => {
+    await grantRoleWideAccessToChannelObjects();
     for (const calendarEvent of CALENDAR_EVENTS) {
       if (isDefined(calendarEvent.targetId)) {
         await destroyRecord('calendarEventTarget', calendarEvent.targetId);
@@ -175,6 +187,7 @@ describe('searchTimelineCalendarEvents (integration)', () => {
     }
 
     await destroyRecord('company', COMPANY_ID);
+    await revokeRoleWideAccessToChannelObjects();
   });
 
   it('should list the record events without fallback when there is no search input', async () => {

@@ -1,8 +1,4 @@
-import {
-  FieldMetadataType,
-  RelationType,
-  ViewFilterOperand as RecordFilterOperand,
-} from '@/types';
+import { FieldMetadataType, RelationType, RecordFilterOperand } from '@/types';
 import { type RecordFilter } from '@/utils';
 import {
   type FieldShared,
@@ -236,6 +232,28 @@ describe('turnRecordFilterIntoRecordGqlOperationFilter', () => {
 
       expect(result).toEqual({ not: { name: { ilike: '%test%' } } });
     });
+
+    it('should handle IS operand as case-sensitive exact match', () => {
+      const result = turnRecordFilterIntoRecordGqlOperationFilter({
+        filterValueDependencies,
+        recordFilter: makeFilter('f-text', RecordFilterOperand.IS, 'test'),
+        fieldMetadataItemById,
+      });
+
+      expect(result).toEqual({ name: { eq: 'test' } });
+    });
+
+    it('should handle IS_NOT operand and include NULL rows', () => {
+      const result = turnRecordFilterIntoRecordGqlOperationFilter({
+        filterValueDependencies,
+        recordFilter: makeFilter('f-text', RecordFilterOperand.IS_NOT, 'test'),
+        fieldMetadataItemById,
+      });
+
+      expect(result).toEqual({
+        or: [{ name: { neq: 'test' } }, { name: { is: 'NULL' } }],
+      });
+    });
   });
 
   describe('NUMBER filter', () => {
@@ -289,6 +307,39 @@ describe('turnRecordFilterIntoRecordGqlOperationFilter', () => {
   });
 
   describe('DATE filter', () => {
+    it('should include both days of an IS_BETWEEN range', () => {
+      const result = turnRecordFilterIntoRecordGqlOperationFilter({
+        filterValueDependencies,
+        recordFilter: makeFilter(
+          'f-date',
+          RecordFilterOperand.IS_BETWEEN,
+          '{"start":"2024-03-15","end":"2024-03-31"}',
+        ),
+        fieldMetadataItemById,
+      });
+
+      expect(result).toEqual({
+        and: [
+          { createdAt: { gte: '2024-03-15' } },
+          { createdAt: { lt: '2024-04-01' } },
+        ],
+      });
+    });
+
+    it('should throw on an IS_BETWEEN range that ends before it starts', () => {
+      expect(() =>
+        turnRecordFilterIntoRecordGqlOperationFilter({
+          filterValueDependencies,
+          recordFilter: makeFilter(
+            'f-date',
+            RecordFilterOperand.IS_BETWEEN,
+            '{"start":"2024-03-31","end":"2024-03-15"}',
+          ),
+          fieldMetadataItemById,
+        }),
+      ).toThrow('Cannot parse date range filter');
+    });
+
     it('should handle IS_AFTER operand', () => {
       const result = turnRecordFilterIntoRecordGqlOperationFilter({
         filterValueDependencies,
@@ -381,6 +432,26 @@ describe('turnRecordFilterIntoRecordGqlOperationFilter', () => {
   });
 
   describe('DATE_TIME filter', () => {
+    it('should resolve the days of an IS_BETWEEN range in the filter time zone', () => {
+      const result = turnRecordFilterIntoRecordGqlOperationFilter({
+        filterValueDependencies: { timeZone: 'Europe/Paris' },
+        recordFilter: makeFilter(
+          'f-datetime',
+          RecordFilterOperand.IS_BETWEEN,
+          '{"start":"2024-03-15","end":"2024-03-31"}',
+        ),
+        fieldMetadataItemById,
+      });
+
+      // The range crosses the switch to summer time on March 31st
+      expect(result).toEqual({
+        and: [
+          { updatedAt: { gte: '2024-03-14T23:00:00Z' } },
+          { updatedAt: { lt: '2024-03-31T22:00:00Z' } },
+        ],
+      });
+    });
+
     it('should handle IS_AFTER operand', () => {
       const result = turnRecordFilterIntoRecordGqlOperationFilter({
         filterValueDependencies,
@@ -1140,9 +1211,94 @@ describe('turnRecordFilterIntoRecordGqlOperationFilter', () => {
 
       expect(result).toBeDefined();
     });
+
+    it('should match the primary phone category', () => {
+      expect(
+        turnRecordFilterIntoRecordGqlOperationFilter({
+          filterValueDependencies,
+          recordFilter: makeFilter(
+            'f-phones',
+            RecordFilterOperand.CONTAINS,
+            '["MOBILE","WORK"]',
+            'PHONES',
+            'primaryPhoneCategory',
+          ),
+          fieldMetadataItemById,
+        }),
+      ).toEqual({
+        phone: { primaryPhoneCategory: { in: ['MOBILE', 'WORK'] } },
+      });
+    });
+
+    it('should keep phones without a primary category when excluding categories', () => {
+      expect(
+        turnRecordFilterIntoRecordGqlOperationFilter({
+          filterValueDependencies,
+          recordFilter: makeFilter(
+            'f-phones',
+            RecordFilterOperand.DOES_NOT_CONTAIN,
+            '["MOBILE"]',
+            'PHONES',
+            'primaryPhoneCategory',
+          ),
+          fieldMetadataItemById,
+        }),
+      ).toEqual({
+        or: [
+          { not: { phone: { primaryPhoneCategory: { in: ['MOBILE'] } } } },
+          { phone: { primaryPhoneCategory: { is: 'NULL' } } },
+        ],
+      });
+    });
   });
 
   describe('EMAILS filter', () => {
+    it('should match an email category on any address', () => {
+      expect(
+        turnRecordFilterIntoRecordGqlOperationFilter({
+          filterValueDependencies,
+          recordFilter: makeFilter(
+            'f-emails',
+            RecordFilterOperand.CONTAINS,
+            '["WORK","HOME_OFFICE"]',
+            'EMAILS',
+            'categories',
+          ),
+          fieldMetadataItemById,
+        }),
+      ).toEqual({
+        or: [
+          { email: { categories: { like: '%"WORK"%' } } },
+          { email: { categories: { like: '%"HOME\\_OFFICE"%' } } },
+        ],
+      });
+    });
+
+    it('should keep records without email categories when excluding a category', () => {
+      expect(
+        turnRecordFilterIntoRecordGqlOperationFilter({
+          filterValueDependencies,
+          recordFilter: makeFilter(
+            'f-emails',
+            RecordFilterOperand.DOES_NOT_CONTAIN,
+            '["WORK"]',
+            'EMAILS',
+            'categories',
+          ),
+          fieldMetadataItemById,
+        }),
+      ).toEqual({
+        and: [
+          {
+            or: [
+              { not: { email: { categories: { like: '%"WORK"%' } } } },
+              { email: { categories: { is: 'NULL' } } },
+            ],
+          },
+        ],
+      });
+    });
+
     it('should handle CONTAINS on primaryEmail', () => {
       const result = turnRecordFilterIntoRecordGqlOperationFilter({
         filterValueDependencies,
@@ -1157,6 +1313,24 @@ describe('turnRecordFilterIntoRecordGqlOperationFilter', () => {
       });
 
       expect(result).toBeDefined();
+    });
+
+    it('should use ilike on additionalEmails for CONTAINS', () => {
+      const result = turnRecordFilterIntoRecordGqlOperationFilter({
+        filterValueDependencies,
+        recordFilter: makeFilter(
+          'f-emails',
+          RecordFilterOperand.CONTAINS,
+          'Jane.Doe@Example.com',
+          'EMAILS',
+          'additionalEmails',
+        ),
+        fieldMetadataItemById,
+      });
+
+      expect(result).toEqual({
+        email: { additionalEmails: { ilike: '%Jane.Doe@Example.com%' } },
+      });
     });
   });
 

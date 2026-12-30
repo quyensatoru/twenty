@@ -1,5 +1,4 @@
 import {
-  MetadataWritability,
   type FieldMetadataComplexOption,
   type FieldMetadataDefaultOption,
   type FieldMetadataDefaultValue,
@@ -16,7 +15,7 @@ import { isAuditLoggableFieldType } from 'src/engine/metadata-modules/field-meta
 import { PARTIAL_SYSTEM_FLAT_FIELD_METADATAS } from 'src/engine/metadata-modules/object-metadata/constants/partial-system-flat-field-metadatas.constant';
 import { type AllStandardObjectFieldName } from 'src/engine/workspace-manager/twenty-standard-application/types/all-standard-object-field-name.type';
 import { type AllStandardObjectName } from 'src/engine/workspace-manager/twenty-standard-application/types/all-standard-object-name.type';
-import { type StandardBuilderArgs } from 'src/engine/workspace-manager/twenty-standard-application/types/metadata-standard-buillder-args.type';
+import { type StandardBuilderArgs } from 'src/engine/workspace-manager/twenty-standard-application/types/metadata-standard-builder-args.type';
 
 type WithRequiredId<T> = T & { id: string };
 
@@ -103,8 +102,6 @@ export const createStandardFieldFlatMetadata = <
     isSearchable: searchFields.some((searchField) => searchField.name === name),
     isAuditLogged: isAuditLoggableFieldType(type),
     isUIEditable,
-    writability:
-      partialSystemFlatFieldMetadata?.writability ?? MetadataWritability.OPEN,
     disabledFieldPermissionActions:
       partialSystemFlatFieldMetadata?.disabledFieldPermissionActions ?? null,
     isLabelSyncedWithName: false,
@@ -141,6 +138,15 @@ export const createStandardFieldFlatMetadata = <
     viewSortUniversalIdentifiers: [],
     searchFieldMetadataIds: [],
     searchFieldMetadataUniversalIdentifiers: [],
+    fieldMetadataOptionIds: [],
+    rowLevelPermissionPredicateIds: [],
+    relationRowLevelPermissionPredicateIds: [],
+    workspaceMemberRowLevelPermissionPredicateIds: [],
+    fieldMetadataOptionUniversalIdentifiers: [],
+    rowLevelPermissionPredicateUniversalIdentifiers: [],
+    relationRowLevelPermissionPredicateUniversalIdentifiers: [],
+    workspaceMemberRowLevelPermissionPredicateUniversalIdentifiers: [],
     universalSettings: settings ?? null,
+    formula: null,
   };
 };

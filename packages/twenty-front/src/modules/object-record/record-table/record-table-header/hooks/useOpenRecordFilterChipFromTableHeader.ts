@@ -1,11 +1,6 @@
-import { useCreateEmptyRecordFilterFromFieldMetadataItem } from '@/object-record/record-filter/hooks/useCreateEmptyRecordFilterFromFieldMetadataItem';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 import { useFilterableFieldMetadataItemsInRecordIndexContext } from '@/object-record/record-filter/hooks/useFilterableFieldMetadataItemsInRecordIndexContext';
-import { useUpsertRecordFilter } from '@/object-record/record-filter/hooks/useUpsertRecordFilter';
-import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
-import { useOpenDropdown } from '@/ui/layout/dropdown/hooks/useOpenDropdown';
-import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
-import { getEditableChipDropdownId } from '@/views/editable-chip/utils/getEditableChipDropdownId';
-import { useSetEditableFilterChipDropdownStates } from '@/views/hooks/useSetEditableFilterChipDropdownStates';
+import { useStartRecordFilterInViewBar } from '@/views/hooks/useStartRecordFilterInViewBar';
 import { isDefined } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
 
@@ -13,21 +8,15 @@ export const useOpenRecordFilterChipFromTableHeader = () => {
   const { filterableFieldMetadataItems } =
     useFilterableFieldMetadataItemsInRecordIndexContext();
 
-  const currentRecordFilters = useAtomComponentStateValue(
-    currentRecordFiltersComponentState,
-  );
+  const { startRecordFilterInViewBar } = useStartRecordFilterInViewBar();
 
-  const { createEmptyRecordFilterFromFieldMetadataItem } =
-    useCreateEmptyRecordFilterFromFieldMetadataItem();
-
-  const { upsertRecordFilter } = useUpsertRecordFilter();
-
-  const { openDropdown } = useOpenDropdown();
-
-  const { setEditableFilterChipDropdownStates } =
-    useSetEditableFilterChipDropdownStates();
-
-  const openRecordFilterChipFromTableHeader = (fieldMetadataItemId: string) => {
+  const openRecordFilterChipFromTableHeader = ({
+    fieldMetadataItemId,
+    relationTargetFieldMetadataItem,
+  }: {
+    fieldMetadataItemId: string;
+    relationTargetFieldMetadataItem?: FieldMetadataItem;
+  }) => {
     const correspondingFieldMetadataItem = filterableFieldMetadataItems.find(
       (fieldMetadataItemToFind) =>
         fieldMetadataItemToFind.id === fieldMetadataItemId,
@@ -41,33 +30,9 @@ export const useOpenRecordFilterChipFromTableHeader = () => {
       );
     }
 
-    const existingNonAdvancedRecordFilter = currentRecordFilters.find(
-      (recordFilter) =>
-        recordFilter.fieldMetadataId === fieldMetadataItemId &&
-        !isDefined(recordFilter.recordFilterGroupId),
-    );
-
-    if (isDefined(existingNonAdvancedRecordFilter)) {
-      setEditableFilterChipDropdownStates(existingNonAdvancedRecordFilter);
-      openDropdown({
-        dropdownComponentInstanceIdFromProps: getEditableChipDropdownId({
-          recordFilterId: existingNonAdvancedRecordFilter.id,
-        }),
-      });
-      return;
-    }
-
-    const { newRecordFilter } = createEmptyRecordFilterFromFieldMetadataItem(
-      correspondingFieldMetadataItem,
-    );
-
-    upsertRecordFilter(newRecordFilter);
-
-    setEditableFilterChipDropdownStates(newRecordFilter);
-    openDropdown({
-      dropdownComponentInstanceIdFromProps: getEditableChipDropdownId({
-        recordFilterId: newRecordFilter.id,
-      }),
+    startRecordFilterInViewBar({
+      fieldMetadataItem: correspondingFieldMetadataItem,
+      relationTargetFieldMetadataItem,
     });
   };
 

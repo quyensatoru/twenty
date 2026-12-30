@@ -1,0 +1,98 @@
+import { isNonEmptyArray } from '@sniptt/guards';
+import { isDefined } from 'twenty-sdk/utils';
+
+import { SHOW_CALL_RECORDING_MEETING_CARD_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
+import { CALL_RECORDING_RECAP_TITLE_PREFIX } from 'src/logic-functions/constants/call-recording-recap-title-prefix';
+import { INBOX_MESSAGE_TOOL_CALLS_MAX_COUNT } from 'src/logic-functions/constants/inbox-message-tool-calls-max-count';
+import { extractCallRecordingSummaryActionItems } from 'src/logic-functions/domain/extract-call-recording-summary-action-items.util';
+import { extractCallRecordingSummaryGist } from 'src/logic-functions/domain/extract-call-recording-summary-gist.util';
+import { type CalendarEventRecord } from 'src/logic-functions/types/calendar-event-record.type';
+import { type CallRecordingMeetingCardInput } from 'src/logic-functions/types/call-recording-meeting-card-input.type';
+import { type FollowUpProposal } from 'src/logic-functions/types/follow-up-proposal.type';
+import { type InboxMessage } from 'src/logic-functions/types/inbox-message.type';
+import { formatUtcDateTime } from 'src/logic-functions/utils/format-utc-date-time.util';
+import { isNonEmptyString } from 'src/logic-functions/utils/is-non-empty-string.util';
+
+type InboxToolCall = NonNullable<InboxMessage['toolCalls']>[number];
+
+const FOLLOW_UPS_TEXT = 'Here are the follow-ups from the call.';
+
+const buildProposalToolCalls = (
+  followUpProposals: FollowUpProposal[],
+): InboxToolCall[] =>
+  followUpProposals.map((followUpProposal) => ({
+    toolName: 'propose_tool_call',
+    input: followUpProposal,
+  }));
+
+export const buildCallRecordingRecapMessages = ({
+  callRecordingId,
+  workspaceMemberId,
+  calendarEvent,
+  summaryMarkdown,
+  followUpProposals,
+}: {
+  callRecordingId: string;
+  workspaceMemberId: string;
+  calendarEvent: Pick<
+    CalendarEventRecord,
+    'id' | 'title' | 'startsAt' | 'endsAt'
+  >;
+  summaryMarkdown: string;
+  followUpProposals: FollowUpProposal[];
+}): InboxMessage[] => {
+  const threadKey = `call-recording-recap-${callRecordingId}-${workspaceMemberId}`;
+  const title = isNonEmptyString(calendarEvent.title)
+    ? `${CALL_RECORDING_RECAP_TITLE_PREFIX}: ${calendarEvent.title}`
+    : CALL_RECORDING_RECAP_TITLE_PREFIX;
+  const meetingCardInput: CallRecordingMeetingCardInput = {
+    callRecordingId,
+    calendarEventId: calendarEvent.id,
+    startsAt: calendarEvent.startsAt,
+    endsAt: calendarEvent.endsAt,
+  };
+  const formattedStartDateTime = formatUtcDateTime(calendarEvent.startsAt);
+
+  const meetingCardMessage: InboxMessage = {
+    threadKey,
+    idempotencyKey: `call-recording-meeting-card-${callRecordingId}-${workspaceMemberId}`,
+    title,
+    text: isDefined(formattedStartDateTime)
+      ? `Your call on ${formattedStartDateTime} was recorded.`
+      : 'Your call was recorded.',
+    toolCalls: [
+      {
+        logicFunctionUniversalIdentifier:
+          SHOW_CALL_RECORDING_MEETING_CARD_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
+        input: meetingCardInput,
+        output: meetingCardInput,
+      },
+    ],
+  };
+
+  const gist = extractCallRecordingSummaryGist(summaryMarkdown);
+  const actionItems = extractCallRecordingSummaryActionItems(summaryMarkdown);
+  const notes = [
+    gist,
+    isDefined(actionItems) ? `**Action items**\n\n${actionItems}` : undefined,
+  ].filter(isDefined);
+  // A conversation holds one message awaiting answers, so the rest could not follow.
+  const recapToolCalls = buildProposalToolCalls(
+    followUpProposals.slice(0, INBOX_MESSAGE_TOOL_CALLS_MAX_COUNT),
+  );
+
+  if (!isNonEmptyArray(notes) && !isNonEmptyArray(recapToolCalls)) {
+    return [meetingCardMessage];
+  }
+
+  return [
+    meetingCardMessage,
+    {
+      threadKey,
+      idempotencyKey: threadKey,
+      title,
+      text: isNonEmptyArray(notes) ? notes.join('\n\n') : FOLLOW_UPS_TEXT,
+      ...(isNonEmptyArray(recapToolCalls) ? { toolCalls: recapToolCalls } : {}),
+    },
+  ];
+};

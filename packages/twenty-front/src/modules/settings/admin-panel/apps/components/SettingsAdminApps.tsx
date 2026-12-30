@@ -1,6 +1,7 @@
 import { ApplicationDisplay } from '@/applications/components/ApplicationDisplay';
 import { useApolloAdminClient } from '@/settings/admin-panel/apollo/hooks/useApolloAdminClient';
 import { SettingsEmptyPlaceholder } from '@/settings/components/SettingsEmptyPlaceholder';
+import { SettingsTableTextCell } from '@/settings/components/SettingsTableTextCell';
 import { StyledNameTableCell } from '@/settings/data-model/object-details/components/SettingsObjectItemTableRowStyledComponents';
 import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
 import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
@@ -11,7 +12,7 @@ import { TableHeader } from '@/ui/layout/table/components/TableHeader';
 import { TableRow } from '@/ui/layout/table/components/TableRow';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { styled } from '@linaria/react';
-import { msg, t } from '@lingui/core/macro';
+import { msg } from '@lingui/core/macro';
 import { type MessageDescriptor } from '@lingui/core';
 import { isString } from '@sniptt/guards';
 import { useState } from 'react';
@@ -40,6 +41,7 @@ import {
   SyncMarketplaceCatalogDocument,
 } from '~/generated-admin/graphql';
 import { SettingsSearchFilterTrigger } from '@/settings/components/SettingsSearchFilterTrigger';
+import { useLingui } from '@lingui/react/macro';
 
 type AdminApplicationRegistration =
   FindAllApplicationRegistrationsQuery['findAllApplicationRegistrations']['registrations'][number];
@@ -55,8 +57,8 @@ const StyledShowMoreContainer = styled.div`
   margin-top: ${themeCssVariables.spacing[2]};
 `;
 
-const TABLE_GRID = '1fr 120px 100px 120px 100px 40px';
-const TABLE_GRID_MOBILE = '3fr 2fr 2fr 2fr 2fr 40px';
+const TABLE_GRID = '1fr 100px 80px 80px 100px 100px 40px';
+const TABLE_GRID_MOBILE = '3fr 2fr 2fr 2fr 2fr 2fr 40px';
 const PAGE_SIZE = 25;
 
 const SOURCE_TYPE_FILTER_OPTIONS: {
@@ -75,10 +77,15 @@ const SOURCE_TYPE_FILTER_OPTIONS: {
     sourceType: ApplicationRegistrationSourceType.OAUTH_ONLY,
     label: doNotTranslate('OAuth'),
   },
+  {
+    sourceType: ApplicationRegistrationSourceType.BUNDLED,
+    label: msg`Bundled`,
+  },
   { sourceType: ApplicationRegistrationSourceType.LOCAL, label: msg`Local` },
 ];
 
 export const SettingsAdminApps = () => {
+  const { t } = useLingui();
   const apolloAdminClient = useApolloAdminClient();
   const { enqueueToast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
@@ -283,7 +290,8 @@ export const SettingsAdminApps = () => {
               >
                 <TableHeader>{t`Name`}</TableHeader>
                 <TableHeader>{t`Author`}</TableHeader>
-                <TableHeader align="right">{t`Vetted`}</TableHeader>
+                <TableHeader>{t`Latest`}</TableHeader>
+                <TableHeader align="right">{t`Listed`}</TableHeader>
                 <TableHeader align="right">{t`Installs`}</TableHeader>
                 <TableHeader align="right">{t`Configured`}</TableHeader>
                 <TableHeader></TableHeader>
@@ -322,6 +330,7 @@ type SettingsAdminAppsTableRowProps = {
 const SettingsAdminAppsTableRow = ({
   registration,
 }: SettingsAdminAppsTableRowProps) => {
+  const { t } = useLingui();
   const theme = useTheme();
 
   return (
@@ -343,8 +352,11 @@ const SettingsAdminAppsTableRow = ({
         />
       </StyledNameTableCell>
       <TableCell overflow="hidden">{registration.author ?? '—'}</TableCell>
+      <SettingsTableTextCell
+        text={registration.latestAvailableVersion ?? '—'}
+      />
       <TableCell align="right">
-        {registration.isVetted ? t`Yes` : t`No`}
+        {registration.isListed ? t`Yes` : t`No`}
       </TableCell>
       <TableCell align="right">{registration.installCount}</TableCell>
       <TableCell align="right">

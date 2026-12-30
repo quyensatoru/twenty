@@ -47,12 +47,13 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
   const allCompaniesViewData = mockedViews.find(
     (v) => v.name === 'All Companies',
   )!;
-  const allCompaniesView = allCompaniesViewData as unknown as View;
+  const allCompaniesView: View = allCompaniesViewData;
 
   const mockGqlViewFilterGroup: Omit<GqlViewFilterGroup, 'workspaceId'> = {
     __typename: 'ViewFilterGroup',
     id: 'filter-group-1',
     viewId: allCompaniesViewData.id,
+    isActive: true,
     logicalOperator: ViewFilterGroupLogicalOperator.AND,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

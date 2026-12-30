@@ -4,7 +4,7 @@ import { Temporal } from 'temporal-polyfill';
 import {
   FieldActorSource,
   FieldMetadataType,
-  ViewFilterOperand as RecordFilterOperand,
+  RecordFilterOperand,
   type ActorFilter,
   type AddressFilter,
   type ArrayFilter,
@@ -55,6 +55,7 @@ import {
 } from '@/utils';
 import { convertCurrencyAmountToCurrencyMicros } from '@/utils/currency/convertCurrencyAmountToCurrencyMicros';
 import { arrayOfStringsOrVariablesSchema } from '@/utils/filter/utils/validation-schemas/arrayOfStringsOrVariablesSchema';
+import { parseDateRangeFilterValueOrThrow } from '@/utils/filter/dates/utils/parseDateRangeFilterValueOrThrow';
 import {
   actorSourceFilterValueSchema,
   booleanFilterValueSchema,
@@ -199,7 +200,7 @@ export const turnRecordFilterIntoRecordGqlOperationFilter = ({
 
     return {
       [traversalFieldName]: innerFilter,
-    } as RecordGqlOperationFilter;
+    };
   }
 
   return buildDirectFieldGqlOperationFilter({
@@ -283,6 +284,25 @@ const buildDirectFieldGqlOperationFilter = ({
                 ilike: `%${recordFilter.value}%`,
               } as StringFilter,
             },
+          };
+        case RecordFilterOperand.IS:
+          return {
+            [fieldMetadataItem.name]: {
+              eq: recordFilter.value,
+            } as StringFilter,
+          };
+        case RecordFilterOperand.IS_NOT:
+          return {
+            or: [
+              {
+                [fieldMetadataItem.name]: {
+                  neq: recordFilter.value,
+                } as StringFilter,
+              },
+              {
+                [fieldMetadataItem.name]: { is: 'NULL' } as StringFilter,
+              },
+            ],
           };
         default:
           throw new CustomError(
@@ -399,6 +419,25 @@ const buildDirectFieldGqlOperationFilter = ({
         };
       }
 
+      if (recordFilter.operand === RecordFilterOperand.IS_BETWEEN) {
+        const dateRange = parseDateRangeFilterValueOrThrow(recordFilter.value);
+
+        return {
+          and: [
+            {
+              [fieldMetadataItem.name]: {
+                gte: dateRange.start.toString(),
+              } as DateFilter,
+            },
+            {
+              [fieldMetadataItem.name]: {
+                lt: dateRange.end.add({ days: 1 }).toString(),
+              } as DateFilter,
+            },
+          ],
+        };
+      }
+
       const operandIsTakingNowAsReference =
         recordFilter.operand === RecordFilterOperand.IS_TODAY ||
         recordFilter.operand === RecordFilterOperand.IS_IN_PAST ||
@@ -509,6 +548,34 @@ const buildDirectFieldGqlOperationFilter = ({
             {
               [fieldMetadataItem.name]: {
                 lt: end.toInstant().toString(),
+              } as DateTimeFilter,
+            },
+          ],
+        };
+      }
+
+      if (recordFilter.operand === RecordFilterOperand.IS_BETWEEN) {
+        const dateRange = parseDateRangeFilterValueOrThrow(recordFilter.value);
+
+        const timeZone = filterValueDependencies.timeZone ?? 'UTC';
+
+        return {
+          and: [
+            {
+              [fieldMetadataItem.name]: {
+                gte: dateRange.start
+                  .toZonedDateTime(timeZone)
+                  .toInstant()
+                  .toString(),
+              } as DateTimeFilter,
+            },
+            {
+              [fieldMetadataItem.name]: {
+                lt: dateRange.end
+                  .add({ days: 1 })
+                  .toZonedDateTime(timeZone)
+                  .toInstant()
+                  .toString(),
               } as DateTimeFilter,
             },
           ],
@@ -1650,6 +1717,44 @@ const buildDirectFieldGqlOperationFilter = ({
                     },
                   } as PhonesFilter,
                 },
+              };
+            default:
+              throw new Error(
+                `Unknown operand ${recordFilter.operand} for ${filterType} filter`,
+              );
+          }
+        }
+        case 'primaryPhoneCategory': {
+          const categories: string[] =
+            arrayOfStringsOrVariablesSchema.parse(filterValue);
+
+          if (categories.length === 0) {
+            return {};
+          }
+
+          switch (recordFilter.operand) {
+            case RecordFilterOperand.CONTAINS:
+              return {
+                [fieldMetadataItem.name]: {
+                  primaryPhoneCategory: { in: categories },
+                } satisfies PhonesFilter,
+              };
+            case RecordFilterOperand.DOES_NOT_CONTAIN:
+              return {
+                or: [
+                  {
+                    not: {
+                      [fieldMetadataItem.name]: {
+                        primaryPhoneCategory: { in: categories },
+                      } satisfies PhonesFilter,
+                    },
+                  },
+                  {
+                    [fieldMetadataItem.name]: {
+                      primaryPhoneCategory: { is: 'NULL' },
+                    } satisfies PhonesFilter,
+                  },
+                ],
               };
             default:
               throw new Error(

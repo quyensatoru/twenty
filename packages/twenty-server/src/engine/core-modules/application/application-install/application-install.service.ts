@@ -5,15 +5,27 @@ import { promises as fs } from 'fs';
 import { isAbsolute, relative, resolve } from 'path';
 
 import {
+  type ApplicationBillingPrice,
   type ApplicationCapability,
   Manifest,
 } from 'twenty-shared/application';
-import { FileFolder } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import { FileFolder, type IframeMediaPermission } from 'twenty-shared/types';
+import {
+  intersectIframeMediaPermissions,
+  isDefined,
+  isNonEmptyArray,
+} from 'twenty-shared/utils';
 import { Repository } from 'typeorm';
 
+import { assertToolFrontComponentsUseApprovalCardOrThrow } from 'src/engine/core-modules/application/application-install/utils/assert-tool-front-components-use-approval-card.util';
 import { buildApplicationFileList } from 'src/engine/core-modules/application/application-install/utils/build-application-file-list.util';
+import { ApplicationRegistrationBillingService } from 'src/engine/core-modules/application/application-registration-billing/application-registration-billing.service';
+import { BillingSubscriptionUpdateService } from 'src/engine/core-modules/billing/services/billing-subscription-update.service';
+import { type ApplicationBillingOperationAmount } from 'src/engine/core-modules/application/types/application-billing-operation-amount.type';
+import { resolveAcceptedBillingOperationAmountsOnInstallCompleted } from 'src/engine/core-modules/application/utils/resolve-accepted-billing-operation-amounts-on-install-completed.util';
+import { resolveAcceptedBillingPricesOnInstallCompleted } from 'src/engine/core-modules/application/utils/resolve-accepted-billing-prices-on-install-completed.util';
 import { toApplicationCapabilities } from 'src/engine/core-modules/application/utils/to-application-capabilities.util';
+import { toRequestedIframeMediaPermissionsOrThrow } from 'src/engine/core-modules/application/utils/to-requested-iframe-media-permissions-or-throw.util';
 import { ApplicationManifestApplyService } from 'src/engine/core-modules/application/application-manifest/application-manifest-apply.service';
 import { ApplicationSyncService } from 'src/engine/core-modules/application/application-manifest/application-sync.service';
 import {
@@ -46,8 +58,12 @@ import { buildApplicationLifecycleLockKey } from 'src/engine/core-modules/applic
 import { buildApplicationLifecycleLogEntry } from 'src/engine/core-modules/application/application-install/utils/build-application-lifecycle-log-entry.util';
 import { createApplicationLifecycleProgressReporter } from 'src/engine/core-modules/application/application-install/utils/create-application-lifecycle-progress-reporter.util';
 import { getApplicationErrorCode } from 'src/engine/core-modules/application/application-install/utils/get-application-error-code.util';
+import { getManifestOAuthClientSecretVariableNames } from 'src/engine/core-modules/application/application-install/utils/get-manifest-oauth-client-secret-variable-names.util';
 import { CacheLockService } from 'src/engine/core-modules/cache-lock/cache-lock.service';
 import { EventLogEmitterService } from 'src/engine/core-modules/event-logs/emit/event-log-emitter.service';
+import { APPLICATION_PERMISSIONS_PENDING_EVENT } from 'src/engine/core-modules/application/application-install/constants/application-permissions-pending-event.constant';
+import { type ApplicationPermissionsPendingEvent } from 'src/engine/core-modules/application/application-install/types/application-permissions-pending-event.type';
+import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
 import { FileStorageService } from 'src/engine/core-modules/file-storage/services/file-storage.service';
 import { LogicFunctionExecutorService } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
 import { LOGIC_FUNCTION_QUEUE_RETRY_BACKOFF } from 'src/engine/core-modules/logic-function/logic-function-trigger/constants/logic-function-queue-retry-backoff.constant';
@@ -55,12 +71,7 @@ import {
   ApplicationLifecycleHookJob,
   type ApplicationLifecycleHookJobData,
 } from 'src/engine/core-modules/logic-function/logic-function-trigger/jobs/application-lifecycle-hook.job';
-import {
-  WARM_UP_LOGIC_FUNCTION_JOB_NAME,
-  WARM_UP_LOGIC_FUNCTION_JOB_OPTIONS,
-  type WarmUpLogicFunctionJobData,
-} from 'src/engine/core-modules/logic-function/logic-function-prebuilt-warm-up/jobs/warm-up-logic-function.job-constants';
-import { findLogicFunctionUniversalIdentifiersToWarmUp } from 'src/engine/core-modules/logic-function/logic-function-prebuilt-warm-up/utils/find-logic-function-universal-identifiers-to-warm-up.util';
+import { LogicFunctionWarmUpService } from 'src/engine/core-modules/logic-function/logic-function-warm-up/logic-function-warm-up.service';
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { type MessageQueueJobProgressContext } from 'src/engine/core-modules/message-queue/interfaces/message-queue-job.interface';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
@@ -68,6 +79,7 @@ import { MessageQueueService } from 'src/engine/core-modules/message-queue/servi
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 
 @Injectable()
 export class ApplicationInstallService {
@@ -88,11 +100,13 @@ export class ApplicationInstallService {
     private readonly cacheLockService: CacheLockService,
     @InjectMessageQueue(MessageQueue.applicationLifecycleHookQueue)
     private readonly messageQueueService: MessageQueueService,
-    @InjectMessageQueue(MessageQueue.lambdaManagementQueue)
-    private readonly lambdaManagementQueueService: MessageQueueService,
+    private readonly logicFunctionWarmUpService: LogicFunctionWarmUpService,
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly metricsService: MetricsService,
     private readonly eventLogEmitterService: EventLogEmitterService,
+    private readonly billingSubscriptionUpdateService: BillingSubscriptionUpdateService,
+    private readonly applicationRegistrationBillingService: ApplicationRegistrationBillingService,
+    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
   ) {}
 
   async installApplication(params: {
@@ -329,16 +343,20 @@ export class ApplicationInstallService {
         }),
       ]);
 
-      this.metricsService.incrementCounterBy({
-        key: isVersionUpgrade
-          ? MetricsKeys.AppUpgradeFailed
-          : MetricsKeys.AppInstallFailed,
-        amount: 1,
-        attributes: {
-          ...attributes,
-          error_code: getApplicationErrorCode(error),
-        },
-      });
+      // Unlisted apps (local dev, tarballs) fail for reasons outside our control
+      // and would pollute platform health dashboards and the status page.
+      if (appRegistration.isListed) {
+        this.metricsService.incrementCounterBy({
+          key: isVersionUpgrade
+            ? MetricsKeys.AppUpgradeFailed
+            : MetricsKeys.AppInstallFailed,
+          amount: 1,
+          attributes: {
+            ...attributes,
+            error_code: getApplicationErrorCode(error),
+          },
+        });
+      }
 
       throw error;
     }
@@ -387,6 +405,15 @@ export class ApplicationInstallService {
       }
     }
 
+    assertToolFrontComponentsUseApprovalCardOrThrow({
+      manifest: resolvedPackage.manifest,
+    });
+
+    await this.applicationSyncService.assertInstalledApplicationsMatchOrThrow({
+      workspaceId: params.workspaceId,
+      manifest: resolvedPackage.manifest,
+    });
+
     const isVersionUpgrade = isDefined(existingApplication);
 
     const hasNeverCompletedInstall =
@@ -409,6 +436,14 @@ export class ApplicationInstallService {
     const grantedCapabilities = toApplicationCapabilities(
       resolvedPackage.manifest.application.requestedCapabilities,
     ).filter((capability) => approvedCapabilities.includes(capability));
+    const grantedIframeMediaPermissions = intersectIframeMediaPermissions({
+      permissions: toRequestedIframeMediaPermissionsOrThrow(
+        resolvedPackage.manifest.application.requestedIframeMediaPermissions,
+      ),
+      allowedPermissions: toRequestedIframeMediaPermissionsOrThrow(
+        appRegistration.manifest?.application?.requestedIframeMediaPermissions,
+      ),
+    });
     const shouldApplyApprovedCapabilities =
       params.hasUserApprovedCapabilities && isDefined(appRegistration.manifest);
 
@@ -417,10 +452,11 @@ export class ApplicationInstallService {
       universalIdentifier,
       name: resolvedPackage.manifest.application.displayName,
       grantedCapabilities,
+      grantedIframeMediaPermissions,
       workspaceId: params.workspaceId,
       applicationRegistrationId: appRegistration.id,
       sourceType: appRegistration.sourceType,
-      autoUpgrade: appRegistration.isVetted,
+      autoUpgrade: appRegistration.isListed,
     });
 
     await progressReporter.reportStepCompleted('CREATE_APPLICATION');
@@ -463,12 +499,14 @@ export class ApplicationInstallService {
           version: newVersion,
           sourcePackage: appRegistration.sourcePackage,
           tarballUrl: resolvedPackage.registryTarballUrl,
+          integrity: resolvedPackage.tarballIntegrity ?? null,
         });
       }
 
       if (isVersionUpgrade && shouldApplyApprovedCapabilities) {
         await this.applicationService.update(application.id, {
           grantedCapabilities,
+          grantedIframeMediaPermissions,
           workspaceId: params.workspaceId,
         });
       }
@@ -514,7 +552,7 @@ export class ApplicationInstallService {
 
       await progressReporter.reportStepCompleted('PRE_INSTALL_HOOK');
 
-      const { workspaceMigration } =
+      const { workspaceMigration, hasPendingPermissions } =
         await this.applicationManifestApplyService.applyManifestToWorkspace({
           workspaceId: params.workspaceId,
           manifest: resolvedPackage.manifest,
@@ -531,12 +569,38 @@ export class ApplicationInstallService {
         resolvedPackage.manifest.application.postInstallLogicFunction
           ?.shouldRunSynchronously === true;
 
+      const installCompletion = {
+        applicationId: application.id,
+        universalIdentifier: application.universalIdentifier,
+        version: newVersion,
+        acceptedBillingPrices: resolveAcceptedBillingPricesOnInstallCompleted({
+          previousVersion,
+          billingPrices:
+            this.applicationRegistrationBillingService.resolveBillingPrices({
+              registration: appRegistration,
+              manifestBillingPrices:
+                resolvedPackage.manifest.application.billing?.prices,
+            }),
+        }),
+        acceptedBillingOperationAmounts:
+          resolveAcceptedBillingOperationAmountsOnInstallCompleted({
+            // A development application only mirrors its registration: no workspace accepted its amounts
+            acceptedBillingOperationAmounts:
+              application.sourceType === ApplicationRegistrationSourceType.LOCAL
+                ? null
+                : application.acceptedBillingOperationAmounts,
+            registrationBillingOperationAmounts:
+              this.applicationRegistrationBillingService.resolveBillingOperationAmounts(
+                appRegistration,
+              ),
+            declaredOperations:
+              resolvedPackage.manifest.application.billing?.operations ?? {},
+          }),
+        workspaceId: params.workspaceId,
+      };
+
       if (!isPostInstallHookSynchronous) {
-        await this.markInstallCompleted({
-          applicationId: application.id,
-          version: newVersion,
-          workspaceId: params.workspaceId,
-        });
+        await this.markInstallCompleted(installCompletion);
       }
 
       await this.runPostInstallHook({
@@ -545,15 +609,12 @@ export class ApplicationInstallService {
         previousVersion,
         newVersion,
         isVersionUpgrade,
-        universalIdentifier,
+        hasPendingPermissions,
+        applicationUniversalIdentifier: application.universalIdentifier,
       });
 
       if (isPostInstallHookSynchronous) {
-        await this.markInstallCompleted({
-          applicationId: application.id,
-          version: newVersion,
-          workspaceId: params.workspaceId,
-        });
+        await this.markInstallCompleted(installCompletion);
       }
 
       await progressReporter.reportStepCompleted('POST_INSTALL_HOOK');
@@ -567,14 +628,22 @@ export class ApplicationInstallService {
         },
       );
 
-      await this.enqueueLogicFunctionWarmUp({
+      await this.logicFunctionWarmUpService.enqueueForWorkspaceMigration({
         workspaceId: params.workspaceId,
         applicationId: application.id,
-        logicFunctionUniversalIdentifiers:
-          findLogicFunctionUniversalIdentifiersToWarmUp(workspaceMigration),
+        applicationUniversalIdentifier: application.universalIdentifier,
+        workspaceMigration,
       });
 
       await progressReporter.reportStepCompleted('FINALIZE');
+
+      if (hasPendingPermissions) {
+        this.workspaceEventEmitter.emitCustomBatchEvent<ApplicationPermissionsPendingEvent>(
+          APPLICATION_PERMISSIONS_PENDING_EVENT,
+          [{ applicationId: application.id, version: newVersion }],
+          params.workspaceId,
+        );
+      }
 
       this.logger.log(
         `Successfully installed app ${universalIdentifier} v${resolvedPackage.packageJson.version ?? 'unknown'}`,
@@ -673,6 +742,10 @@ export class ApplicationInstallService {
       logicFunctionId: flatLogicFunction.id,
       workspaceId,
       payload,
+      authContext: buildSystemAuthContext(workspaceId),
+      // This version's connection providers are not synced yet when its pre-install hook runs.
+      withheldServerVariableNames:
+        getManifestOAuthClientSecretVariableNames(manifest),
     });
 
     if (!isDefined(result)) {
@@ -687,53 +760,48 @@ export class ApplicationInstallService {
     }
   }
 
-  private async enqueueLogicFunctionWarmUp({
-    workspaceId,
-    applicationId,
-    logicFunctionUniversalIdentifiers,
-  }: {
-    workspaceId: string;
-    applicationId: string;
-    logicFunctionUniversalIdentifiers: string[];
-  }): Promise<void> {
-    if (logicFunctionUniversalIdentifiers.length === 0) {
-      return;
-    }
-
-    try {
-      await this.lambdaManagementQueueService.bulkAdd<WarmUpLogicFunctionJobData>(
-        WARM_UP_LOGIC_FUNCTION_JOB_NAME,
-        logicFunctionUniversalIdentifiers.map(
-          (logicFunctionUniversalIdentifier) => ({
-            data: {
-              workspaceId,
-              applicationId,
-              logicFunctionUniversalIdentifier,
-            },
-          }),
-        ),
-        WARM_UP_LOGIC_FUNCTION_JOB_OPTIONS,
-      );
-    } catch (error) {
-      this.logger.error(
-        `Failed to enqueue prebuilt warm-up for application ${applicationId} in workspace ${workspaceId}: ` +
-          `${error instanceof Error ? error.message : String(error)}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-    }
-  }
-
   private async markInstallCompleted({
     applicationId,
+    universalIdentifier,
     version,
+    acceptedBillingPrices,
+    acceptedBillingOperationAmounts,
     workspaceId,
   }: {
     applicationId: string;
+    universalIdentifier: string;
     version: string;
+    acceptedBillingPrices: ApplicationBillingPrice[] | undefined;
+    acceptedBillingOperationAmounts:
+      | Record<string, ApplicationBillingOperationAmount>
+      | undefined;
     workspaceId: string;
   }): Promise<void> {
     await this.applicationService.update(applicationId, {
       version,
+      ...(isDefined(acceptedBillingPrices) ? { acceptedBillingPrices } : {}),
+      ...(isDefined(acceptedBillingOperationAmounts)
+        ? { acceptedBillingOperationAmounts }
+        : {}),
+      workspaceId,
+    });
+
+    if (isNonEmptyArray(acceptedBillingPrices)) {
+      const { isPaymentDeclined } =
+        await this.billingSubscriptionUpdateService.chargeApplications({
+          workspaceId,
+        });
+
+      if (isPaymentDeclined) {
+        throw new ApplicationException(
+          `Charge declined for application ${universalIdentifier} in workspace ${workspaceId}`,
+          ApplicationExceptionCode.APPLICATION_CHARGE_DECLINED,
+        );
+      }
+    }
+
+    this.applicationService.emitInstallationChanged({
+      universalIdentifier,
       workspaceId,
     });
   }
@@ -744,7 +812,8 @@ export class ApplicationInstallService {
     previousVersion?: string;
     newVersion: string;
     isVersionUpgrade: boolean;
-    universalIdentifier: string;
+    hasPendingPermissions: boolean;
+    applicationUniversalIdentifier: string;
   }): Promise<void> {
     const {
       manifest,
@@ -752,7 +821,8 @@ export class ApplicationInstallService {
       previousVersion,
       newVersion,
       isVersionUpgrade,
-      universalIdentifier,
+      hasPendingPermissions,
+      applicationUniversalIdentifier,
     } = params;
 
     if (!isDefined(manifest.application.postInstallLogicFunction)) {
@@ -767,7 +837,7 @@ export class ApplicationInstallService {
 
     if (isVersionUpgrade && !shouldRunOnVersionUpgrade) {
       this.logger.log(
-        `Skipping post-install hook for app ${universalIdentifier}: version upgrade and shouldRunOnVersionUpgrade is false`,
+        `Skipping post-install hook for app ${applicationUniversalIdentifier}: version upgrade and shouldRunOnVersionUpgrade is false`,
       );
 
       return;
@@ -785,15 +855,15 @@ export class ApplicationInstallService {
 
     if (!isDefined(flatLogicFunction)) {
       throw new ApplicationException(
-        `Post-install logic function "${postInstallLogicFunctionUniversalIdentifier}" not found for application "${universalIdentifier}" after sync. Manifest may reference a stale identifier.`,
+        `Post-install logic function "${postInstallLogicFunctionUniversalIdentifier}" not found for application "${applicationUniversalIdentifier}" after sync. Manifest may reference a stale identifier.`,
         ApplicationExceptionCode.ENTITY_NOT_FOUND,
       );
     }
 
-    const payload = { previousVersion, newVersion };
+    const payload = { previousVersion, newVersion, hasPendingPermissions };
 
     this.logger.log(
-      `Enqueuing post-install hook for app ${universalIdentifier} with payload:`,
+      `Enqueuing post-install hook for app ${applicationUniversalIdentifier} with payload:`,
       JSON.stringify(payload),
     );
 
@@ -806,6 +876,8 @@ export class ApplicationInstallService {
           payload,
         },
         {
+          workspaceId,
+          applicationUniversalIdentifier,
           retryLimit: 3,
           backoff: LOGIC_FUNCTION_QUEUE_RETRY_BACKOFF,
         },
@@ -818,6 +890,7 @@ export class ApplicationInstallService {
       logicFunctionId: flatLogicFunction.id,
       workspaceId,
       payload,
+      authContext: buildSystemAuthContext(workspaceId),
     });
 
     if (!isDefined(result)) {
@@ -956,6 +1029,7 @@ export class ApplicationInstallService {
     universalIdentifier,
     name,
     grantedCapabilities,
+    grantedIframeMediaPermissions,
     workspaceId,
     applicationRegistrationId,
     sourceType,
@@ -965,6 +1039,7 @@ export class ApplicationInstallService {
     universalIdentifier: string;
     name: string;
     grantedCapabilities: ApplicationCapability[];
+    grantedIframeMediaPermissions: IframeMediaPermission[];
     workspaceId: string;
     applicationRegistrationId: string;
     sourceType: ApplicationRegistrationSourceType;
@@ -978,6 +1053,7 @@ export class ApplicationInstallService {
       universalIdentifier,
       name,
       grantedCapabilities,
+      grantedIframeMediaPermissions,
       sourcePath: universalIdentifier,
       sourceType,
       applicationRegistrationId,

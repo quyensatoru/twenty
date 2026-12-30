@@ -20,18 +20,17 @@ import { ClientConfigProvider } from '@/client-config/components/ClientConfigPro
 import { MockedMetadataLoadEffect } from '~/testing/decorators/MockedMetadataLoadEffect';
 import { mockedApolloClient } from '~/testing/mockedApolloClient';
 
-import { RouteContextStoreProvider } from '@/context-store/components/RouteContextStoreProvider';
+import { RouteContextStoreEffects } from '@/context-store/components/RouteContextStoreEffects';
+import { PanePageHistoryEffect } from '@/pane-page/components/PanePageHistoryEffect';
 import { MAIN_CONTEXT_STORE_INSTANCE_ID } from '@/context-store/constants/MainContextStoreInstanceId';
 import { ContextStoreComponentInstanceContext } from '@/context-store/states/contexts/ContextStoreComponentInstanceContext';
-import { PreComputedChipGeneratorsProvider } from '@/object-metadata/components/PreComputedChipGeneratorsProvider';
 import { RecordComponentInstanceContextsWrapper } from '@/object-record/components/RecordComponentInstanceContextsWrapper';
-import { RecordCreationFormProvider } from '@/object-record/record-form/components/RecordCreationFormProvider';
 import { WorkspaceProviderEffect } from '@/workspace/components/WorkspaceProviderEffect';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { SOURCE_LOCALE } from 'twenty-shared/translations';
 import { ToastProvider } from 'twenty-ui/components/feedback';
-import { IconsProvider } from 'twenty-ui/icon';
+import { IconsProvider } from 'twenty-ui/icon/provider';
 import { FullHeightStorybookLayout } from '~/testing/FullHeightStorybookLayout';
 import { dynamicActivate } from '~/utils/i18n/dynamicActivate';
 
@@ -105,20 +104,16 @@ const Providers = () => {
                   <ContextStoreComponentInstanceContext.Provider
                     value={{ instanceId: MAIN_CONTEXT_STORE_INSTANCE_ID }}
                   >
-                    <PreComputedChipGeneratorsProvider>
-                      <FullHeightStorybookLayout>
-                        <HelmetProvider>
-                          <IconsProvider>
-                            <RecordComponentInstanceContextsWrapper componentInstanceId="storybook-test-record">
-                              <RecordCreationFormProvider>
-                                <MinimalMetadataGate />
-                              </RecordCreationFormProvider>
-                            </RecordComponentInstanceContextsWrapper>
-                          </IconsProvider>
-                        </HelmetProvider>
-                      </FullHeightStorybookLayout>
-                    </PreComputedChipGeneratorsProvider>
-                    <RouteContextStoreProvider />
+                    <FullHeightStorybookLayout>
+                      <HelmetProvider>
+                        <IconsProvider>
+                          <RecordComponentInstanceContextsWrapper componentInstanceId="storybook-test-record">
+                            <MinimalMetadataGate />
+                          </RecordComponentInstanceContextsWrapper>
+                        </IconsProvider>
+                      </HelmetProvider>
+                    </FullHeightStorybookLayout>
+                    <RouteContextStoreEffects />
                   </ContextStoreComponentInstanceContext.Provider>
                 </ApolloCoreClientMockedProvider>
               </UserContextProvider>
@@ -157,7 +152,7 @@ const createRouter = ({
     })),
   ];
 
-  return createMemoryRouter(
+  const router = createMemoryRouter(
     [
       {
         element: <WorkspaceRouteObjectsProvider routeObjects={routeObjects} />,
@@ -171,6 +166,8 @@ const createRouter = ({
     ],
     { initialEntries, initialIndex },
   );
+
+  return { router, routeObjects };
 };
 
 export const PageDecorator: Decorator<{
@@ -180,7 +177,7 @@ export const PageDecorator: Decorator<{
   searchParams?: RouteParams;
   routeHash?: string;
 }> = (Story, { args }) => {
-  const router = createRouter({
+  const { router, routeObjects } = createRouter({
     Story,
     args,
     initialEntries: [
@@ -195,6 +192,7 @@ export const PageDecorator: Decorator<{
 
   return (
     <AppNavigatorProvider router={router}>
+      <PanePageHistoryEffect router={router} routeObjects={routeObjects} />
       <RouterProvider useTransitions={false} router={router} />
     </AppNavigatorProvider>
   );

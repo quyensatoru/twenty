@@ -1,4 +1,5 @@
 import { type ConnectedAccount } from '@/accounts/types/ConnectedAccount';
+import { AppChip } from '@/applications/components/AppChip';
 import { SettingsAccountGroupsSection } from '@/settings/app-preferences/components/SettingsAccountGroupsSection';
 import { SettingsAccountsBlocklistSection } from '@/settings/accounts/components/SettingsAccountsBlocklistSection';
 import { SettingsAccountsCalendarChannelDetails } from '@/settings/accounts/components/SettingsAccountsCalendarChannelDetails';
@@ -9,30 +10,29 @@ import { useEnabledBuiltInAccountApps } from '@/settings/app-preferences/hooks/u
 import { useMyAccountGroups } from '@/settings/app-preferences/hooks/useMyAccountGroups';
 import { getConnectedAccountSettingsChannels } from '@/settings/app-preferences/utils/getConnectedAccountSettingsChannels';
 import { getBuiltInAccountAppChannelTabsVisibility } from '@/settings/app-preferences/utils/getBuiltInAccountAppChannelTabsVisibility';
+import { getBuiltInAccountAppLogoUrl } from '@/settings/app-preferences/utils/getBuiltInAccountAppLogoUrl';
+import { SettingsApplicationOverviewCard } from '@/settings/applications/components/SettingsApplicationOverviewCard';
 import { SettingsAccountsMessageChannelsSSEEffect } from '@/settings/accounts/components/SettingsAccountsMessageChannelsSSEEffect';
+import { SETTINGS_APP_PREFERENCES_PAGE } from '@/settings/app-preferences/constants/SettingsAppPreferencesPage';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
 import { SettingsSectionSkeletonLoader } from '@/settings/components/SettingsSectionSkeletonLoader';
 import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
 import { SettingsTabBar } from '@/settings/components/layout/SettingsTabBar';
 import { useSettingsActiveTabId } from '@/settings/components/layout/useSettingsActiveTabId';
 import { Select } from '@/ui/input/components/Select';
-import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
 import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { SettingsPath } from 'twenty-shared/types';
 import { getSettingsPath, isDefined } from 'twenty-shared/utils';
-import { IconCalendarEvent, IconMail, IconSettings } from 'twenty-ui/icon';
-import { useTheme } from 'twenty-ui/theme';
-import { FeatureFlagKey } from '~/generated-metadata/graphql';
+import { Section } from 'twenty-ui/components/layout';
+import { IconCalendarEvent, IconInfoCircle, IconMail } from 'twenty-ui/icon';
 
 export const SettingsBuiltInAccountApp = () => {
   const { t } = useLingui();
-  const theme = useTheme();
-  const isAppPreferencesEnabled = useIsFeatureEnabled(
-    FeatureFlagKey.IS_APP_PREFERENCES_ENABLED,
-  );
-  const { builtInAccountAppId } = useParams<{ builtInAccountAppId: string }>();
+  const { applicationId: builtInAccountAppId } = useParams<{
+    applicationId: string;
+  }>();
   const { enabledBuiltInAccountApps } = useEnabledBuiltInAccountApps();
   const app = enabledBuiltInAccountApps.find(
     (enabledApp) => enabledApp.id === builtInAccountAppId,
@@ -64,7 +64,7 @@ export const SettingsBuiltInAccountApp = () => {
     });
 
   const tabs = [
-    { id: 'general', title: t`General`, Icon: IconSettings },
+    { id: 'general', title: t`Overview`, Icon: IconInfoCircle },
     isEmailsTabVisible
       ? { id: 'emails', title: t`Emails`, Icon: IconMail }
       : undefined,
@@ -78,11 +78,14 @@ export const SettingsBuiltInAccountApp = () => {
     tabs.map((tab) => tab.id),
   );
 
-  if (!isAppPreferencesEnabled || !isDefined(app)) {
-    return <Navigate to={getSettingsPath(SettingsPath.Accounts)} replace />;
+  if (!isDefined(app)) {
+    return (
+      <Navigate to={getSettingsPath(SettingsPath.AppPreferences)} replace />
+    );
   }
 
   const appName = t(app.name);
+  const logoUrl = getBuiltInAccountAppLogoUrl(app);
 
   const getSelectedAccount = (
     accounts: ConnectedAccount[],
@@ -154,6 +157,14 @@ export const SettingsBuiltInAccountApp = () => {
 
     return (
       <>
+        <Section.Root>
+          <SettingsApplicationOverviewCard
+            logoUrl={logoUrl}
+            displayName={appName}
+            description={t(app.description)}
+            coverImageUrl={app.coverImage}
+          />
+        </Section.Root>
         <SettingsAccountGroupsSection builtInAccountApp={app} />
         <SettingsAccountsBlocklistSection />
       </>
@@ -163,15 +174,22 @@ export const SettingsBuiltInAccountApp = () => {
   return (
     <SettingsPageLayout
       title={appName}
-      icon={<app.Icon size={theme.icon.size.md} />}
+      icon={
+        <AppChip
+          logoUrl={logoUrl}
+          fallbackApplicationData={{ name: appName }}
+          size="md"
+          chipOnly
+        />
+      }
       links={[
         {
           children: t`User`,
           href: getSettingsPath(SettingsPath.ProfilePage),
         },
         {
-          children: t`Apps preferences`,
-          href: getSettingsPath(SettingsPath.Accounts),
+          children: t(SETTINGS_APP_PREFERENCES_PAGE.label),
+          href: getSettingsPath(SettingsPath.AppPreferences),
         },
         { children: appName },
       ]}

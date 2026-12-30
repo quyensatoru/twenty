@@ -13,8 +13,13 @@ export type IngestMessageParticipant = {
   workspaceMemberId?: string;
 };
 
+export type IngestMessageAttachment = {
+  fileId: string;
+  label: string;
+};
+
 export type IngestMessage = {
-  // Ingesting it twice is a no-op, so redelivered webhooks are safe to replay
+  // Ingesting it twice is a no-op unless `isEdited` is set, which replaces the stored text
   externalId: string;
   // Messages sharing one land in the same Message Thread
   threadExternalId: string;
@@ -22,8 +27,10 @@ export type IngestMessage = {
   subject?: string;
   text: string;
   receivedAt: Date;
+  isEdited?: boolean;
   participants: IngestMessageParticipant[];
   folderExternalIds?: string[];
+  attachments?: IngestMessageAttachment[];
 };
 
 export type IngestedMessage = {
@@ -31,4 +38,5 @@ export type IngestedMessage = {
   // Stable across re-ingestion, so safe to hang timeline activities or your own records off
   messageId: string;
   messageThreadId: string;
+  hasAttachments: boolean;
 };

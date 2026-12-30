@@ -1,29 +1,7 @@
-import { type RoleWithPartialMembers } from '@/settings/roles/types/RoleWithPartialMembers';
+import { type RoleManifest } from 'twenty-shared/application';
 
-export const DEFAULT_SETTINGS_DRAFT_ROLE: RoleWithPartialMembers = {
-  __typename: 'Role',
-  id: '',
+export const DEFAULT_SETTINGS_DRAFT_ROLE: RoleManifest = {
+  universalIdentifier: '',
   label: '',
-  description: '',
-  icon: '',
-  canDestroyAllObjectRecords: false,
-  canReadAllObjectRecords: false,
-  canSoftDeleteAllObjectRecords: false,
-  canUpdateAllObjectRecords: false,
-  canUpdateAllSettings: false,
-  canAccessAllTools: false,
-  canAccessAllAgentChatChannels: false,
-  isEditable: false,
-  workspaceMembers: [],
-  permissionFlags: [],
-  objectPermissions: [],
-  fieldPermissions: [],
-  rowLevelPermissionPredicates: [],
-  rowLevelPermissionPredicateGroups: [],
-  canBeAssignedToAgents: false,
-  canBeAssignedToApiKeys: false,
-  canBeAssignedToUsers: false,
-  applicationId: '',
-  agents: [],
-  apiKeys: [],
+  recordsPermissions: { objects: [] },
 };

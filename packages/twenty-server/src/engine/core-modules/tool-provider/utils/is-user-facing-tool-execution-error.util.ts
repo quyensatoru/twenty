@@ -26,7 +26,7 @@ import {
 import {
   PermissionsException,
   PermissionsExceptionCode,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
+} from 'src/engine/permissions/permissions.exception';
 import {
   RowLevelPermissionPredicateException,
   RowLevelPermissionPredicateExceptionCode,
@@ -55,6 +55,7 @@ const USER_FACING_WORKSPACE_MIGRATION_RUNNER_EXCEPTION_CODES: (keyof typeof Work
 
 const USER_FACING_LOGIC_FUNCTION_EXCEPTION_CODES = [
   LogicFunctionExceptionCode.LOGIC_FUNCTION_DISABLED,
+  LogicFunctionExceptionCode.LOGIC_FUNCTION_WORKSPACE_SUSPENDED,
   LogicFunctionExceptionCode.LOGIC_FUNCTION_COMPILATION_FAILED,
   LogicFunctionExceptionCode.LOGIC_FUNCTION_DEPENDENCIES_SIZE_EXCEEDED,
   LogicFunctionExceptionCode.INVALID_LOGIC_FUNCTION_INPUT,
@@ -85,6 +86,8 @@ const USER_FACING_AI_EXCEPTION_CODES = [
 
 const USER_FACING_PERMISSIONS_EXCEPTION_CODES = [
   PermissionsExceptionCode.PERMISSION_DENIED,
+  PermissionsExceptionCode.APPLICATION_NOT_AUTHORIZED,
+  PermissionsExceptionCode.PERMISSION_FLAG_NOT_GRANTED,
   PermissionsExceptionCode.ROLE_LABEL_ALREADY_EXISTS,
   PermissionsExceptionCode.CANNOT_UNASSIGN_LAST_ADMIN,
   PermissionsExceptionCode.CANNOT_UPDATE_SELF_ROLE,
@@ -92,10 +95,13 @@ const USER_FACING_PERMISSIONS_EXCEPTION_CODES = [
   PermissionsExceptionCode.CANNOT_REVOKE_OWN_SETTINGS_ACCESS,
   PermissionsExceptionCode.CANNOT_DELETE_LAST_ADMIN_USER,
   PermissionsExceptionCode.ROLE_NOT_EDITABLE,
+  PermissionsExceptionCode.CANNOT_REMOVE_REQUESTED_APPLICATION_PERMISSION,
+  PermissionsExceptionCode.RECORD_NOT_EDITABLE,
   PermissionsExceptionCode.DEFAULT_ROLE_CANNOT_BE_DELETED,
   PermissionsExceptionCode.CANNOT_ADD_OBJECT_PERMISSION_ON_SYSTEM_OBJECT,
-  PermissionsExceptionCode.CANNOT_ADD_FIELD_PERMISSION_ON_SYSTEM_OBJECT,
   PermissionsExceptionCode.INVALID_ARG,
+  PermissionsExceptionCode.RECORD_PERMISSION_QUERY_INVALID,
+  PermissionsExceptionCode.RLS_VALIDATION_FAILED,
   PermissionsExceptionCode.INVALID_SETTING,
   PermissionsExceptionCode.CANNOT_GIVE_WRITING_PERMISSION_ON_NON_READABLE_OBJECT,
   PermissionsExceptionCode.CANNOT_GIVE_WRITING_PERMISSION_WITHOUT_READING_PERMISSION,
@@ -111,6 +117,7 @@ const USER_FACING_PERMISSIONS_EXCEPTION_CODES = [
   PermissionsExceptionCode.FIELD_METADATA_NOT_FOUND,
   PermissionsExceptionCode.FIELD_PERMISSION_NOT_FOUND,
   PermissionsExceptionCode.PERMISSION_NOT_FOUND,
+  PermissionsExceptionCode.WORKSPACE_MEMBER_NOT_FOUND,
 ];
 
 // TODO: this allowlist duplicates the per-domain classification already done by the REST

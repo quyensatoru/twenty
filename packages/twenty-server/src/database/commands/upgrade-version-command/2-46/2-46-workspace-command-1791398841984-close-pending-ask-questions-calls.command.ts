@@ -48,8 +48,8 @@ export class ClosePendingAskQuestionsCallsCommand extends ProvisionedWorkspaceCo
       ]);
 
     const hasRequiredFields = [
-      STANDARD_OBJECTS.agentMessagePart.fields.toolOutput.universalIdentifier,
-      STANDARD_OBJECTS.agentChatThread.fields.pendingQuestionMessageId
+      STANDARD_OBJECTS.inboxMessagePart.fields.toolOutput.universalIdentifier,
+      STANDARD_OBJECTS.inboxThread.fields.pendingQuestionMessageId
         .universalIdentifier,
       STANDARD_OBJECTS.agentTurn.fields.status.universalIdentifier,
     ].every((universalIdentifier) =>
@@ -175,6 +175,10 @@ export class ClosePendingAskQuestionsCallsCommand extends ProvisionedWorkspaceCo
       await this.messageQueueService.add<ResumePendingWakeUpJobData>(
         RESUME_PENDING_WAKE_UP_JOB_NAME,
         { workspaceId, wakeUpId: wakeUp.id, answer: { result: {} } },
+        {
+          workspaceId,
+          isWorkspaceJob: true,
+        },
       );
     }
 

@@ -1,11 +1,10 @@
 import { type FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
 import { type AllStandardObjectFieldName } from 'src/engine/workspace-manager/twenty-standard-application/types/all-standard-object-field-name.type';
 import { type AllStandardObjectName } from 'src/engine/workspace-manager/twenty-standard-application/types/all-standard-object-name.type';
-import { type StandardBuilderArgs } from 'src/engine/workspace-manager/twenty-standard-application/types/metadata-standard-buillder-args.type';
+import { type StandardBuilderArgs } from 'src/engine/workspace-manager/twenty-standard-application/types/metadata-standard-builder-args.type';
 import { TWENTY_STANDARD_APPLICATION_UNIVERSAL_IDENTIFIER } from 'twenty-shared/application';
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
 import {
-  MetadataWritability,
   type FieldMetadataComplexOption,
   type FieldMetadataDefaultOption,
   type FieldMetadataDefaultValueForAnyType,
@@ -28,6 +27,7 @@ export type CreateStandardMorphOrRelationFieldContext<
 > = {
   type: F;
   fieldName: AllStandardObjectFieldName<O>;
+  name?: string;
   label: string;
   description: string;
   icon: string;
@@ -59,6 +59,7 @@ export const createStandardRelationFieldFlatMetadata = <
   workspaceId,
   context: {
     fieldName,
+    name = fieldName.toString(),
     label,
     description,
     icon,
@@ -96,7 +97,7 @@ export const createStandardRelationFieldFlatMetadata = <
     workspaceId,
     objectMetadataId: standardObjectMetadataRelatedEntityIds[objectName].id,
     type,
-    name: fieldName.toString(),
+    name,
     label,
     description,
     icon,
@@ -108,12 +109,12 @@ export const createStandardRelationFieldFlatMetadata = <
     isSearchable: false,
     isAuditLogged: true,
     isUIEditable,
-    writability: MetadataWritability.OPEN,
     disabledFieldPermissionActions: null,
     isLabelSyncedWithName: false,
     overrides: null,
     defaultValue,
     settings,
+    formula: null,
     options: fieldOptions,
     relationTargetFieldMetadataId: targetFieldIds[targetFieldName].id,
     relationTargetObjectMetadataId:
@@ -147,6 +148,14 @@ export const createStandardRelationFieldFlatMetadata = <
     viewSortUniversalIdentifiers: [],
     searchFieldMetadataIds: [],
     searchFieldMetadataUniversalIdentifiers: [],
+    fieldMetadataOptionIds: [],
+    rowLevelPermissionPredicateIds: [],
+    relationRowLevelPermissionPredicateIds: [],
+    workspaceMemberRowLevelPermissionPredicateIds: [],
+    fieldMetadataOptionUniversalIdentifiers: [],
+    rowLevelPermissionPredicateUniversalIdentifiers: [],
+    relationRowLevelPermissionPredicateUniversalIdentifiers: [],
+    workspaceMemberRowLevelPermissionPredicateUniversalIdentifiers: [],
     universalSettings: {
       ...settings,
       ...(junctionTargetFieldUniversalIdentifier && {

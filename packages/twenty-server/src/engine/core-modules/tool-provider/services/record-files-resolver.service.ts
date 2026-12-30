@@ -4,9 +4,12 @@ import { FieldMetadataType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 import { In } from 'typeorm';
 
-import { getFlatFieldsFromFlatObjectMetadata } from 'src/engine/api/graphql/workspace-schema-builder/utils/get-flat-fields-for-flat-object-metadata.util';
+import { getFlatFieldsFromFlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/utils/get-flat-fields-for-flat-object-metadata.util';
 import { FileEntity } from 'src/engine/core-modules/file/entities/file.entity';
 import { FilesFieldService } from 'src/engine/core-modules/file/files-field/services/files-field.service';
+import { isFieldHoldingFiles } from 'src/engine/core-modules/file/files-field/utils/is-field-holding-files.util';
+import { readFilesValue } from 'src/engine/core-modules/file/files-field/utils/read-files-value.util';
+import { writeFilesValue } from 'src/engine/core-modules/file/files-field/utils/write-files-value.util';
 import {
   collectFileIdsFromFilesFieldValue,
   substituteFileIdsInFilesFieldValue,
@@ -18,7 +21,7 @@ import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 import { resolveEffectiveFlatEntityProperty } from 'src/engine/metadata-modules/overrides/utils/resolve-effective-flat-entity-property.util';
 
-export type RecordFilesResolution = {
+type RecordFilesResolution = {
   records: Record<string, unknown>[];
   notes: string[];
 };
@@ -69,7 +72,12 @@ export class RecordFilesResolverService {
     const filesFields = getFlatFieldsFromFlatObjectMetadata(
       flatObjectMetadata,
       flatFieldMetadataMaps,
-    ).filter((field) => field.type === FieldMetadataType.FILES);
+    ).filter(
+      (field) =>
+        isFieldHoldingFiles(field) &&
+        // A rich text body references its files, and this copy does not rewrite the body
+        field.type !== FieldMetadataType.RICH_TEXT,
+    );
 
     if (filesFields.length === 0) {
       return { records, notes: [] };
@@ -82,9 +90,11 @@ export class RecordFilesResolverService {
       let resolvedRecord = record;
 
       for (const filesField of filesFields) {
-        const fileIds = collectFileIdsFromFilesFieldValue(
-          resolvedRecord[filesField.name],
-        );
+        const filesValue = readFilesValue({
+          record: resolvedRecord,
+          field: filesField,
+        });
+        const fileIds = collectFileIdsFromFilesFieldValue(filesValue);
 
         const copyableFileIds = await this.findCopyableFileIds(
           fileIds,
@@ -113,10 +123,14 @@ export class RecordFilesResolverService {
 
         resolvedRecord = {
           ...resolvedRecord,
-          [filesField.name]: substituteFileIdsInFilesFieldValue(
-            resolvedRecord[filesField.name],
-            fileIdSubstitutions,
-          ),
+          [filesField.name]: writeFilesValue({
+            fieldValue: resolvedRecord[filesField.name],
+            field: filesField,
+            filesValue: substituteFileIdsInFilesFieldValue(
+              filesValue,
+              fileIdSubstitutions,
+            ),
+          }),
         };
       }
 

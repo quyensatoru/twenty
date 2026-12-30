@@ -4,6 +4,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import {
+  DEFAULT_APP_USAGE_OPERATION_TYPE,
   isUsageOperationTypeValue,
   type UsageOperationTypeValue,
 } from 'twenty-shared/application';
@@ -11,7 +12,9 @@ import { isDefined } from 'twenty-shared/utils';
 import { type Repository } from 'typeorm';
 
 import { findActiveFlatApplicationById } from 'src/engine/core-modules/application/utils/find-active-flat-application-by-id.util';
+import { findApplicationBillingOperationAmount } from 'src/engine/core-modules/application/utils/find-application-billing-operation-amount.util';
 import { type ChargeDto } from 'src/engine/core-modules/billing/app-billing/dtos/charge.dto';
+import { resolveChargeCreditsUsedMicroOrThrow } from 'src/engine/core-modules/billing/app-billing/utils/resolve-charge-credits-used-micro-or-throw.util';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { UsageLimitQuotaService } from 'src/engine/core-modules/usage-limit/services/usage-limit-quota.service';
 import { UsageOperationType } from 'src/engine/core-modules/usage/enums/usage-operation-type.enum';
@@ -35,6 +38,7 @@ const USAGE_UNIT_BY_OPERATION_TYPE: Record<
   [UsageOperationType.WEB_SEARCH]: UsageUnit.INVOCATION,
   [UsageOperationType.CALL_RECORDING]: UsageUnit.MINUTE,
   [UsageOperationType.EMAIL_SEND]: UsageUnit.INVOCATION,
+  [UsageOperationType.APP_OPERATION]: UsageUnit.INVOCATION,
 };
 
 // workspaceId and applicationId come from the token, never the body, so an app can't charge another workspace or pose as another app
@@ -57,20 +61,25 @@ export class AppBillingService {
   }): Promise<void> {
     const { workspaceId, applicationId, userWorkspaceId, charge } = params;
 
-    const [operationType, attributedUserWorkspaceId] = await Promise.all([
-      this.resolveOperationType({ workspaceId, applicationId, charge }),
-      userWorkspaceId ??
-        this.findWorkspaceScopedUserWorkspaceId({
+    const [{ operationType, creditsUsedMicro }, attributedUserWorkspaceId] =
+      await Promise.all([
+        this.resolveOperationTypeAndCredits({
           workspaceId,
-          userWorkspaceId: charge.userWorkspaceId,
+          applicationId,
+          charge,
         }),
-    ]);
+        userWorkspaceId ??
+          this.findWorkspaceScopedUserWorkspaceId({
+            workspaceId,
+            userWorkspaceId: charge.userWorkspaceId,
+          }),
+      ]);
 
     const unit = USAGE_UNIT_BY_OPERATION_TYPE[operationType];
 
     this.logger.log(
       `App charge from applicationId=${applicationId} workspaceId=${workspaceId}: ` +
-        `${charge.creditsUsedMicro} micro-credits (${charge.quantity} ${unit}, ${operationType})`,
+        `${creditsUsedMicro} micro-credits (${charge.quantity} ${unit}, ${operationType})`,
     );
 
     await this.usageLimitQuotaService.charge({
@@ -79,7 +88,7 @@ export class AppBillingService {
         {
           resourceType: UsageResourceType.APP,
           operationType,
-          creditsUsedMicro: charge.creditsUsedMicro,
+          creditsUsedMicro,
           quantity: charge.quantity,
           unit,
           resourceId: applicationId,
@@ -93,7 +102,7 @@ export class AppBillingService {
     });
   }
 
-  private async resolveOperationType({
+  private async resolveOperationTypeAndCredits({
     workspaceId,
     applicationId,
     charge,
@@ -101,15 +110,21 @@ export class AppBillingService {
     workspaceId: string;
     applicationId: string;
     charge: ChargeDto;
-  }): Promise<AppChargeableOperationType> {
+  }): Promise<{
+    operationType: AppChargeableOperationType;
+    creditsUsedMicro: number;
+  }> {
     if (!isDefined(charge.operation)) {
-      if (!isDefined(charge.operationType)) {
-        throw new BadRequestException(
-          'A charge must name either an operation or an operationType.',
-        );
-      }
-
-      return UsageOperationType[charge.operationType];
+      return {
+        operationType:
+          UsageOperationType[
+            charge.operationType ?? DEFAULT_APP_USAGE_OPERATION_TYPE
+          ],
+        creditsUsedMicro: resolveChargeCreditsUsedMicroOrThrow({
+          charge,
+          acceptedCreditsPerUnitMicro: undefined,
+        }),
+      };
     }
 
     const { flatApplicationMaps } =
@@ -137,16 +152,28 @@ export class AppBillingService {
       );
     }
 
+    const declaredOperationType =
+      billableOperation.operationType ?? DEFAULT_APP_USAGE_OPERATION_TYPE;
+
     // jsonb is untrusted: an unknown value would record a row with no category or unit,
     // and a platform-only value like SUBSCRIPTION would bypass ChargeDto's @IsIn
-    if (!isUsageOperationTypeValue(billableOperation.operationType)) {
+    if (!isUsageOperationTypeValue(declaredOperationType)) {
       throw new BadRequestException(
         `Billable operation "${charge.operation}" declares an unknown operationType.`,
       );
     }
 
-    // Indexing by the manifest literal makes a drifted USAGE_OPERATION_TYPES value fail to compile
-    return UsageOperationType[billableOperation.operationType];
+    return {
+      // Indexing by the manifest literal makes a drifted USAGE_OPERATION_TYPES value fail to compile
+      operationType: UsageOperationType[declaredOperationType],
+      creditsUsedMicro: resolveChargeCreditsUsedMicroOrThrow({
+        charge,
+        acceptedCreditsPerUnitMicro: findApplicationBillingOperationAmount({
+          billingOperationAmounts: application?.acceptedBillingOperationAmounts,
+          operation: charge.operation,
+        })?.creditsPerUnitMicro,
+      }),
+    };
   }
 
   // Scoped to the token's workspace so an app cannot attribute spend outside it

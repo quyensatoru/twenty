@@ -1,4 +1,11 @@
+export { fetchComponentSource } from '@/host/component-source/utils/fetchComponentSource';
+export { fetchFrontComponentSources } from '@/host/component-source/utils/fetchFrontComponentSources';
+export { FrontComponentSourceRenderer } from '@/host/components/FrontComponentSourceRenderer';
 export { FrontComponentRenderer } from '@/host/components/FrontComponentRenderer';
+export { FrontComponentIframeRenderer } from '@/host/components/FrontComponentIframeRenderer';
+export { FrontComponentIframeHostContext } from '@/host/elements/contexts/FrontComponentIframeHostContext';
+export { type FrontComponentIframeHostProps } from '@/host/elements/types/FrontComponentIframeHostProps';
+export { getRequestedIframeMediaCapabilities } from '@/host/elements/utils/getRequestedIframeMediaCapabilities';
 export { FrontComponentInputFocusContext } from '@/host/caret/contexts/FrontComponentInputFocusContext';
 export type {
   FrontComponentHostImplementationPropsByTag,
@@ -163,6 +170,7 @@ export type { ElementGeometrySnapshot } from '@/types/ElementGeometrySnapshot';
 export type { ViewportGeometrySnapshot } from '@/types/ViewportGeometrySnapshot';
 export type { GeometryUpdateBatch } from '@/types/GeometryUpdateBatch';
 export type { HostToWorkerRenderContext } from '@/types/HostToWorkerRenderContext';
+export type { FrontComponentSources } from '@/types/FrontComponentSources';
 export type { SdkClientUrls } from '@/types/SdkClientUrls';
 export type { PropertySchema } from '@/types/PropertySchema';
 export type { FrontComponentUploadResolution } from '@/types/FrontComponentUploadResolution';

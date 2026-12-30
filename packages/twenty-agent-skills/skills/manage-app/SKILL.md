@@ -55,7 +55,7 @@ For command details, remotes, validation command semantics, sync modes, troubles
 If the user asks to run tests, also read `../../references/develop-app/tests.md` before running any test command. Full test suites include integration tests that install and uninstall the app on their target server, so start or verify the isolated test instance and run:
 
 ```bash
-docker start twenty-app-dev-test
+twenty local start --test
 TWENTY_API_URL=http://localhost:2021 yarn test
 ```
 
@@ -63,13 +63,13 @@ Do not run integration tests against the dev instance on `http://localhost:2020`
 
 # Remotes
 
-A remote is a Twenty server that the app can sync or deploy to. Credentials are managed by the standalone CLI. Use `twenty auth login` and `twenty remote list`.
+A remote is a Twenty server that the app can sync or deploy to. Use `twenty remote list` to check existing remotes.
 
-Common commands:
+For [browser sign-in](../../references/concepts/how-apps-work.md#browser-sign-in), run `twenty auth login` in an interactive terminal (TTY) and wait for login to succeed before syncing.
 
 ```bash
 # Add a remote interactively.
-twenty auth login
+twenty auth login --url <twenty-instance-url> --name dev
 
 # Connect to a local Twenty server.
 twenty auth login --url http://localhost:2020
@@ -84,7 +84,19 @@ twenty remote list
 twenty remote use <name>
 ```
 
-When the user says "prod", "production", or "workspace de prod", identify the target remote before syncing or deploying. If it is missing, add it with `--as production` or the user-provided name.
+If the server sits behind an authenticating proxy (Cloudflare Access, Google IAP, Pomerium, oauth2-proxy), commands fail with `PROXY_AUTH_REQUIRED`. Ask the user how the proxy authenticates. Never invent or echo credentials. Then save its headers on the remote:
+
+```bash
+# Short-lived per-user token: a command that prints "Name: value" lines, rerun when the proxy rejects it.
+twenty auth login --url <url> --proxy-header-command 'echo "cf-access-token: $(cloudflared access token -app=<url>)"'
+
+# Fixed service-token headers, repeatable.
+twenty auth login --url <url> --proxy-header "CF-Access-Client-Id: <id>" --proxy-header "CF-Access-Client-Secret: <secret>"
+```
+
+In CI, set `TWENTY_PROXY_HEADERS` (one `Name: value` per line) or `TWENTY_PROXY_HEADER_COMMAND` instead. Proxy headers are only sent to the remote's API URL and cannot replace `Authorization`.
+
+When the user says "prod", "production", or "workspace de prod", identify the target remote before syncing or deploying. If it is missing, add it with `--name production` or the user-provided name.
 
 # Development Sync
 
@@ -124,12 +136,15 @@ For remote or authentication issues:
 - Re-run `twenty auth login --url http://localhost:2020` for local app-dev servers.
 - Re-run `twenty auth login --url <url> --name <name>` for remote servers.
 - Avoid overwriting a production remote until the target URL is confirmed.
+- `PROXY_AUTH_REQUIRED` means a proxy in front of the server sent the request to its sign-in page; configure proxy headers as described under remotes. `PROXY_HEADERS_FAILED` means the proxy header command failed; have the user run it to sign in to the proxy again.
 
 For sync issues:
 
 - Prefer `twenty app apply --json` to get a bounded failure.
 - Check generated type or schema errors before editing app entities.
 - If the app depends on a changed data model, use `$develop-app` to fix the entity definitions.
+- `twenty app apply` waits up to two minutes for the deferred operations its sync started (indexes, foreign keys, computed values). A `TIMEOUT` there means the app is applied and those operations are still running; `twenty app dev` does not wait.
+- `DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS` means a background data model operation is still running in the workspace; wait for it, then run the command again.
 
 For build or deploy issues:
 
@@ -190,6 +205,8 @@ Uninstall only after confirmation:
 twenty app uninstall
 twenty app uninstall --yes
 ```
+
+While a background data model operation is still running in the workspace, uninstall is refused before anything runs or is deleted (`DEFERRED_WORKSPACE_MIGRATION_ACTIONS_IN_PROGRESS`); run it again once the operation finishes.
 
 # CI/CD
 

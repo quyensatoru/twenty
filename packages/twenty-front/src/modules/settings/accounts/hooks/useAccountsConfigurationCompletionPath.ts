@@ -1,16 +1,11 @@
 import { useMyConnectedAccounts } from '@/settings/accounts/hooks/useMyConnectedAccounts';
 import { BUILT_IN_ACCOUNT_APPS } from '@/settings/app-preferences/constants/BuiltInAccountApps';
-import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
 import { SettingsPath } from 'twenty-shared/types';
 import { getSettingsPath, isDefined } from 'twenty-shared/utils';
-import { FeatureFlagKey } from '~/generated-metadata/graphql';
 
 export const useAccountsConfigurationCompletionPath = (
   connectedAccountId?: string,
 ) => {
-  const isAppPreferencesEnabled = useIsFeatureEnabled(
-    FeatureFlagKey.IS_APP_PREFERENCES_ENABLED,
-  );
   const { accounts } = useMyConnectedAccounts();
 
   const connectedAccount = accounts.find(
@@ -20,11 +15,11 @@ export const useAccountsConfigurationCompletionPath = (
     (app) => app.provider === connectedAccount?.provider,
   );
 
-  if (isAppPreferencesEnabled && isDefined(builtInAccountApp)) {
-    return getSettingsPath(SettingsPath.BuiltInAccountApp, {
-      builtInAccountAppId: builtInAccountApp.id,
+  if (isDefined(builtInAccountApp)) {
+    return getSettingsPath(SettingsPath.AppPreferencesApp, {
+      applicationId: builtInAccountApp.id,
     });
   }
 
-  return getSettingsPath(SettingsPath.Accounts);
+  return getSettingsPath(SettingsPath.AppPreferences);
 };

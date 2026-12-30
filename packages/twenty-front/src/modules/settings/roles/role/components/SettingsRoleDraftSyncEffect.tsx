@@ -1,4 +1,5 @@
-import { settingsDraftRoleBaseFamilyState } from '@/settings/roles/states/settingsDraftRoleBaseFamilyState';
+import { getSyncedDraftRole } from '@/settings/roles/role/utils/getSyncedDraftRole';
+import { settingsInitialDraftRoleFamilyState } from '@/settings/roles/states/settingsInitialDraftRoleFamilyState';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
 import { settingsPersistedRoleFamilyState } from '@/settings/roles/states/settingsPersistedRoleFamilyState';
 import { useRoutedFlowStateScopeId } from '@/ui/utilities/state/contexts/RoutedFlowStateScopeContext';
@@ -25,8 +26,10 @@ export const SettingsRoleDraftSyncEffect = ({
   const store = useStore();
   const routedFlowStateScopeId = useRoutedFlowStateScopeId();
 
+  const savedRole = settingsPersistedRole?.manifest;
+
   useEffect(() => {
-    if (!isDefined(settingsPersistedRole)) {
+    if (!isDefined(savedRole)) {
       return;
     }
 
@@ -34,36 +37,27 @@ export const SettingsRoleDraftSyncEffect = ({
       roleId,
       routedFlowStateScopeId,
     );
-    const draftRoleBaseAtom = settingsDraftRoleBaseFamilyState.getAtom(
+    const initialDraftRoleAtom = settingsInitialDraftRoleFamilyState.getAtom(
       roleId,
       routedFlowStateScopeId,
     );
     const currentDraftRole = store.get(draftRoleAtom);
-    const draftRoleBase = store.get(draftRoleBaseAtom);
+    const initialDraftRole = store.get(initialDraftRoleAtom);
 
-    const isUninitialized = currentDraftRole.id !== settingsPersistedRole.id;
-    const hasNoUnsavedChanges =
-      isDefined(draftRoleBase) &&
-      isDeeplyEqual(currentDraftRole, draftRoleBase);
-
-    const nextDraftRole =
-      isUninitialized || hasNoUnsavedChanges
-        ? settingsPersistedRole
-        : {
-            ...currentDraftRole,
-            workspaceMembers: settingsPersistedRole.workspaceMembers,
-            agents: settingsPersistedRole.agents,
-            apiKeys: settingsPersistedRole.apiKeys,
-          };
+    const nextDraftRole = getSyncedDraftRole({
+      draftRole: currentDraftRole,
+      initialDraftRole,
+      savedRole,
+    });
 
     if (!isDeeplyEqual(currentDraftRole, nextDraftRole)) {
       store.set(draftRoleAtom, nextDraftRole);
     }
 
-    if (!isDeeplyEqual(draftRoleBase, settingsPersistedRole)) {
-      store.set(draftRoleBaseAtom, settingsPersistedRole);
+    if (!isDeeplyEqual(initialDraftRole, savedRole)) {
+      store.set(initialDraftRoleAtom, savedRole);
     }
-  }, [roleId, routedFlowStateScopeId, settingsPersistedRole, store]);
+  }, [roleId, routedFlowStateScopeId, savedRole, store]);
 
   return null;
 };

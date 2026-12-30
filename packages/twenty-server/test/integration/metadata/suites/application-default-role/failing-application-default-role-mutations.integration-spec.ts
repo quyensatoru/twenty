@@ -29,7 +29,7 @@ const ROLE_STATE_GQL_FIELDS = `
   isEditable
   canUpdateAllSettings
   canAccessAllTools
-  canAccessAllAgentChatChannels
+  canAccessAllInboxChannels
   canReadAllObjectRecords
   canUpdateAllObjectRecords
   canSoftDeleteAllObjectRecords
@@ -252,28 +252,15 @@ describe('A workspace Admin member cannot change the custom application role', (
 
     it.each([
       {
-        toolName: 'update_role',
+        toolName: 'save_role',
         toolArguments: () => ({
-          roleId: roleId(),
-          update: { label: 'Renamed application role' },
+          id: roleId(),
+          label: 'Renamed application role',
         }),
       },
       {
         toolName: 'delete_role',
-        toolArguments: () => ({ roleId: roleId() }),
-      },
-      {
-        toolName: 'upsert_object_permissions',
-        toolArguments: () => ({
-          roleId: roleId(),
-          objectPermissions: [
-            {
-              objectMetadataId: companyObjectMetadataId,
-              canReadObjectRecords: true,
-              canUpdateObjectRecords: false,
-            },
-          ],
-        }),
+        toolArguments: () => ({ id: roleId() }),
       },
       {
         toolName: 'assign_role_to_workspace_member',

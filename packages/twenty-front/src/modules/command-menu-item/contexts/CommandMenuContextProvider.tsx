@@ -1,8 +1,8 @@
-import { CoreObjectNameSingular } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 import { type CommandMenuContextType } from '@/command-menu-item/contexts/CommandMenuContext';
 import { useCurrentCommandMenuContextApi } from '@/command-menu-item/hooks/useCurrentCommandMenuContextApi';
+import { type PanePosition } from '@/pane-page/types/PanePosition';
 
 import { CommandMenuContextProviderContent } from './CommandMenuContextProviderContent';
 import { CommandMenuContextProviderWithWorkflowEnrichment } from './CommandMenuContextProviderWithWorkflowEnrichment';
@@ -12,6 +12,7 @@ type CommandMenuContextProviderProps = {
   containerType: CommandMenuContextType['containerType'];
   children: React.ReactNode;
   isInPreviewMode?: boolean;
+  sourcePanePosition?: PanePosition;
 };
 
 export const CommandMenuContextProvider = ({
@@ -19,14 +20,12 @@ export const CommandMenuContextProvider = ({
   containerType,
   children,
   isInPreviewMode = false,
+  sourcePanePosition,
 }: CommandMenuContextProviderProps) => {
-  const commandMenuContextApi = useCurrentCommandMenuContextApi();
+  const commandMenuContextApi =
+    useCurrentCommandMenuContextApi(sourcePanePosition);
 
-  const currentObjectNameSingular =
-    commandMenuContextApi.objectMetadataItem.nameSingular;
-
-  const isWorkflow =
-    currentObjectNameSingular === CoreObjectNameSingular.Workflow;
+  const isWorkflow = commandMenuContextApi.nativePageKey === 'workflows';
 
   const selectedWorkflowRecordIds = isWorkflow
     ? commandMenuContextApi.selectedRecords

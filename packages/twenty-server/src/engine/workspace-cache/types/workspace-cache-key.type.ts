@@ -1,7 +1,5 @@
-import {
-  type FeatureFlagKey,
-  type ObjectsPermissionsByRoleId,
-} from 'twenty-shared/types';
+import { type RoleAccess } from 'twenty-shared/application';
+import { type FeatureFlagKey } from 'twenty-shared/types';
 
 import { type CompactFlatFieldMetadataMaps } from 'src/engine/metadata-modules/flat-field-metadata/types/compact-flat-field-metadata-maps.type';
 import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
@@ -12,30 +10,35 @@ import { type UserApplicationVariableValueMaps } from 'src/engine/core-modules/a
 import { type FlatApplicationCacheMaps } from 'src/engine/core-modules/application/types/flat-application-cache-maps.type';
 import { type CurrentBillingSubscription } from 'src/engine/core-modules/billing/types/flat-billing-subscription.type';
 import { type BillingEntitlements } from 'src/engine/core-modules/billing/types/billing-entitlements.type';
-
+import { type FlatMetadataShareMaps } from 'src/engine/core-modules/metadata-share/types/flat-metadata-share-maps.type';
 import { type FlatWorkspaceMemberMaps } from 'src/engine/core-modules/user/types/flat-workspace-member-maps.type';
 import { type WorkflowAutomatedTriggerMaps } from 'src/engine/core-modules/workflow/types/workflow-automated-trigger-maps.type';
-import { type FlatRoleTargetByAgentIdMaps } from 'src/engine/metadata-modules/flat-agent/types/flat-role-target-by-agent-id-maps.type';
+import { type CoreWorkflowVersionsByCoreWorkflowId } from 'src/engine/metadata-modules/flat-workflow-version/types/core-workflow-versions-by-core-workflow-id.type';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
-import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
+import { type RoleIdsByTarget } from 'src/engine/metadata-modules/role-target/types/role-ids-by-target.type';
 import { type FlatRowLevelPermissionPredicateGroupMaps } from 'src/engine/metadata-modules/row-level-permission-predicate/types/flat-row-level-permission-predicate-group-maps.type';
 import { type FlatRowLevelPermissionPredicateMaps } from 'src/engine/metadata-modules/row-level-permission-predicate/types/flat-row-level-permission-predicate-maps.type';
 import { type UsageLimits } from 'src/engine/core-modules/usage-limit/types/usage-limits.type';
+import { type RlsWorkspaceMemberRelationValueMaps } from 'src/engine/permissions/types/rls-workspace-member-relation-value-maps.type';
+import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 
 export type AdditionalCacheDataMaps = {
   featureFlagsMap: Record<FeatureFlagKey, boolean>;
-  rolesPermissions: ObjectsPermissionsByRoleId;
+  rolesPermissions: Record<string, RoleRecordsPermissions>;
+  rolesAccess: Record<string, RoleAccess>;
   apiKeyMap: Record<string, FlatApiKey>;
   flatApplicationMaps: FlatApplicationCacheMaps;
   flatFieldMetadataMapsOrm: FlatEntityMaps<OrmFlatFieldMetadata>;
   flatRowLevelPermissionPredicateMaps: FlatRowLevelPermissionPredicateMaps;
   flatRowLevelPermissionPredicateGroupMaps: FlatRowLevelPermissionPredicateGroupMaps;
   flatWorkspaceMemberMaps: FlatWorkspaceMemberMaps;
+  rlsWorkspaceMemberRelationValueMaps: RlsWorkspaceMemberRelationValueMaps;
   userApplicationVariableValueMaps: UserApplicationVariableValueMaps;
   currentBillingSubscription: CurrentBillingSubscription;
   billingEntitlements: BillingEntitlements;
   workflowAutomatedTriggerMaps: WorkflowAutomatedTriggerMaps;
   usageLimits: UsageLimits;
+  flatMetadataShareMaps: FlatMetadataShareMaps;
 };
 
 export type WorkspaceCacheDataMap = AllFlatEntityMaps<true> &
@@ -47,11 +50,11 @@ export type WorkspaceCacheKeyName = keyof WorkspaceCacheDataMap;
 export type RemovedWorkspaceCacheKeyName = 'ORMEntityMetadatas';
 
 export type WorkspaceDerivedCacheDataMap = {
-  roleIdsWithAllRecordsAccess: string[];
-  userWorkspaceRoleMap: UserWorkspaceRoleMap;
-  apiKeyRoleMap: Record<string, string>;
-  flatRoleTargetByAgentIdMaps: FlatRoleTargetByAgentIdMaps;
+  objectIdByName: Record<string, string>;
+  fieldIdByObjectIdAndName: Map<string, string>;
+  roleIdsByTarget: RoleIdsByTarget;
   graphQLResolverNameMap: Record<string, ResolverNameMapEntry>;
+  coreWorkflowVersionsByCoreWorkflowId: CoreWorkflowVersionsByCoreWorkflowId;
 };
 
 export type WorkspaceDerivedCacheKeyName = keyof WorkspaceDerivedCacheDataMap;

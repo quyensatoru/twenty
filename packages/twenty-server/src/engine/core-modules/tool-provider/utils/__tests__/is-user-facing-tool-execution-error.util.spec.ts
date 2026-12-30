@@ -29,7 +29,7 @@ import {
   PermissionsException,
   PermissionsExceptionCode,
   PermissionsExceptionMessage,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
+} from 'src/engine/permissions/permissions.exception';
 import {
   RowLevelPermissionPredicateException,
   RowLevelPermissionPredicateExceptionCode,
@@ -94,6 +94,14 @@ describe('isUserFacingToolExecutionError', () => {
       new TwentyOrmException(
         'Unknown column',
         TwentyOrmExceptionCode.UNKNOWN_COLUMN,
+      ),
+      true,
+    ],
+    [
+      'a duplicate entry',
+      new TwentyOrmException(
+        'Duplicate entry',
+        TwentyOrmExceptionCode.DUPLICATE_ENTRY_DETECTED,
       ),
       true,
     ],
@@ -192,6 +200,14 @@ describe('isUserFacingToolExecutionError', () => {
       new PermissionsException(
         PermissionsExceptionMessage.CANNOT_REVOKE_OWN_SETTINGS_ACCESS,
         PermissionsExceptionCode.CANNOT_REVOKE_OWN_SETTINGS_ACCESS,
+      ),
+      true,
+    ],
+    [
+      'a workspace member the model referenced that does not exist',
+      new PermissionsException(
+        'Workspace member not found',
+        PermissionsExceptionCode.WORKSPACE_MEMBER_NOT_FOUND,
       ),
       true,
     ],

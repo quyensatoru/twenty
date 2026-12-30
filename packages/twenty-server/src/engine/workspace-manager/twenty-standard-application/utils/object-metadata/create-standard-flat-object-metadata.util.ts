@@ -1,10 +1,6 @@
 import { msg } from '@lingui/core/macro';
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
-import {
-  MetadataReadability,
-  MetadataWritability,
-  ObjectOpenRecordIn,
-} from 'twenty-shared/types';
+import { ObjectOpenRecordIn } from 'twenty-shared/types';
 
 import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import { type AllStandardObjectName } from 'src/engine/workspace-manager/twenty-standard-application/types/all-standard-object-name.type';
@@ -19,35 +15,35 @@ import {
 } from 'src/engine/workspace-manager/twenty-standard-application/constants/standard-disabled-object-permission-actions.constant';
 
 export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
-  agentChatThread: (
+  inboxThread: (
     args: Omit<
-      CreateStandardObjectArgs<'agentChatThread'>,
+      CreateStandardObjectArgs<'inboxThread'>,
       'context' | 'objectName'
     >,
   ) =>
     createStandardObjectFlatMetadata({
       ...args,
-      objectName: 'agentChatThread',
+      objectName: 'inboxThread',
       context: {
-        universalIdentifier:
-          STANDARD_OBJECTS.agentChatThread.universalIdentifier,
-        nameSingular: 'agentChatThread',
-        namePlural: 'agentChatThreads',
+        universalIdentifier: STANDARD_OBJECTS.inboxThread.universalIdentifier,
+        nameSingular: 'inboxThread',
+        openRecordIn: ObjectOpenRecordIn.SPLIT_VIEW,
+        namePlural: 'inboxThreads',
         labelSingular: i18nLabel(
           msg({
-            message: 'Chat',
+            message: 'Inbox thread',
             context: 'objectMetadata.labelSingular',
           }),
         ),
         labelPlural: i18nLabel(
           msg({
-            message: 'Chats',
+            message: 'Inbox threads',
             context: 'objectMetadata.labelPlural',
           }),
         ),
         description: i18nLabel(
           msg({
-            message: 'Agent chat thread',
+            message: 'A conversation in the inbox',
             context: 'objectMetadata.description',
           }),
         ),
@@ -57,40 +53,39 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: true,
         isUICreatable: false,
-        readability: MetadataReadability.PRIVATE,
-        writability: MetadataWritability.OPEN,
         labelIdentifierFieldMetadataName: 'title',
+        imageIdentifierFieldMetadataName: 'avatar',
       },
     }),
-  agentChatThreadTarget: (
+  inboxThreadTarget: (
     args: Omit<
-      CreateStandardObjectArgs<'agentChatThreadTarget'>,
+      CreateStandardObjectArgs<'inboxThreadTarget'>,
       'context' | 'objectName'
     >,
   ) =>
     createStandardObjectFlatMetadata({
       ...args,
-      objectName: 'agentChatThreadTarget',
+      objectName: 'inboxThreadTarget',
       context: {
         universalIdentifier:
-          STANDARD_OBJECTS.agentChatThreadTarget.universalIdentifier,
-        nameSingular: 'agentChatThreadTarget',
-        namePlural: 'agentChatThreadTargets',
+          STANDARD_OBJECTS.inboxThreadTarget.universalIdentifier,
+        nameSingular: 'inboxThreadTarget',
+        namePlural: 'inboxThreadTargets',
         labelSingular: i18nLabel(
           msg({
-            message: 'Agent chat thread target',
+            message: 'Inbox thread target',
             context: 'objectMetadata.labelSingular',
           }),
         ),
         labelPlural: i18nLabel(
           msg({
-            message: 'Agent chat thread targets',
+            message: 'Inbox thread targets',
             context: 'objectMetadata.labelPlural',
           }),
         ),
         description: i18nLabel(
           msg({
-            message: 'Record an agent chat thread is attached to',
+            message: 'A record linked to an inbox thread',
             context: 'objectMetadata.description',
           }),
         ),
@@ -102,8 +97,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isUICreatable: false,
         // Inherits from the thread, not the record, so a link stays as private as the conversation. It stays
         // writable because record merges re-point its legs under the caller, as for noteTarget
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['thread'],
         labelIdentifierFieldMetadataName: 'id',
       },
     }),
@@ -138,41 +131,39 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
       },
     }),
-  agentMessage: (
+  inboxMessage: (
     args: Omit<
-      CreateStandardObjectArgs<'agentMessage'>,
+      CreateStandardObjectArgs<'inboxMessage'>,
       'context' | 'objectName'
     >,
   ) =>
     createStandardObjectFlatMetadata({
       ...args,
-      objectName: 'agentMessage',
+      objectName: 'inboxMessage',
       context: {
-        universalIdentifier: STANDARD_OBJECTS.agentMessage.universalIdentifier,
-        nameSingular: 'agentMessage',
-        namePlural: 'agentMessages',
+        universalIdentifier: STANDARD_OBJECTS.inboxMessage.universalIdentifier,
+        nameSingular: 'inboxMessage',
+        namePlural: 'inboxMessages',
         labelSingular: i18nLabel(
           msg({
-            message: 'Agent message',
+            message: 'Inbox message',
             context: 'objectMetadata.labelSingular',
           }),
         ),
         labelPlural: i18nLabel(
           msg({
-            message: 'Agent messages',
+            message: 'Inbox messages',
             context: 'objectMetadata.labelPlural',
           }),
         ),
         description: i18nLabel(
           msg({
-            message: 'Agent message',
+            message: 'A message in an inbox thread',
             context: 'objectMetadata.description',
           }),
         ),
@@ -182,42 +173,40 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
       },
     }),
-  agentMessagePart: (
+  inboxMessagePart: (
     args: Omit<
-      CreateStandardObjectArgs<'agentMessagePart'>,
+      CreateStandardObjectArgs<'inboxMessagePart'>,
       'context' | 'objectName'
     >,
   ) =>
     createStandardObjectFlatMetadata({
       ...args,
-      objectName: 'agentMessagePart',
+      objectName: 'inboxMessagePart',
       context: {
         universalIdentifier:
-          STANDARD_OBJECTS.agentMessagePart.universalIdentifier,
-        nameSingular: 'agentMessagePart',
-        namePlural: 'agentMessageParts',
+          STANDARD_OBJECTS.inboxMessagePart.universalIdentifier,
+        nameSingular: 'inboxMessagePart',
+        namePlural: 'inboxMessageParts',
         labelSingular: i18nLabel(
           msg({
-            message: 'Agent message part',
+            message: 'Inbox message part',
             context: 'objectMetadata.labelSingular',
           }),
         ),
         labelPlural: i18nLabel(
           msg({
-            message: 'Agent message parts',
+            message: 'Inbox message parts',
             context: 'objectMetadata.labelPlural',
           }),
         ),
         description: i18nLabel(
           msg({
-            message: 'Agent message part',
+            message: 'Part of an inbox message',
             context: 'objectMetadata.description',
           }),
         ),
@@ -227,42 +216,40 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
       },
     }),
-  agentMessageReaction: (
+  inboxMessageReaction: (
     args: Omit<
-      CreateStandardObjectArgs<'agentMessageReaction'>,
+      CreateStandardObjectArgs<'inboxMessageReaction'>,
       'context' | 'objectName'
     >,
   ) =>
     createStandardObjectFlatMetadata({
       ...args,
-      objectName: 'agentMessageReaction',
+      objectName: 'inboxMessageReaction',
       context: {
         universalIdentifier:
-          STANDARD_OBJECTS.agentMessageReaction.universalIdentifier,
-        nameSingular: 'agentMessageReaction',
-        namePlural: 'agentMessageReactions',
+          STANDARD_OBJECTS.inboxMessageReaction.universalIdentifier,
+        nameSingular: 'inboxMessageReaction',
+        namePlural: 'inboxMessageReactions',
         labelSingular: i18nLabel(
           msg({
-            message: 'Chat message reaction',
+            message: 'Inbox message reaction',
             context: 'objectMetadata.labelSingular',
           }),
         ),
         labelPlural: i18nLabel(
           msg({
-            message: 'Chat message reactions',
+            message: 'Inbox message reactions',
             context: 'objectMetadata.labelPlural',
           }),
         ),
         description: i18nLabel(
           msg({
-            message: 'Emoji reaction of a workspace member to a chat message',
+            message: 'An emoji reaction to an inbox message',
             context: 'objectMetadata.description',
           }),
         ),
@@ -274,42 +261,40 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isUICreatable: false,
         // Read and written only through the chat resolvers, which check the
         // member can read the message's thread
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
       },
     }),
-  agentChatThreadParticipant: (
+  inboxThreadParticipant: (
     args: Omit<
-      CreateStandardObjectArgs<'agentChatThreadParticipant'>,
+      CreateStandardObjectArgs<'inboxThreadParticipant'>,
       'context' | 'objectName'
     >,
   ) =>
     createStandardObjectFlatMetadata({
       ...args,
-      objectName: 'agentChatThreadParticipant',
+      objectName: 'inboxThreadParticipant',
       context: {
         universalIdentifier:
-          STANDARD_OBJECTS.agentChatThreadParticipant.universalIdentifier,
-        nameSingular: 'agentChatThreadParticipant',
-        namePlural: 'agentChatThreadParticipants',
+          STANDARD_OBJECTS.inboxThreadParticipant.universalIdentifier,
+        nameSingular: 'inboxThreadParticipant',
+        namePlural: 'inboxThreadParticipants',
         labelSingular: i18nLabel(
           msg({
-            message: 'Chat thread participant',
+            message: 'Inbox thread participant',
             context: 'objectMetadata.labelSingular',
           }),
         ),
         labelPlural: i18nLabel(
           msg({
-            message: 'Chat thread participants',
+            message: 'Inbox thread participants',
             context: 'objectMetadata.labelPlural',
           }),
         ),
         description: i18nLabel(
           msg({
-            message: 'Read and inbox state of a member in a chat thread',
+            message: 'Read status and inbox state for a member of a thread',
             context: 'objectMetadata.description',
           }),
         ),
@@ -321,8 +306,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isUICreatable: false,
         // Each row is one member's private inbox state, readable through its
         // owner grant and written only through the chat resolvers
-        readability: MetadataReadability.PRIVATE,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_WRITTEN_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -366,8 +349,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -411,8 +392,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -454,8 +433,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         icon: 'IconFileImport',
         isSystem: true,
         isUICreatable: false,
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['targetNote'],
         labelIdentifierFieldMetadataName: 'name',
       },
       workspaceId,
@@ -539,7 +516,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isSystem: true,
         isAuditLogged: false,
         isUICreatable: false,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_WRITTEN_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -683,8 +659,139 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isSystem: true,
         isAuditLogged: false,
         isUICreatable: false,
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['calendarEvent'],
+        labelIdentifierFieldMetadataName: 'id',
+      },
+      workspaceId,
+      standardObjectMetadataRelatedEntityIds,
+      twentyStandardApplicationId,
+      now,
+    }),
+  call: ({
+    now,
+    workspaceId,
+    standardObjectMetadataRelatedEntityIds,
+    twentyStandardApplicationId,
+    dependencyFlatEntityMaps,
+  }: Omit<CreateStandardObjectArgs<'call'>, 'context' | 'objectName'>) =>
+    createStandardObjectFlatMetadata({
+      objectName: 'call',
+      dependencyFlatEntityMaps,
+      context: {
+        universalIdentifier: STANDARD_OBJECTS.call.universalIdentifier,
+        nameSingular: 'call',
+        namePlural: 'calls',
+        labelSingular: i18nLabel(
+          msg({
+            message: `Call`,
+            context: 'objectMetadata.labelSingular',
+          }),
+        ),
+        labelPlural: i18nLabel(
+          msg({
+            message: `Calls`,
+            context: 'objectMetadata.labelPlural',
+          }),
+        ),
+        description: i18nLabel(
+          msg({
+            message: `A phone call`,
+            context: 'objectMetadata.description',
+          }),
+        ),
+        icon: 'IconPhone',
+        isSystem: true,
+        isAuditLogged: false,
+        isUICreatable: false,
+        labelIdentifierFieldMetadataName: 'title',
+      },
+      workspaceId,
+      standardObjectMetadataRelatedEntityIds,
+      twentyStandardApplicationId,
+      now,
+    }),
+  callParticipant: ({
+    now,
+    workspaceId,
+    standardObjectMetadataRelatedEntityIds,
+    twentyStandardApplicationId,
+    dependencyFlatEntityMaps,
+  }: Omit<
+    CreateStandardObjectArgs<'callParticipant'>,
+    'context' | 'objectName'
+  >) =>
+    createStandardObjectFlatMetadata({
+      objectName: 'callParticipant',
+      dependencyFlatEntityMaps,
+      context: {
+        universalIdentifier:
+          STANDARD_OBJECTS.callParticipant.universalIdentifier,
+        nameSingular: 'callParticipant',
+        namePlural: 'callParticipants',
+        labelSingular: i18nLabel(
+          msg({
+            message: `Call participant`,
+            context: 'objectMetadata.labelSingular',
+          }),
+        ),
+        labelPlural: i18nLabel(
+          msg({
+            message: `Call participants`,
+            context: 'objectMetadata.labelPlural',
+          }),
+        ),
+        description: i18nLabel(
+          msg({
+            message: `Call participants`,
+            context: 'objectMetadata.description',
+          }),
+        ),
+        icon: 'IconPhone',
+        isSystem: true,
+        isAuditLogged: false,
+        isUICreatable: false,
+        labelIdentifierFieldMetadataName: 'handle',
+      },
+      workspaceId,
+      standardObjectMetadataRelatedEntityIds,
+      twentyStandardApplicationId,
+      now,
+    }),
+  callTarget: ({
+    now,
+    workspaceId,
+    standardObjectMetadataRelatedEntityIds,
+    twentyStandardApplicationId,
+    dependencyFlatEntityMaps,
+  }: Omit<CreateStandardObjectArgs<'callTarget'>, 'context' | 'objectName'>) =>
+    createStandardObjectFlatMetadata({
+      objectName: 'callTarget',
+      dependencyFlatEntityMaps,
+      context: {
+        universalIdentifier: STANDARD_OBJECTS.callTarget.universalIdentifier,
+        nameSingular: 'callTarget',
+        namePlural: 'callTargets',
+        labelSingular: i18nLabel(
+          msg({
+            message: `Call Target`,
+            context: 'objectMetadata.labelSingular',
+          }),
+        ),
+        labelPlural: i18nLabel(
+          msg({
+            message: `Call Targets`,
+            context: 'objectMetadata.labelPlural',
+          }),
+        ),
+        description: i18nLabel(
+          msg({
+            message: `A call target`,
+            context: 'objectMetadata.description',
+          }),
+        ),
+        icon: 'IconPhone',
+        isSystem: true,
+        isAuditLogged: false,
+        isUICreatable: false,
         labelIdentifierFieldMetadataName: 'id',
       },
       workspaceId,
@@ -977,7 +1084,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isSystem: true,
         isAuditLogged: false,
         isUICreatable: false,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_WRITTEN_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -1028,7 +1134,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isSystem: true,
         isAuditLogged: false,
         isUICreatable: false,
-        writability: MetadataWritability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_WRITTEN_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -1171,8 +1276,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isSystem: true,
         isAuditLogged: false,
         isUICreatable: false,
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['messageThread'],
         labelIdentifierFieldMetadataName: 'id',
       },
       workspaceId,
@@ -1240,8 +1343,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         icon: 'IconNotes',
         isSearchable: true,
         shortcut: 'N',
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['noteTargets'],
         labelIdentifierFieldMetadataName: 'title',
       },
       workspaceId,
@@ -1284,8 +1385,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         icon: 'IconCheckbox',
         isSystem: true,
         isUICreatable: false,
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['targetPerson'],
         labelIdentifierFieldMetadataName: 'id',
       },
       workspaceId,
@@ -1374,6 +1473,53 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
       twentyStandardApplicationId,
       now,
     }),
+  accessGroup: ({
+    now,
+    workspaceId,
+    standardObjectMetadataRelatedEntityIds,
+    twentyStandardApplicationId,
+    dependencyFlatEntityMaps,
+  }: Omit<CreateStandardObjectArgs<'accessGroup'>, 'context' | 'objectName'>) =>
+    createStandardObjectFlatMetadata({
+      objectName: 'accessGroup',
+      dependencyFlatEntityMaps,
+      context: {
+        universalIdentifier: STANDARD_OBJECTS.accessGroup.universalIdentifier,
+        nameSingular: 'accessGroup',
+        namePlural: 'accessGroups',
+        labelSingular: i18nLabel(
+          msg({
+            message: `Access group`,
+            context: 'objectMetadata.labelSingular',
+          }),
+        ),
+        labelPlural: i18nLabel(
+          msg({
+            message: `Access groups`,
+            context: 'objectMetadata.labelPlural',
+          }),
+        ),
+        description: i18nLabel(
+          msg({
+            message: `Members of a role who receive the same evaluated grant`,
+            context: 'objectMetadata.description',
+          }),
+        ),
+        icon: 'IconLock',
+        isSystem: true,
+        isSearchable: false,
+        isAuditLogged: false,
+        isUIEditable: false,
+        isUICreatable: false,
+        disabledObjectPermissionActions:
+          PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
+        labelIdentifierFieldMetadataName: 'id',
+      },
+      workspaceId,
+      standardObjectMetadataRelatedEntityIds,
+      twentyStandardApplicationId,
+      now,
+    }),
   recordShare: ({
     now,
     workspaceId,
@@ -1412,8 +1558,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        writability: MetadataWritability.SYSTEM,
-        readability: MetadataReadability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'id',
@@ -1461,8 +1605,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isAuditLogged: false,
         isUIEditable: false,
         isUICreatable: false,
-        writability: MetadataWritability.SYSTEM,
-        readability: MetadataReadability.SYSTEM,
         disabledObjectPermissionActions:
           PLATFORM_MANAGED_DISABLED_OBJECT_PERMISSION_ACTIONS,
         labelIdentifierFieldMetadataName: 'resolvedDestinationUrl',
@@ -1498,8 +1640,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         icon: 'IconCheckbox',
         isSearchable: true,
         shortcut: 'T',
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['taskTargets'],
         labelIdentifierFieldMetadataName: 'title',
       },
       workspaceId,
@@ -1542,8 +1682,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         icon: 'IconCheckbox',
         isSystem: true,
         isUICreatable: false,
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['targetPerson'],
         labelIdentifierFieldMetadataName: 'id',
       },
       workspaceId,
@@ -1591,92 +1729,7 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         isSystem: true,
         isAuditLogged: false,
         isUICreatable: false,
-        readability: MetadataReadability.INHERITED,
-        readabilityParentFieldMetadataNames: ['targetPerson'],
         labelIdentifierFieldMetadataName: 'linkedRecordCachedName',
-      },
-      workspaceId,
-      standardObjectMetadataRelatedEntityIds,
-      twentyStandardApplicationId,
-      now,
-    }),
-  workflow: ({
-    now,
-    workspaceId,
-    standardObjectMetadataRelatedEntityIds,
-    twentyStandardApplicationId,
-    dependencyFlatEntityMaps,
-  }: Omit<CreateStandardObjectArgs<'workflow'>, 'context' | 'objectName'>) =>
-    createStandardObjectFlatMetadata({
-      objectName: 'workflow',
-      dependencyFlatEntityMaps,
-      context: {
-        universalIdentifier: STANDARD_OBJECTS.workflow.universalIdentifier,
-        nameSingular: 'workflow',
-        openRecordIn: ObjectOpenRecordIn.RECORD_PAGE,
-        namePlural: 'workflows',
-        labelSingular: i18nLabel(
-          msg({ message: `Workflow`, context: 'objectMetadata.labelSingular' }),
-        ),
-        labelPlural: i18nLabel(
-          msg({ message: `Workflows`, context: 'objectMetadata.labelPlural' }),
-        ),
-        description: i18nLabel(
-          msg({ message: `A workflow`, context: 'objectMetadata.description' }),
-        ),
-        icon: 'IconSettingsAutomation',
-        isSearchable: true,
-        shortcut: 'W',
-        labelIdentifierFieldMetadataName: 'name',
-      },
-      workspaceId,
-      standardObjectMetadataRelatedEntityIds,
-      twentyStandardApplicationId,
-      now,
-    }),
-  workflowAutomatedTrigger: ({
-    now,
-    workspaceId,
-    standardObjectMetadataRelatedEntityIds,
-    twentyStandardApplicationId,
-    dependencyFlatEntityMaps,
-  }: Omit<
-    CreateStandardObjectArgs<'workflowAutomatedTrigger'>,
-    'context' | 'objectName'
-  >) =>
-    createStandardObjectFlatMetadata({
-      objectName: 'workflowAutomatedTrigger',
-      dependencyFlatEntityMaps,
-      context: {
-        universalIdentifier:
-          STANDARD_OBJECTS.workflowAutomatedTrigger.universalIdentifier,
-        nameSingular: 'workflowAutomatedTrigger',
-        namePlural: 'workflowAutomatedTriggers',
-        labelSingular: i18nLabel(
-          msg({
-            message: `Workflow Automated Trigger`,
-            context: 'objectMetadata.labelSingular',
-          }),
-        ),
-        labelPlural: i18nLabel(
-          msg({
-            message: `Workflow Automated Triggers`,
-            context: 'objectMetadata.labelPlural',
-          }),
-        ),
-        description: i18nLabel(
-          msg({
-            message: `A workflow automated trigger`,
-            context: 'objectMetadata.description',
-          }),
-        ),
-        icon: 'IconSettingsAutomation',
-        isSystem: true,
-        isUICreatable: false,
-        writability: MetadataWritability.SYSTEM,
-        disabledObjectPermissionActions:
-          PLATFORM_WRITTEN_DISABLED_OBJECT_PERMISSION_ACTIONS,
-        labelIdentifierFieldMetadataName: 'id',
       },
       workspaceId,
       standardObjectMetadataRelatedEntityIds,
@@ -1718,55 +1771,6 @@ export const STANDARD_FLAT_OBJECT_METADATA_BUILDERS_BY_OBJECT_NAME = {
         icon: 'IconHistoryToggle',
         isSystem: true,
         isAuditLogged: false,
-        isUICreatable: false,
-        // As private as its core workflow; WorkflowRunRecordShareService writes the grants
-        readability: MetadataReadability.PRIVATE,
-        labelIdentifierFieldMetadataName: 'name',
-      },
-      workspaceId,
-      standardObjectMetadataRelatedEntityIds,
-      twentyStandardApplicationId,
-      now,
-    }),
-  workflowVersion: ({
-    now,
-    workspaceId,
-    standardObjectMetadataRelatedEntityIds,
-    twentyStandardApplicationId,
-    dependencyFlatEntityMaps,
-  }: Omit<
-    CreateStandardObjectArgs<'workflowVersion'>,
-    'context' | 'objectName'
-  >) =>
-    createStandardObjectFlatMetadata({
-      objectName: 'workflowVersion',
-      dependencyFlatEntityMaps,
-      context: {
-        universalIdentifier:
-          STANDARD_OBJECTS.workflowVersion.universalIdentifier,
-        nameSingular: 'workflowVersion',
-        openRecordIn: ObjectOpenRecordIn.RECORD_PAGE,
-        namePlural: 'workflowVersions',
-        labelSingular: i18nLabel(
-          msg({
-            message: `Workflow Version`,
-            context: 'objectMetadata.labelSingular',
-          }),
-        ),
-        labelPlural: i18nLabel(
-          msg({
-            message: `Workflow Versions`,
-            context: 'objectMetadata.labelPlural',
-          }),
-        ),
-        description: i18nLabel(
-          msg({
-            message: `A workflow version`,
-            context: 'objectMetadata.description',
-          }),
-        ),
-        icon: 'IconVersions',
-        isSystem: true,
         isUICreatable: false,
         labelIdentifierFieldMetadataName: 'name',
       },

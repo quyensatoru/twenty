@@ -15,7 +15,7 @@ export const RecordListBody = () => {
   const { objectNameSingular } = useRecordIndexContextOrThrow();
 
   const { records, loading, error, hasNextPage, fetchMoreRecords } =
-    useRecordIndexTableQuery(objectNameSingular);
+    useRecordIndexTableQuery({ objectNameSingular });
 
   const isEmpty = !loading && !isDefined(error) && records.length === 0;
 

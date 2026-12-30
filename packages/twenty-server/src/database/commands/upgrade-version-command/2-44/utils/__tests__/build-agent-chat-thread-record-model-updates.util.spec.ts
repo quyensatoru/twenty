@@ -1,5 +1,4 @@
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
-import { MetadataWritability } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 import { buildAgentChatThreadRecordModelUpdates } from 'src/database/commands/upgrade-version-command/2-44/utils/build-agent-chat-thread-record-model-updates.util';
@@ -10,7 +9,7 @@ import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object
 import { computeTwentyStandardApplicationAllFlatEntityMaps } from 'src/engine/workspace-manager/twenty-standard-application/utils/twenty-standard-application-all-flat-entity-maps.constant';
 
 const NOW = '2026-09-29T12:00:00.000Z';
-const CHAT_FIELDS = STANDARD_OBJECTS.agentChatThread.fields;
+const CHAT_FIELDS = STANDARD_OBJECTS.inboxThread.fields;
 
 const { allFlatEntityMaps } = computeTwentyStandardApplicationAllFlatEntityMaps(
   {
@@ -33,10 +32,14 @@ const getStandard = <TEntity extends SyncableFlatEntity>(
   return entity;
 };
 
-const chatObject = getStandard<FlatObjectMetadata>(
-  allFlatEntityMaps.flatObjectMetadataMaps,
-  STANDARD_OBJECTS.agentChatThread.universalIdentifier,
-);
+const chatObject = {
+  ...getStandard<FlatObjectMetadata>(
+    allFlatEntityMaps.flatObjectMetadataMaps,
+    STANDARD_OBJECTS.inboxThread.universalIdentifier,
+  ),
+  labelSingular: 'Chat',
+  labelPlural: 'Chats',
+};
 const idField = getStandard<FlatFieldMetadata>(
   allFlatEntityMaps.flatFieldMetadataMaps,
   CHAT_FIELDS.id.universalIdentifier,
@@ -44,10 +47,6 @@ const idField = getStandard<FlatFieldMetadata>(
 const titleField = getStandard<FlatFieldMetadata>(
   allFlatEntityMaps.flatFieldMetadataMaps,
   CHAT_FIELDS.title.universalIdentifier,
-);
-const archivedAtField = getStandard<FlatFieldMetadata>(
-  allFlatEntityMaps.flatFieldMetadataMaps,
-  CHAT_FIELDS.archivedAt.universalIdentifier,
 );
 
 const buildMaps = ({
@@ -77,14 +76,10 @@ const previousChatObject: FlatObjectMetadata = {
   labelIdentifierFieldMetadataId: idField.id,
   labelIdentifierFieldMetadataUniversalIdentifier: idField.universalIdentifier,
 };
-const previousFields = [
-  idField,
-  { ...titleField, isUIEditable: false },
-  { ...archivedAtField, writability: MetadataWritability.OPEN },
-];
+const previousFields = [idField, { ...titleField, isUIEditable: false }];
 
 describe('buildAgentChatThreadRecordModelUpdates', () => {
-  it('names chats, identifies them by title and locks the archive column', () => {
+  it('names chats and identifies them by title', () => {
     const { objectToUpdate, fieldsToUpdate } =
       buildAgentChatThreadRecordModelUpdates({
         ...buildMaps({ object: previousChatObject, fields: previousFields }),
@@ -105,19 +100,15 @@ describe('buildAgentChatThreadRecordModelUpdates', () => {
         universalIdentifier: titleField.universalIdentifier,
         isUIEditable: true,
       }),
-      expect.objectContaining({
-        universalIdentifier: archivedAtField.universalIdentifier,
-        writability: MetadataWritability.SYSTEM,
-      }),
     ]);
   });
 
-  it('matches the standard definition once applied', () => {
+  it('skips a thread already using the 2.44 labels and title field', () => {
     expect(
       buildAgentChatThreadRecordModelUpdates({
         ...buildMaps({
           object: chatObject,
-          fields: [idField, titleField, archivedAtField],
+          fields: [idField, titleField],
         }),
         now: NOW,
         direction: 'up',
@@ -130,7 +121,7 @@ describe('buildAgentChatThreadRecordModelUpdates', () => {
       buildAgentChatThreadRecordModelUpdates({
         ...buildMaps({
           object: chatObject,
-          fields: [idField, titleField, archivedAtField],
+          fields: [idField, titleField],
         }),
         now: NOW,
         direction: 'down',
@@ -141,6 +132,6 @@ describe('buildAgentChatThreadRecordModelUpdates', () => {
       isUIEditable: false,
       labelIdentifierFieldMetadataId: idField.id,
     });
-    expect(fieldsToUpdate).toHaveLength(2);
+    expect(fieldsToUpdate).toHaveLength(1);
   });
 });

@@ -1,4 +1,4 @@
-import { STANDARD_ERROR_MESSAGE } from 'src/engine/api/common/common-query-runners/errors/standard-error-message.constant';
+import { STANDARD_ERROR_MESSAGE } from 'src/engine/constants/standard-error-message.constant';
 import {
   CommonQueryRunnerException,
   CommonQueryRunnerExceptionCode,
@@ -6,7 +6,7 @@ import {
 import {
   PermissionsException,
   PermissionsExceptionCode,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
+} from 'src/engine/permissions/permissions.exception';
 import {
   ChartDataException,
   ChartDataExceptionCode,
@@ -50,8 +50,8 @@ describe('wrapChartDataQueryError', () => {
 
   it('should not map a non-permission-denied PermissionsException to PERMISSION_DENIED', () => {
     const otherPermissionError = new PermissionsException(
-      'Method not allowed',
-      PermissionsExceptionCode.METHOD_NOT_ALLOWED,
+      'Default role not found',
+      PermissionsExceptionCode.DEFAULT_ROLE_NOT_FOUND,
     );
 
     const result = wrapChartDataQueryError(otherPermissionError, 'Bar chart');

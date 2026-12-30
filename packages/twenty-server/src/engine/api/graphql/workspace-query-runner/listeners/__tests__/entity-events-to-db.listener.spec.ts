@@ -1,106 +1,107 @@
-import { type ObjectRecordUpsertEvent } from 'twenty-shared/database-events';
-import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
+import { Test } from '@nestjs/testing';
 
 import { EntityEventsToDbListener } from 'src/engine/api/graphql/workspace-query-runner/listeners/entity-events-to-db.listener';
-import { type WorkspaceEventSinkService } from 'src/engine/core-modules/event-logs/ingest/workspace-event-sink.service';
-import { type MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
-import { CallAgentDatabaseEventTriggersJob } from 'src/engine/metadata-modules/ai/ai-agent-trigger/jobs/call-agent-database-event-triggers.job';
-import { createEmptyFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/constant/create-empty-flat-entity-maps.constant';
-import { addFlatEntityToFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/add-flat-entity-to-flat-entity-maps-or-throw.util';
-import { type ObjectRecordEventPublisher } from 'src/engine/subscriptions/object-record-event/object-record-event-publisher';
-import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
-import { type WorkspaceEventBatch } from 'src/engine/workspace-event-emitter/types/workspace-event-batch.type';
-import { type TimelineActivityRoutingPlanService } from 'src/modules/timeline/services/timeline-activity-routing-plan.service';
+import { WorkspaceEventSinkService } from 'src/engine/core-modules/event-logs/ingest/workspace-event-sink.service';
+import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { getQueueToken } from 'src/engine/core-modules/message-queue/utils/get-queue-token.util';
+import { DispatchRecordEventTriggersJob } from 'src/engine/core-modules/trigger/jobs/dispatch-record-event-triggers.job';
+import { TriggerRowsReadinessService } from 'src/engine/core-modules/trigger/services/trigger-rows-readiness.service';
+import { getFlatObjectMetadataMock } from 'src/engine/metadata-modules/flat-object-metadata/__mocks__/get-flat-object-metadata.mock';
+import { ObjectRecordEventPublisher } from 'src/engine/subscriptions/object-record-event/object-record-event-publisher';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { TimelineActivityRoutingPlanService } from 'src/modules/timeline/services/timeline-activity-routing-plan.service';
 
-const WORKSPACE_ID = 'workspace-id';
-
-const buildFlatAgentMaps = (eventName: string) =>
-  addFlatEntityToFlatEntityMapsOrThrow({
-    flatEntity: {
-      id: 'agent-id',
-      universalIdentifier: 'agent-id',
-      workspaceId: WORKSPACE_ID,
-      deletedAt: null,
-      triggers: [
-        {
-          id: '6f1b5a3e-3c3f-4f4a-9a43-0a7f5d6c2b11',
-          type: 'DATABASE_EVENT',
-          isActive: true,
-          instructions: null,
-          settings: { eventName },
-        },
-      ],
-    } as never,
-    flatEntityMaps: createEmptyFlatEntityMaps(),
-  });
-
-const UPSERT_BATCH_EVENT = {
-  name: 'company.upserted',
-  workspaceId: WORKSPACE_ID,
-  objectMetadata: { id: 'object-id', nameSingular: 'company' },
+const UPSERTED_BATCH = {
+  name: 'person.upserted',
+  workspaceId: 'workspace-id',
+  objectMetadata: getFlatObjectMetadataMock({
+    id: 'person-id',
+    universalIdentifier: 'person-universal-identifier',
+    nameSingular: 'person',
+  }),
   events: [],
-} as unknown as WorkspaceEventBatch<ObjectRecordUpsertEvent>;
-
-const buildListener = (triggerEventName: string) => {
-  const triggerQueueService = { add: jest.fn().mockResolvedValue(undefined) };
-  const otherQueueService = { add: jest.fn().mockResolvedValue(undefined) };
-  const flatAgentMaps = buildFlatAgentMaps(triggerEventName);
-
-  const listener = new EntityEventsToDbListener(
-    otherQueueService as unknown as MessageQueueService,
-    otherQueueService as unknown as MessageQueueService,
-    otherQueueService as unknown as MessageQueueService,
-    triggerQueueService as unknown as MessageQueueService,
-    { publish: jest.fn() } as unknown as ObjectRecordEventPublisher,
-    {} as TimelineActivityRoutingPlanService,
-    {
-      getOrRecompute: jest.fn().mockResolvedValue({ flatAgentMaps }),
-    } as unknown as WorkspaceCacheService,
-    { isEnabled: () => true } as unknown as WorkspaceEventSinkService,
-  );
-
-  return { listener, triggerQueueService, otherQueueService };
 };
 
+const buildFlatTrigger = (
+  target: { logicFunctionId: string } | { agentId: string },
+) => ({
+  type: 'DATABASE_EVENT',
+  settings: { objectMetadataId: 'person-id', action: 'upserted' },
+  isActive: true,
+  logicFunctionId: null,
+  agentId: null,
+  workflowId: null,
+  ...target,
+});
+
 describe('EntityEventsToDbListener', () => {
-  it('should dispatch upsert events to agents watching them', async () => {
-    const { listener, triggerQueueService, otherQueueService } =
-      buildListener('company.upserted');
+  const add = jest.fn();
+  const getOrRecompute = jest.fn();
+  let listener: EntityEventsToDbListener;
 
-    await listener.handleUpsert(UPSERT_BATCH_EVENT);
+  beforeEach(async () => {
+    jest.resetAllMocks();
 
-    expect(triggerQueueService.add).toHaveBeenCalledWith(
-      CallAgentDatabaseEventTriggersJob.name,
-      UPSERT_BATCH_EVENT,
-      { retryLimit: 3 },
-    );
-    expect(otherQueueService.add).not.toHaveBeenCalled();
+    const module = await Test.createTestingModule({
+      providers: [
+        EntityEventsToDbListener,
+        ...[
+          MessageQueue.entityEventsToDbQueue,
+          MessageQueue.eventLogQueue,
+          MessageQueue.webhookQueue,
+        ].map((queue) => ({ provide: getQueueToken(queue), useValue: {} })),
+        {
+          provide: getQueueToken(MessageQueue.triggerQueue),
+          useValue: { add },
+        },
+        { provide: ObjectRecordEventPublisher, useValue: {} },
+        { provide: TimelineActivityRoutingPlanService, useValue: {} },
+        { provide: WorkspaceCacheService, useValue: { getOrRecompute } },
+        { provide: WorkspaceEventSinkService, useValue: {} },
+        {
+          provide: TriggerRowsReadinessService,
+          useValue: {
+            findTargetTypesWithoutReadyTriggerRows: async () => [],
+          },
+        },
+      ],
+    }).compile();
+
+    listener = module.get(EntityEventsToDbListener);
   });
 
-  it('should not dispatch timeline activity upserts', async () => {
-    const { listener, triggerQueueService } = buildListener(
-      'timelineActivity.upserted',
-    );
+  const readDispatchedTargetTypes = () =>
+    add.mock.calls.map(([jobName, { targetTypes }]) => {
+      expect(jobName).toBe(DispatchRecordEventTriggersJob.name);
 
-    await listener.handleUpsert({
-      ...UPSERT_BATCH_EVENT,
-      name: 'timelineActivity.upserted',
-      objectMetadata: {
-        id: 'object-id',
-        nameSingular: 'timelineActivity',
-        universalIdentifier:
-          STANDARD_OBJECTS.timelineActivity.universalIdentifier,
+      return targetTypes;
+    });
+
+  it('should dispatch each listening target in its own job, so that one can be retried alone', async () => {
+    getOrRecompute.mockResolvedValue({
+      flatTriggerMaps: {
+        byUniversalIdentifier: {
+          'function-trigger': buildFlatTrigger({ logicFunctionId: 'function' }),
+          'agent-trigger': buildFlatTrigger({ agentId: 'agent' }),
+        },
       },
-    } as unknown as WorkspaceEventBatch<ObjectRecordUpsertEvent>);
+    });
 
-    expect(triggerQueueService.add).not.toHaveBeenCalled();
+    await listener.handleUpsert(UPSERTED_BATCH);
+
+    expect(readDispatchedTargetTypes()).toEqual([
+      ['LOGIC_FUNCTION'],
+      ['AGENT'],
+    ]);
   });
 
-  it('should not dispatch upsert events when no agent watches them', async () => {
-    const { listener, triggerQueueService } = buildListener('company.created');
+  it('should enqueue nothing when no trigger listens', async () => {
+    getOrRecompute.mockResolvedValue({
+      flatTriggerMaps: { byUniversalIdentifier: {} },
+    });
 
-    await listener.handleUpsert(UPSERT_BATCH_EVENT);
+    await listener.handleUpsert(UPSERTED_BATCH);
 
-    expect(triggerQueueService.add).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
   });
 });

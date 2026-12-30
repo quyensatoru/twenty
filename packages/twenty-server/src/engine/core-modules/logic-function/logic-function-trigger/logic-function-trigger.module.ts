@@ -7,16 +7,17 @@ import { WorkspaceDomainsModule } from 'src/engine/core-modules/domain/workspace
 import { EventLogEmitterModule } from 'src/engine/core-modules/event-logs/emit/event-log-emitter.module';
 import { ApplicationLifecycleHookJob } from 'src/engine/core-modules/logic-function/logic-function-trigger/jobs/application-lifecycle-hook.job';
 import { LogicFunctionTriggerJob } from 'src/engine/core-modules/logic-function/logic-function-trigger/jobs/logic-function-trigger.job';
+import { LogicFunctionFailedJobListener } from 'src/engine/core-modules/logic-function/logic-function-trigger/listeners/logic-function-failed-job.listener';
 import { LogicFunctionJobRunnerService } from 'src/engine/core-modules/logic-function/logic-function-trigger/logic-function-job-runner.service';
-import { CronTriggerCronCommand } from 'src/engine/core-modules/logic-function/logic-function-trigger/triggers/cron/cron-trigger.cron.command';
-import { CronTriggerCronJob } from 'src/engine/core-modules/logic-function/logic-function-trigger/triggers/cron/cron-trigger.cron.job';
-import { CallDatabaseEventTriggerJobsJob } from 'src/engine/core-modules/logic-function/logic-function-trigger/triggers/database-event/call-database-event-trigger-jobs.job';
+import { LogicFunctionTriggerTargetService } from 'src/engine/core-modules/logic-function/logic-function-trigger/logic-function-trigger-target.service';
 import { LogicFunctionTriggerService } from 'src/engine/core-modules/logic-function/logic-function-trigger/logic-function-trigger.service';
 import { RouteTriggerService } from 'src/engine/core-modules/logic-function/logic-function-trigger/triggers/route/route-trigger.service';
+import { TriggerRowsReadinessModule } from 'src/engine/core-modules/trigger/trigger-rows-readiness.module';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { LogicFunctionEntity } from 'src/engine/metadata-modules/logic-function/logic-function.entity';
-import { RecordShareModule } from 'src/engine/core-modules/record-share/record-share.module';
+import { PermissionsModule } from 'src/engine/permissions/permissions.module';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
+import { DatabaseEventTriggerConditionModule } from 'src/engine/workspace-event-emitter/database-event-trigger-condition.module';
 import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/provide-workspace-scoped-repository';
 
 @Module({
@@ -25,24 +26,25 @@ import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspac
     TokenModule,
     WorkspaceDomainsModule,
     WorkspaceCacheModule,
+    DatabaseEventTriggerConditionModule,
     CronModule,
     EventLogEmitterModule,
-    RecordShareModule,
+    PermissionsModule,
+    TriggerRowsReadinessModule,
   ],
   providers: [
     provideWorkspaceScopedRepository(LogicFunctionEntity),
     LogicFunctionTriggerJob,
     ApplicationLifecycleHookJob,
     LogicFunctionJobRunnerService,
-    CronTriggerCronJob,
-    CronTriggerCronCommand,
-    CallDatabaseEventTriggerJobsJob,
+    LogicFunctionFailedJobListener,
     LogicFunctionTriggerService,
+    LogicFunctionTriggerTargetService,
     RouteTriggerService,
   ],
   exports: [
-    CronTriggerCronCommand,
     LogicFunctionTriggerService,
+    LogicFunctionTriggerTargetService,
     RouteTriggerService,
   ],
 })

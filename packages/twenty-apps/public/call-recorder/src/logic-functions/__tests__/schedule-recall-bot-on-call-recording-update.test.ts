@@ -1,3 +1,4 @@
+import { STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS } from 'twenty-sdk/define';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import scheduleRecallBotOnCallRecordingUpdateLogicFunction, {
@@ -114,7 +115,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('RECALL_API_KEY', 'recall-api-key');
     vi.stubEnv('RECALL_REGION', 'us-west-2');
-    vi.stubEnv('CALL_RECORDER_USE_WORKSPACE_LOGO', 'false');
+    vi.stubEnv('CALL_RECORDER_STYLE', 'NONE');
     vi.stubEnv(
       'TWENTY_APP_ACCESS_TOKEN',
       buildAccessToken({ workspaceId: WORKSPACE_ID }),
@@ -154,14 +155,21 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
   it('declares the pending-transition fields on the trigger so the server drops other updates', () => {
     expect(
       scheduleRecallBotOnCallRecordingUpdateLogicFunction.config
-        .databaseEventTriggerSettings,
+        .eventTriggerSettings,
     ).toEqual({
-      eventName: 'callRecording.updated',
-      updatedFields: [
-        'recordingRequestStatus',
-        'status',
-        'externalBotId',
-        'calendarEventId',
+      on: 'recordEvent',
+      objectUniversalIdentifier:
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording.universalIdentifier,
+      action: 'updated',
+      watchedFieldUniversalIdentifiers: [
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording.fields
+          .recordingRequestStatus.universalIdentifier,
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording.fields.status
+          .universalIdentifier,
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording.fields.externalBotId
+          .universalIdentifier,
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording.fields.calendarEvent
+          .universalIdentifier,
       ],
     });
   });
@@ -203,7 +211,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
             externalBotId: '',
           },
         },
-      } as unknown as HandlerEvent),
+      }),
     );
 
     expect(result).toEqual({
@@ -228,7 +236,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
             externalBotId: { before: 'recall-bot-vanished', after: '' },
           },
         },
-      } as unknown as HandlerEvent),
+      }),
     );
 
     expect(result).toEqual({
@@ -259,7 +267,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
             'botScheduleAttemptedAt',
             'botScheduleIdempotencyKey',
           ],
-          before: {},
+          before: { id: 'call-recording-1' },
           after: {
             id: 'call-recording-1',
             status: 'SCHEDULED',
@@ -267,7 +275,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
             externalBotId: null,
           },
         },
-      } as unknown as HandlerEvent),
+      }),
     );
 
     expect(result).toEqual({
@@ -283,7 +291,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
       buildUpdateEvent({
         properties: {
           updatedFields: ['externalBotId'],
-          before: {},
+          before: { id: 'call-recording-1' },
           after: {
             id: 'call-recording-1',
             status: 'SCHEDULED',
@@ -291,7 +299,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
             externalBotId: 'recall-bot-1',
           },
         },
-      } as unknown as HandlerEvent),
+      }),
     );
 
     expect(result).toEqual({
@@ -352,7 +360,7 @@ describe('scheduleRecallBotOnCallRecordingUpdateHandler', () => {
             externalBotId: { before: null, after: 'recall-bot-1' },
           },
         },
-      } as unknown as HandlerEvent),
+      }),
     );
 
     expect(result).toEqual({

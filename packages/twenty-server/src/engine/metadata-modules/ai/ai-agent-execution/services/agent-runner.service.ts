@@ -1,69 +1,73 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { randomUUID } from 'node:crypto';
+
 import { isNonEmptyString } from '@sniptt/guards';
-import { generateId } from 'ai';
-import { type AgentRunSummary } from 'twenty-shared/ai';
+import { type AgentRunSummary, type ExtendedUIMessage } from 'twenty-shared/ai';
 import { type PendingWakeUpCondition } from 'twenty-shared/pending-wake-up';
-import { isDefined } from 'twenty-shared/utils';
+import {
+  assertIsDefinedOrThrow,
+  isDefined,
+  isNonEmptyArray,
+} from 'twenty-shared/utils';
 
 import { workspaceAuthContextStorage } from 'src/engine/core-modules/auth/storage/workspace-auth-context.storage';
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import { PendingWakeUpService } from 'src/engine/core-modules/pending-wake-up/services/pending-wake-up.service';
-import { CONTINUE_AGENT_RUN_JOB_NAME } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/continue-agent-run-job-name.constant';
+import { AGENT_RUN_CONVERSATION_BUSY } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-run-conversation-busy.constant';
+import { AGENT_RUN_OUT_OF_CREDITS_ERROR } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-run-out-of-credits-error.constant';
+import { AGENT_RUN_STOPPED_ERROR } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-run-stopped-error.constant';
 import { RUN_AGENT_JOB_NAME } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/run-agent-job-name.constant';
 import { AGENT_WAIT_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/constants/agent-wait-prompt.constant';
+import { findAwaitingPausingToolParts } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/utils/find-awaiting-pausing-tool-parts.util';
+import { type AgentRunDelegation } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/wait-tools/agent-run-delegation.type';
 import { createAgentWaitTools } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/wait-tools/create-agent-wait-tools.util';
 import { findAgentRunWait } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/wait-tools/find-agent-run-wait.util';
 import { AgentRunCallerHandlerRegistryService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-caller-handler-registry.service';
+import { AgentRunDelegationService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-delegation.service';
 import { AgentRunConversationService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-conversation.service';
+import { AgentRunJobScopeService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-job-scope.service';
+import { AgentRunPersonaService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-persona.service';
 import { AgentRunSuspensionService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-suspension.service';
 import { AgentRunTurnService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-turn.service';
-import { AgentTurnStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-turn-status.enum';
-import { addStepToAgentTurnUsage } from 'src/engine/metadata-modules/ai/ai-billing/utils/add-step-to-agent-turn-usage.util';
-import { type AgentRunCaller } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller.type';
 import { type AgentExecutionResult } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-execution-result.type';
-import { type AgentRunnerOutcome } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-runner-outcome.type';
-import { type AgentRunnerRunInput } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-runner-run-input.type';
-import { type AgentRunSuspension } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-suspension.type';
-import { type ContinueAgentRunJobData } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/continue-agent-run-job-data.type';
+import { type AgentRunCaller } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller.type';
 import { type AgentRunCallerHandler } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller-handler.type';
+import { type AgentRunCallerOutcome } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller-outcome.type';
+import { type AgentRunContinuationCompletion } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-continuation-completion.type';
+import { type AgentRunToolsetOverride } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-toolset-override.type';
+import { type AgentRunUsageOperationType } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-usage-operation-type.type';
+import { type AgentRunStream } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-stream.type';
+import { type AgentRunSuspension } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-suspension.type';
+import { type AgentRunnerOutcome } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-runner-outcome.type';
+import { type AgentRunnerResult } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-runner-result.type';
+import { type AgentRunnerRunInput } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-runner-run-input.type';
+import { type InRequestAgentRun } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/in-request-agent-run.type';
 import { type RunAgentJobData } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/run-agent-job-data.type';
+import { buildAgentRunFailedOutcome } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-agent-run-failed-outcome.util';
 import { buildAgentRunSummary } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-agent-run-summary.util';
 import { sumAgentRunSummaries } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/sum-agent-run-summaries.util';
-import { AgentEntity } from 'src/engine/metadata-modules/ai/ai-agent/entities/agent.entity';
-import { resolveEffectiveAgent } from 'src/engine/metadata-modules/flat-agent/utils/resolve-effective-agent.util';
-import { AgentChatEventPublisherService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-event-publisher.service';
+import { InboxEventPublisherService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-event-publisher.service';
+import { InboxThreadRecordEventService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread-record-event.service';
 import {
-  type AgentChatStreamClaim,
-  AgentChatStreamRecoveryService,
-} from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-stream-recovery.service';
-import { AgentChatWaitingRunService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-waiting-run.service';
-import { AgentTurnStreamService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-turn-stream.service';
-import { mapErrorToStreamError } from 'src/engine/metadata-modules/ai/ai-history/utils/map-error-to-stream-error.util';
+  type AgentTurnStreamResult,
+  AgentTurnStreamService,
+} from 'src/engine/metadata-modules/ai/ai-chat/services/agent-turn-stream.service';
+import { AGENT_TURN_INTERRUPTED_ERROR } from 'src/engine/metadata-modules/ai/ai-history/constants/agent-turn-interrupted-error.constant';
+import { AgentTurnStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-turn-status.enum';
 import { AgentConversationReaderService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-conversation-reader.service';
+import { AgentConversationWriterService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-conversation-writer.service';
+import { AgentTurnRecorderService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-turn-recorder.service';
+import { addStepToAgentTurnUsage } from 'src/engine/metadata-modules/ai/ai-billing/utils/add-step-to-agent-turn-usage.util';
 import { withDedicatedAiTrace } from 'src/engine/metadata-modules/ai/ai-models/utils/with-dedicated-ai-trace.util';
-import {
-  AiException,
-  AiExceptionCode,
-} from 'src/engine/metadata-modules/ai/ai.exception';
-import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
-import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 
 const AGENT_RUN_MAX_CONTINUATIONS = 50;
 
-const CONVERSATION_BUSY = Symbol('conversation-busy');
-
-type AgentRunStream = {
-  claim: AgentChatStreamClaim;
-  abortSignal: AbortSignal;
-};
-
-type AgentRunnerResult = {
-  outcome: AgentRunnerOutcome;
-  // the run so far, across every segment of a continued run
-  summary: AgentRunSummary;
+type OpenedAgentRunTurn = {
+  turnId: string;
+  priorMessages: ExtendedUIMessage[];
 };
 
 @Injectable()
@@ -73,481 +77,330 @@ export class AgentRunnerService {
   constructor(
     private readonly agentRunTurnService: AgentRunTurnService,
     private readonly agentRunConversationService: AgentRunConversationService,
+    private readonly agentRunDelegationService: AgentRunDelegationService,
     private readonly conversationReaderService: AgentConversationReaderService,
+    private readonly conversationWriterService: AgentConversationWriterService,
     private readonly agentRunSuspensionService: AgentRunSuspensionService,
     private readonly callerHandlerRegistry: AgentRunCallerHandlerRegistryService,
     private readonly pendingWakeUpService: PendingWakeUpService,
     private readonly turnStreamService: AgentTurnStreamService,
-    private readonly streamRecoveryService: AgentChatStreamRecoveryService,
-    private readonly eventPublisherService: AgentChatEventPublisherService,
-    private readonly waitingRunService: AgentChatWaitingRunService,
+    private readonly eventPublisherService: InboxEventPublisherService,
+    private readonly agentRunJobScopeService: AgentRunJobScopeService,
     @InjectMessageQueue(MessageQueue.aiQueue)
     private readonly messageQueueService: MessageQueueService,
-    @InjectWorkspaceScopedRepository(AgentEntity)
-    private readonly agentRepository: WorkspaceScopedRepository<AgentEntity>,
+    private readonly agentRunPersonaService: AgentRunPersonaService,
+    private readonly turnRecorderService: AgentTurnRecorderService,
+    private readonly threadRecordEventService: InboxThreadRecordEventService,
   ) {}
 
   async start(input: RunAgentJobData): Promise<void> {
     await this.messageQueueService.add<RunAgentJobData>(
       RUN_AGENT_JOB_NAME,
-      input,
+      { ...input, turnId: input.turnId ?? randomUUID() },
+      await this.agentRunJobScopeService.resolve({
+        workspaceId: input.workspaceId,
+        spec: input.spec,
+      }),
+    );
+  }
+
+  // a failure after the turn is recorded comes back as the outcome, so the caller still gets the run id
+  async runInRequest({
+    streamChannelId,
+    abortSignal,
+    toolsetOverride,
+    usageOperationType,
+    ...input
+  }: Omit<AgentRunnerRunInput, 'conversation' | 'caller' | 'persona'> & {
+    streamChannelId?: string;
+    abortSignal?: AbortSignal;
+    toolsetOverride?: AgentRunToolsetOverride;
+    usageOperationType?: AgentRunUsageOperationType;
+  }): Promise<InRequestAgentRun> {
+    const persona = await this.agentRunPersonaService.resolveOrThrow({
+      workspaceId: input.workspaceId,
+      spec: input.spec,
+    });
+    const runInput: AgentRunnerRunInput = {
+      ...input,
+      conversation: null,
+      caller: null,
+      persona,
+    };
+
+    return workspaceAuthContextStorage.run(
+      input.executionContext.authContext,
+      async () => {
+        const openedTurn = await this.openTurn({
+          input: runInput,
+          suspension: null,
+        });
+        const { turnId } = openedTurn;
+        const outcome = await this.runTurn({
+          input: runInput,
+          suspension: null,
+          stream: null,
+          streamChannelId,
+          abortSignal,
+          toolsetOverride,
+          usageOperationType,
+          openedTurn,
+        }).then(
+          (result): AgentRunnerOutcome => result.outcome,
+          (error: unknown): AgentRunnerOutcome => {
+            this.logger.error(
+              `Agent run ${turnId} of workspace ${input.workspaceId} failed`,
+              error instanceof Error ? error.stack : error,
+            );
+
+            return buildAgentRunFailedOutcome(error);
+          },
+        );
+
+        return {
+          runId: turnId,
+          outcome,
+          usage: await this.turnRecorderService.findUsageOrThrow({
+            workspaceId: input.workspaceId,
+            turnId,
+          }),
+        };
+      },
     );
   }
 
   async runStarted(jobData: RunAgentJobData): Promise<void> {
-    const { workspaceId, conversation, caller, parkId } = jobData;
-
-    if (
-      !(await this.waitingRunService.shouldRunLegacyParkedCopy({
-        threadId: conversation.threadId,
-        parkId,
-      }))
-    ) {
-      return;
-    }
+    const { workspaceId, conversation, caller } = jobData;
+    const threadId = conversation?.threadId ?? null;
 
     const handler = this.callerHandlerRegistry.getHandlerOrThrow(caller.type);
 
     // a caller that stopped waiting while the run was queued, such as a stopped workflow, must not have it act
     if ((await handler.getWaitingState({ workspaceId, caller })) === 'GONE') {
-      await this.agentRunSuspensionService.deliverOutcome({
+      await this.deliverFailure({
         workspaceId,
         caller,
-        threadId: conversation.threadId,
+        threadId,
         outcome: {
           status: 'FAILED',
           error: 'The caller stopped waiting before the run started',
         },
-        summary: null,
       });
 
       return;
     }
 
-    const result = await this.runClaimedOrDeliverFailure({ jobData, handler });
+    const result = await this.runOrDeliverFailure({ jobData, handler });
 
     if (!isDefined(result)) {
       return;
     }
 
-    if (result === CONVERSATION_BUSY) {
-      await this.waitingRunService.wait({
-        workspaceId,
-        threadId: conversation.threadId,
-        run: {
-          jobName: RUN_AGENT_JOB_NAME,
-          jobData: { ...jobData, parkId: undefined },
-        },
-      });
-
-      return;
-    }
-
-    if (result.outcome.status === 'SUSPENDED') {
-      await this.showSuspension({
+    if (
+      result !== AGENT_RUN_CONVERSATION_BUSY &&
+      result.outcome.status !== 'SUSPENDED'
+    ) {
+      await this.agentRunSuspensionService.deliverOutcome({
         workspaceId,
         caller,
-        threadId: conversation.threadId,
+        threadId,
+        outcome: result.outcome,
         summary: result.summary,
       });
 
       return;
     }
 
-    await this.agentRunSuspensionService.deliverOutcome({
+    // only a run holding a conversation finds it busy or pauses in it
+    if (!isDefined(threadId)) {
+      return;
+    }
+
+    if (result === AGENT_RUN_CONVERSATION_BUSY) {
+      await this.agentRunConversationService.waitForThread({
+        workspaceId,
+        threadId,
+        jobName: RUN_AGENT_JOB_NAME,
+        jobData,
+        spec: jobData.spec,
+      });
+
+      return;
+    }
+
+    await this.agentRunSuspensionService.showSuspension({
       workspaceId,
       caller,
-      threadId: conversation.threadId,
-      outcome: result.outcome,
+      threadId,
       summary: result.summary,
     });
   }
 
   // a run that fails before it settles is delivered as failed here, so null means nothing is left to do
-  private async runClaimedOrDeliverFailure({
-    jobData: { workspaceId, conversation, caller, spec, prompt },
+  private async runOrDeliverFailure({
+    jobData: { workspaceId, conversation, turnId, caller, spec, prompt },
     handler,
   }: {
     jobData: RunAgentJobData;
     handler: AgentRunCallerHandler;
-  }): Promise<AgentRunnerResult | typeof CONVERSATION_BUSY | null> {
+  }): Promise<AgentRunnerResult | typeof AGENT_RUN_CONVERSATION_BUSY | null> {
     try {
-      const [executionContext, agent] = await Promise.all([
+      const [executionContext, persona] = await Promise.all([
         handler.buildExecutionContext({ workspaceId, caller }),
-        this.findAgentOrThrow({ workspaceId, agentId: spec.agentId }),
+        this.agentRunPersonaService.resolveOrThrow({ workspaceId, spec }),
       ]);
+      const run = async (
+        stream: AgentRunStream | null,
+      ): Promise<AgentRunnerResult | null> => {
+        const retriedTurn = isDefined(turnId)
+          ? await this.turnRecorderService.findTurn({ workspaceId, turnId })
+          : null;
 
-      return await this.withClaimedConversation({
-        workspaceId,
-        threadId: conversation.threadId,
-        title: spec.title,
-        work: (stream) =>
-          workspaceAuthContextStorage.run(executionContext.authContext, () =>
-            this.runTurn({
-              input: {
-                workspaceId,
-                conversation,
-                caller,
-                spec,
-                agent,
-                prompt,
-                executionContext,
+        // a stalled job's retry must not act twice; a waiting run goes on through its wake-up
+        if (isDefined(retriedTurn)) {
+          if (retriedTurn.status === AgentTurnStatus.RUNNING) {
+            await this.turnRecorderService.finish({
+              workspaceId,
+              turnId: retriedTurn.id,
+              status: AgentTurnStatus.FAILED,
+              error: AGENT_TURN_INTERRUPTED_ERROR,
+            });
+          }
+
+          if (retriedTurn.status !== AgentTurnStatus.WAITING_FOR_INPUT) {
+            await this.deliverFailure({
+              workspaceId,
+              caller,
+              threadId: conversation?.threadId ?? null,
+              outcome: {
+                status: 'FAILED',
+                error: AGENT_TURN_INTERRUPTED_ERROR.message,
               },
-              suspension: null,
-              stream,
-            }),
-          ),
-      });
-    } catch (error) {
-      this.logger.error(
-        `Agent run in thread ${conversation.threadId} of workspace ${workspaceId} failed`,
-        error instanceof Error ? error.stack : error,
-      );
+            });
+          }
 
-      await this.agentRunSuspensionService.deliverOutcome({
-        workspaceId,
-        caller,
-        threadId: conversation.threadId,
-        outcome: {
-          status: 'FAILED',
-          error: error instanceof Error ? error.message : String(error),
-        },
-        summary: null,
-      });
-
-      return null;
-    }
-  }
-
-  // Picks a suspended run up where it paused once its wake-up resolved, holding its conversation.
-  // The wake-up is removed only once the run went on and its caller has the outcome, so a job that
-  // died or failed midway finds it again, and a pause the run made again replaced it with another
-  // id, so each pause goes on once
-  async continue(jobData: ContinueAgentRunJobData): Promise<void> {
-    const { workspaceId, threadId, wakeUpId, outcome, parkId } = jobData;
-
-    if (
-      !(await this.waitingRunService.shouldRunLegacyParkedCopy({
-        threadId,
-        parkId,
-      }))
-    ) {
-      return;
-    }
-
-    const wakeUp = await this.pendingWakeUpService.find({
-      workspaceId,
-      wakeUpId,
-    });
-
-    if (!isDefined(wakeUp)) {
-      return;
-    }
-
-    const suspension = wakeUp.payload as AgentRunSuspension;
-
-    const continued = await this.withClaimedConversation({
-      workspaceId,
-      threadId,
-      title: suspension.runSpec.title,
-      work: async (stream) => {
-        // a duplicate job waited for the conversation while the first one went on and claimed the wake-up
-        if (
-          !isDefined(
-            await this.pendingWakeUpService.find({ workspaceId, wakeUpId }),
-          )
-        ) {
           return null;
         }
 
-        const result = await this.continueSuspendedRun({
+        const input: AgentRunnerRunInput = {
           workspaceId,
-          threadId,
-          suspension,
-          isAwaitingAnswer: wakeUp.condition.type === 'ANSWER',
-          outcome,
-          stream,
-        });
+          conversation,
+          turnId,
+          caller,
+          spec,
+          persona,
+          prompt,
+          executionContext,
+        };
 
-        await this.pendingWakeUpService.claim({ workspaceId, wakeUpId });
+        return workspaceAuthContextStorage.run(
+          executionContext.authContext,
+          async () =>
+            this.runTurn({
+              input,
+              suspension: null,
+              stream,
+              openedTurn: await this.openTurn({ input, suspension: null }),
+            }),
+        );
+      };
 
-        return result;
-      },
-    });
-
-    if (continued === CONVERSATION_BUSY) {
-      await this.waitingRunService.wait({
-        workspaceId,
-        threadId,
-        run: {
-          jobName: CONTINUE_AGENT_RUN_JOB_NAME,
-          jobData: { ...jobData, parkId: undefined },
-        },
-      });
-
-      return;
-    }
-
-    if (continued?.outcome.status === 'SUSPENDED') {
-      await this.showSuspension({
-        workspaceId,
-        caller: suspension.caller,
-        threadId,
-        summary: continued.summary,
-      });
-    }
-  }
-
-  // shown once the run let go of its conversation, so a caller that sees it waiting can answer it
-  private async showSuspension({
-    workspaceId,
-    caller,
-    threadId,
-    summary,
-  }: {
-    workspaceId: string;
-    caller: AgentRunCaller;
-    threadId: string;
-    summary: AgentRunSummary;
-  }): Promise<void> {
-    await this.tryRecording(
-      `show the caller of thread ${threadId} where its run waits`,
-      async () =>
-        this.callerHandlerRegistry
-          .getHandlerOrThrow(caller.type)
-          .onSuspended?.({ workspaceId, caller, threadId, summary }),
-    );
-  }
-
-  private async withClaimedConversation<TResult>({
-    workspaceId,
-    threadId,
-    title,
-    work,
-  }: {
-    workspaceId: string;
-    threadId: string;
-    title: string;
-    work: (stream: AgentRunStream) => Promise<TResult>;
-  }): Promise<TResult | typeof CONVERSATION_BUSY> {
-    const streamId = generateId();
-    const isClaimed = await this.agentRunConversationService.claimThread({
-      workspaceId,
-      threadId,
-      title,
-      streamId,
-    });
-
-    if (!isClaimed) {
-      return CONVERSATION_BUSY;
-    }
-
-    const claim = { workspaceId, threadId, streamId };
-
-    return this.turnStreamService.runClaimed({
-      claim,
-      work: (abortSignal) => work({ claim, abortSignal }),
-    });
-  }
-
-  private async continueSuspendedRun({
-    workspaceId,
-    threadId,
-    suspension,
-    isAwaitingAnswer,
-    outcome,
-    stream,
-  }: Omit<ContinueAgentRunJobData, 'wakeUpId'> & {
-    suspension: AgentRunSuspension;
-    isAwaitingAnswer: boolean;
-    stream: AgentRunStream;
-  }): Promise<AgentRunnerResult | null> {
-    const { caller, runSpec } = suspension;
-    const handler = this.callerHandlerRegistry.getHandlerOrThrow(caller.type);
-
-    let result: AgentRunnerResult;
-
-    // a run that cannot go on is settled rather than left paused
-    try {
-      if ((await handler.getWaitingState({ workspaceId, caller })) === 'GONE') {
-        await this.agentRunSuspensionService.closeAwaitedCalls({
-          workspaceId,
-          threadId,
-          isAwaitingAnswer,
-          streamId: stream.claim.streamId,
-        });
-
-        return null;
-      }
-
-      if (outcome.type === 'ANSWERED' && 'error' in outcome.answer) {
-        throw new Error(outcome.answer.error);
-      }
-
-      // a wait the run called alongside a question is over once the question is answered
-      await this.agentRunSuspensionService.recordWaitOutcome({
-        workspaceId,
-        threadId,
-        outcome: outcome.type === 'ANSWERED' ? { type: 'CANCELLED' } : outcome,
-      });
-
-      if (outcome.type === 'MESSAGE_RECEIVED' && isAwaitingAnswer) {
-        // a member who writes instead of answering moves on from the question, as in chat
-        await this.agentRunSuspensionService.closePendingQuestion({
-          workspaceId,
-          threadId,
-          streamId: stream.claim.streamId,
-          turnStatus: AgentTurnStatus.COMPLETED,
-        });
-      }
-
-      const [agent, executionContext] = await Promise.all([
-        this.findAgentOrThrow({ workspaceId, agentId: runSpec.agentId }),
-        handler.buildExecutionContext({ workspaceId, caller }),
-      ]);
-
-      result = await workspaceAuthContextStorage.run(
-        executionContext.authContext,
-        () =>
-          this.runTurn({
-            input: {
-              workspaceId,
-              conversation: { threadId, isCreated: false },
-              caller,
-              spec: runSpec,
-              agent,
-              prompt: null,
-              executionContext,
-            },
-            suspension,
-            stream,
-          }),
-      );
+      return isDefined(conversation)
+        ? await this.agentRunConversationService.runClaimed({
+            workspaceId,
+            threadId: conversation.threadId,
+            title: spec.title,
+            work: run,
+          })
+        : await run(null);
     } catch (error) {
-      await this.agentRunSuspensionService.settle({
+      this.logger.error(
+        `Agent run in thread ${conversation?.threadId ?? 'none'} of workspace ${workspaceId} failed`,
+        error instanceof Error ? error.stack : error,
+      );
+
+      await this.deliverFailure({
         workspaceId,
-        threadId,
-        suspension,
-        outcome: {
-          status: 'FAILED',
-          error: error instanceof Error ? error.message : String(error),
-        },
-        isAwaitingAnswer,
-        streamId: stream.claim.streamId,
-      });
-      // handled here instead of thrown, so the interrupted turn is failed here as a thrown error would be
-      await this.streamRecoveryService.release({
-        ...stream.claim,
-        turnError: mapErrorToStreamError(error),
-        shouldFlush: true,
+        caller,
+        threadId: conversation?.threadId ?? null,
+        outcome: buildAgentRunFailedOutcome(error),
       });
 
       return null;
     }
-
-    if (result.outcome.status !== 'SUSPENDED') {
-      await this.agentRunSuspensionService.settle({
-        workspaceId,
-        threadId,
-        suspension,
-        outcome: result.outcome,
-        summary: result.summary,
-        streamId: stream.claim.streamId,
-      });
-    }
-
-    return result;
   }
 
-  private async runTurn({
+  async runTurn({
     input,
     suspension,
-    stream: { claim, abortSignal },
+    stream,
+    streamChannelId,
+    // a claimed run is stopped through its thread; an unclaimed one only by the signal its caller passes
+    abortSignal = stream?.abortSignal,
+    toolsetOverride,
+    usageOperationType,
+    continuationWakeUpId,
+    openedTurn: { turnId, priorMessages },
   }: {
     input: AgentRunnerRunInput;
-    // what a continued run resumes from
     suspension: AgentRunSuspension | null;
-    stream: AgentRunStream;
+    stream: AgentRunStream | null;
+    streamChannelId?: string;
+    abortSignal?: AbortSignal;
+    toolsetOverride?: AgentRunToolsetOverride;
+    usageOperationType?: AgentRunUsageOperationType;
+    continuationWakeUpId?: string;
+    openedTurn: OpenedAgentRunTurn;
   }): Promise<AgentRunnerResult> {
-    const {
-      workspaceId,
-      conversation: { threadId, isCreated },
-      spec,
-      agent,
-      prompt,
-      executionContext,
-    } = input;
+    const { workspaceId, spec, persona, prompt, executionContext } = input;
+    const canPause = isDefined(stream);
 
-    if (!isCreated && !isDefined(suspension)) {
-      await this.agentRunSuspensionService.assertConversationNotSuspended({
-        workspaceId,
-        threadId,
-      });
-    }
-
-    const { turnId, promptMessageIds, hasTakenQueuedMessages } =
-      await this.agentRunConversationService.openTurn({
-        workspaceId,
-        threadId,
-        agentId: agent.id,
-        senderUserWorkspaceId: prompt?.senderUserWorkspaceId ?? null,
-        senderApplicationId: prompt?.senderApplicationId ?? null,
-        createdBy: executionContext.turnCreatedBy,
-        messages: prompt?.messages ?? [],
-      });
-
-    if (hasTakenQueuedMessages) {
-      await this.eventPublisherService.publish({
-        workspaceId,
-        threadId,
-        event: { type: 'queue-updated' },
-      });
-    }
-
-    // read once the turn is open, so it holds the messages the turn took, while its prompt goes to the model as is
-    const conversationMessages =
-      await this.conversationReaderService.loadMessages({
-        workspaceId,
-        threadId,
-        actor: executionContext.conversationActor,
-      });
-    const priorMessages = conversationMessages.filter(
-      ({ id }) => !promptMessageIds.includes(id),
-    );
-
+    const isAssistant = persona.type === 'assistant';
     const startedAtMs = Date.now();
     const turnInput = {
-      agent,
+      persona,
+      turnId,
+      streamId: stream?.claim.streamId,
       messages: prompt?.messages ?? [],
       priorMessages,
       // every run here goes on in the background, unlike a chat, so it can wait. The wait tools are
       // the engine's, so it explains them; the caller's own instructions come last
       baseSystemPrompt: [
         spec.baseSystemPrompt,
-        AGENT_WAIT_PROMPT,
+        ...(canPause ? [AGENT_WAIT_PROMPT] : []),
         ...(isNonEmptyString(spec.instructions) ? [spec.instructions] : []),
       ].join('\n\n'),
-      pausingTools: createAgentWaitTools(),
-      canAskHumans: spec.capabilities.canAskHumans,
-      responseFormat: spec.responseFormat ?? agent.responseFormat,
+      pausingTools: canPause
+        ? createAgentWaitTools({ delegation: await this.findDelegation(input) })
+        : {},
+      canAskHumans: canPause && spec.capabilities.canAskHumans,
+      responseFormat:
+        spec.responseFormat ?? persona.responseFormat ?? undefined,
       workspaceId,
+      threadId: input.conversation?.threadId,
       executionContext,
-      additionalExcludedToolNames: spec.additionalExcludedToolNames,
       toolLoadingStrategy: spec.toolLoadingStrategy,
+      toolsetOverride,
+      usageOperationType,
       abortSignal,
     };
 
     // the toolset and prompt come from the spec alone, so a continued run gets those it paused with
     const {
       streamed,
-      completion: { execution, wait },
+      completion: { execution, wait, isAborted, continuationCompletion },
       finish,
     } = await withDedicatedAiTrace(() =>
       this.turnStreamService.streamTurn({
-        claim,
+        workspaceId,
+        claim: stream?.claim ?? null,
+        streamChannelId,
         turnId,
+        agentId: persona.agentId,
+        isBuiltInAssistant: isAssistant,
         abortSignal,
-        startTurn: () => this.agentRunTurnService.startTurn(turnInput),
+        startTurn: (writer) =>
+          this.agentRunTurnService.startTurn({ ...turnInput, writer }),
         completeTurn: async (streamed) => {
           if (isDefined(streamed.streamError)) {
             throw streamed.streamError;
@@ -562,10 +415,26 @@ export class AgentRunnerService {
                 execution.steps[execution.steps.length - 1]?.toolResults ?? [],
               )
             : undefined;
+          // a stop can land after the stream ended; read once so the turn and its caller agree
+          const isAborted = streamed.isAborted || abortSignal?.aborted === true;
+          const continuationCompletion =
+            await this.recordContinuationCompletion({
+              workspaceId,
+              wakeUpId: continuationWakeUpId,
+              suspension,
+              turnId,
+              execution,
+              startedAtMs,
+              streamed,
+              waitCondition: wait?.condition ?? null,
+              isAborted,
+            });
 
           return {
             execution,
             wait,
+            isAborted,
+            continuationCompletion,
             modelId: execution.modelId,
             stopReason: execution.stopReason,
             isWaiting: isDefined(wait),
@@ -582,58 +451,284 @@ export class AgentRunnerService {
             ),
           };
         },
-        isBackgroundRun: true,
+        // the assistant's reply is the member's to read, where another run's result goes to its caller
+        isBackgroundRun: !isAssistant,
       }),
     );
 
-    const summary = sumAgentRunSummaries({
-      previousSummary: suspension?.summary ?? null,
-      nextSummary: buildAgentRunSummary({
-        execution,
-        durationMs: Date.now() - startedAtMs,
-      }),
+    await this.tryRecording(`finish turn ${turnId} for its builder`, async () =>
+      streamed.started.onFinished?.({ streamed, finish }),
+    );
+
+    const threadBefore = finish?.threadBefore;
+
+    if (
+      finish?.isAwaitingAnswer === true &&
+      !finish.isSuperseded &&
+      isDefined(threadBefore)
+    ) {
+      await this.tryRecording(
+        `emit the update of thread ${threadBefore.id}`,
+        () =>
+          this.threadRecordEventService.emitThreadUpdated({
+            workspaceId,
+            threadBefore,
+          }),
+      );
+    }
+
+    const summary =
+      continuationCompletion?.summary ??
+      sumAgentRunSummaries({
+        previousSummary: suspension?.summary ?? null,
+        nextSummary: buildAgentRunSummary({
+          execution,
+          durationMs: Date.now() - startedAtMs,
+        }),
+      });
+    // a pause needs its conversation, which a turn that was taken over or lost its thread no longer has
+    const hasLostConversation =
+      execution.isPaused && finish?.isSuperseded === true;
+
+    if (isAborted || hasLostConversation) {
+      return {
+        summary,
+        outcome: { status: 'FAILED', error: AGENT_RUN_STOPPED_ERROR },
+        continuationCompletion,
+        turnOutcome: finish?.outcome,
+      };
+    }
+
+    const outcome = await this.settleTurn({
+      input,
+      execution,
+      wait,
+      isAwaitingAnswer: finish?.isAwaitingAnswer ?? false,
+      summary,
+      suspension,
+      stream,
     });
 
     return {
       summary,
-      // a stop can also land while the structured output is asked for, after the stream ended
-      outcome:
-        streamed.isAborted || abortSignal.aborted
-          ? { status: 'FAILED', error: 'The run was stopped' }
-          : await this.settleTurn({
-              input,
-              execution,
-              wait,
-              isAwaitingAnswer: finish?.isAwaitingAnswer ?? false,
-              summary,
-              suspension,
-              streamId: claim.streamId,
-            }),
+      outcome,
+      continuationCompletion,
+      turnOutcome: finish?.outcome,
     };
   }
 
-  private async settleTurn({
-    input: { workspaceId, conversation, caller, spec },
+  private async findDelegation({
+    workspaceId,
+    conversation,
+    caller,
+    spec,
+    persona,
+    executionContext,
+  }: Pick<
+    AgentRunnerRunInput,
+    | 'workspaceId'
+    | 'conversation'
+    | 'caller'
+    | 'spec'
+    | 'persona'
+    | 'executionContext'
+  >): Promise<AgentRunDelegation | undefined> {
+    if (
+      spec.capabilities.canDelegate !== true ||
+      !isDefined(conversation) ||
+      !isDefined(caller)
+    ) {
+      return undefined;
+    }
+
+    return this.agentRunDelegationService.findDelegation({
+      workspaceId,
+      parent: {
+        threadId: conversation.threadId,
+        caller,
+        persona,
+        executionContext,
+      },
+      startRun: (run) => this.start(run),
+    });
+  }
+
+  private async recordContinuationCompletion({
+    workspaceId,
+    wakeUpId,
+    suspension,
+    turnId,
+    execution,
+    startedAtMs,
+    streamed,
+    waitCondition,
+    isAborted,
+  }: {
+    workspaceId: string;
+    wakeUpId?: string;
+    suspension: AgentRunSuspension | null;
+    turnId: string;
+    execution: AgentExecutionResult;
+    startedAtMs: number;
+    streamed: Pick<AgentTurnStreamResult, 'assistantMessageId' | 'replyParts'>;
+    waitCondition: PendingWakeUpCondition | null;
+    isAborted: boolean;
+  }): Promise<AgentRunContinuationCompletion | undefined> {
+    if (!isDefined(wakeUpId) || !isDefined(suspension)) {
+      return undefined;
+    }
+
+    const awaitingParts = findAwaitingPausingToolParts(streamed.replyParts);
+    const isAwaitingAnswer =
+      isNonEmptyArray(awaitingParts) &&
+      awaitingParts.every(({ isAnswerable }) => isAnswerable);
+    const continuationCompletion: AgentRunContinuationCompletion = {
+      turnId,
+      execution: {
+        result: execution.result,
+        stopReason: execution.stopReason,
+        isPaused: execution.isPaused,
+      },
+      summary: sumAgentRunSummaries({
+        previousSummary: suspension.summary,
+        nextSummary: buildAgentRunSummary({
+          execution,
+          durationMs: Date.now() - startedAtMs,
+        }),
+      }),
+      waitCondition,
+      isAborted,
+      isAwaitingAnswer,
+      questionMessageId: isAwaitingAnswer ? streamed.assistantMessageId : null,
+    };
+
+    await this.pendingWakeUpService.updatePayload({
+      workspaceId,
+      wakeUpId,
+      payload: { ...suspension, continuationCompletion },
+    });
+
+    return continuationCompletion;
+  }
+
+  private async openTurn({
+    input: {
+      workspaceId,
+      conversation,
+      turnId,
+      persona,
+      prompt,
+      executionContext,
+    },
+    suspension,
+  }: {
+    input: Pick<
+      AgentRunnerRunInput,
+      | 'workspaceId'
+      | 'conversation'
+      | 'turnId'
+      | 'persona'
+      | 'prompt'
+      | 'executionContext'
+    >;
+    suspension: AgentRunSuspension | null;
+  }): Promise<OpenedAgentRunTurn> {
+    if (!isDefined(conversation)) {
+      return {
+        turnId: await this.conversationWriterService.insertTurn({
+          workspaceId,
+          id: turnId,
+          threadId: null,
+          agentId: persona.agentId,
+          status: AgentTurnStatus.RUNNING,
+          createdBy: executionContext.turnCreatedBy,
+        }),
+        priorMessages: [],
+      };
+    }
+
+    const { threadId, isCreated } = conversation;
+
+    if (!isCreated && !isDefined(suspension)) {
+      await this.agentRunSuspensionService.assertConversationNotSuspended({
+        workspaceId,
+        threadId,
+      });
+    }
+
+    const openedTurn = await this.agentRunConversationService.openTurn({
+      workspaceId,
+      threadId,
+      agentId: persona.agentId,
+      turnId,
+      senderWorkspaceMemberId: prompt?.senderWorkspaceMemberId ?? null,
+      senderApplicationId: prompt?.senderApplicationId ?? null,
+      createdBy: executionContext.turnCreatedBy,
+      messages: prompt?.messages ?? [],
+    });
+
+    assertIsDefinedOrThrow(openedTurn);
+
+    const {
+      turnId: openedTurnId,
+      promptMessageIds,
+      hasTakenQueuedMessages,
+    } = openedTurn;
+
+    if (hasTakenQueuedMessages) {
+      await this.eventPublisherService.publish({
+        workspaceId,
+        threadId,
+        event: { type: 'queue-updated' },
+      });
+    }
+
+    // read once the turn is open, so it holds the messages the turn took, while its prompt goes to the model as is
+    const conversationMessages =
+      await this.conversationReaderService.loadMessages({
+        workspaceId,
+        threadId,
+        viewer: executionContext.conversationViewer,
+      });
+
+    return {
+      turnId: openedTurnId,
+      priorMessages: conversationMessages.filter(
+        ({ id }) => !promptMessageIds.includes(id),
+      ),
+    };
+  }
+
+  async settleTurn({
+    input: { workspaceId, caller, spec },
     execution,
     wait,
     isAwaitingAnswer,
     summary,
     suspension,
-    streamId,
+    stream,
   }: {
-    input: AgentRunnerRunInput;
-    execution: AgentExecutionResult;
-    wait: ReturnType<typeof findAgentRunWait>;
+    input: Pick<AgentRunnerRunInput, 'workspaceId' | 'caller' | 'spec'>;
+    execution: Pick<AgentExecutionResult, 'result' | 'stopReason' | 'isPaused'>;
+    wait:
+      | Pick<NonNullable<ReturnType<typeof findAgentRunWait>>, 'condition'>
+      | undefined;
     isAwaitingAnswer: boolean;
-    summary: AgentRunSummary;
+    // null for a turn that keeps no count of what it spent
+    summary: AgentRunSummary | null;
     suspension: AgentRunSuspension | null;
-    streamId: string;
+    stream: AgentRunStream | null;
   }): Promise<AgentRunnerOutcome> {
     if (!isDefined(execution.stopReason) && !execution.isPaused) {
       return { status: 'COMPLETED', result: execution.result };
     }
 
-    const { threadId } = conversation;
+    // offered no way to pause, a run without a conversation or a caller stops early only when out of credits
+    if (!isDefined(stream) || !isDefined(caller)) {
+      return { status: 'FAILED', error: AGENT_RUN_OUT_OF_CREDITS_ERROR };
+    }
+
+    const { threadId, streamId } = stream.claim;
     const continuationCount = isDefined(suspension)
       ? suspension.continuationCount + 1
       : 0;
@@ -694,7 +789,7 @@ export class AgentRunnerService {
     if (isDefined(execution.stopReason)) {
       return {
         status: 'FAILED',
-        error: 'Agent stopped: no more available credits.',
+        error: AGENT_RUN_OUT_OF_CREDITS_ERROR,
       };
     }
 
@@ -713,34 +808,24 @@ export class AgentRunnerService {
     };
   }
 
-  private async findAgentOrThrow({
+  private async deliverFailure({
     workspaceId,
-    agentId,
+    caller,
+    threadId,
+    outcome,
   }: {
     workspaceId: string;
-    agentId: string;
-  }): Promise<AgentEntity> {
-    const agent = await this.agentRepository.findOne(workspaceId, {
-      where: { id: agentId },
+    caller: AgentRunCaller;
+    threadId: string | null;
+    outcome: AgentRunCallerOutcome;
+  }): Promise<void> {
+    await this.agentRunSuspensionService.deliverOutcome({
+      workspaceId,
+      caller,
+      threadId,
+      outcome,
+      summary: null,
     });
-
-    if (!isDefined(agent)) {
-      throw new AiException(
-        `Agent with id ${agentId} not found`,
-        AiExceptionCode.AGENT_NOT_FOUND,
-      );
-    }
-
-    const effectiveAgent = resolveEffectiveAgent(agent);
-
-    if (!effectiveAgent.isActive) {
-      throw new AiException(
-        `Agent "${effectiveAgent.label}" is archived`,
-        AiExceptionCode.AGENT_IS_INACTIVE,
-      );
-    }
-
-    return effectiveAgent;
   }
 
   // A record of the run, not its outcome, so a write failure must not fail the run

@@ -10,7 +10,7 @@ import {
   AI_SDK_AZURE,
   AI_SDK_BEDROCK,
   AI_SDK_OPENAI,
-} from 'src/engine/metadata-modules/ai/ai-models/constants/ai-sdk-package.const';
+} from 'src/engine/metadata-modules/ai/ai-models/constants/ai-sdk-package.constant';
 import { ModelFamily } from 'src/engine/metadata-modules/ai/ai-models/types/model-family.enum';
 
 const BEDROCK_CLAUDE = {
@@ -166,6 +166,15 @@ describe('provider-options.util', () => {
           cachePoint: { type: 'default' },
         },
       });
+    });
+
+    it('marks the system prompt as a cache breakpoint for Anthropic models', () => {
+      expect(
+        getCacheProviderOptions({
+          sdkPackage: AI_SDK_ANTHROPIC,
+          modelFamily: ModelFamily.CLAUDE,
+        }),
+      ).toEqual({ anthropic: { cacheControl: { type: 'ephemeral' } } });
     });
 
     it('returns no cache point for Bedrock models that do not support it', () => {

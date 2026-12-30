@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { Request } from 'express';
 import { isDefined } from 'twenty-shared/utils';
 
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { getUserFromAuthContext } from 'src/engine/core-modules/auth/utils/get-user-from-auth-context.util';
 import { LogicFunctionExecutorService } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
 import { buildLogicFunctionEvent } from 'src/engine/core-modules/logic-function/logic-function-trigger/triggers/route/utils/build-logic-function-event.util';
 import {
@@ -10,6 +12,7 @@ import {
   buildRouteTriggerResponse,
 } from 'src/engine/core-modules/logic-function/logic-function-trigger/triggers/route/utils/route-trigger-response.util';
 import { LogicFunctionEntity } from 'src/engine/metadata-modules/logic-function/logic-function.entity';
+import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
 export type LogicFunctionTriggerOutcome =
   | { kind: 'response'; response: RouteTriggerResponse }
@@ -19,6 +22,7 @@ export type LogicFunctionTriggerOutcome =
 export class LogicFunctionTriggerService {
   constructor(
     private readonly logicFunctionExecutorService: LogicFunctionExecutorService,
+    private readonly twentyConfigService: TwentyConfigService,
   ) {}
 
   async run({
@@ -27,22 +31,25 @@ export class LogicFunctionTriggerService {
     pathParameters,
     forwardedRequestHeaders,
     forwardAllHeaders = false,
-    userId,
-    userWorkspaceId,
+    authContext,
   }: {
     logicFunction: LogicFunctionEntity;
     request: Request;
     pathParameters: Record<string, string | string[] | undefined>;
     forwardedRequestHeaders: string[];
     forwardAllHeaders?: boolean;
-    userId?: string | null;
-    userWorkspaceId?: string | null;
+    authContext: WorkspaceAuthContext;
   }): Promise<LogicFunctionTriggerOutcome> {
+    const { userWorkspaceId } = getUserFromAuthContext(authContext);
+
     const event = buildLogicFunctionEvent({
       request,
       pathParameters,
       forwardedRequestHeaders,
       forwardAllHeaders,
+      identityAssertionHeaderName: this.twentyConfigService.get(
+        'SERVER_ADMIN_IDENTITY_ASSERTION_HEADER',
+      ),
       userWorkspaceId: userWorkspaceId ?? null,
     });
 
@@ -50,8 +57,7 @@ export class LogicFunctionTriggerService {
       logicFunctionId: logicFunction.id,
       workspaceId: logicFunction.workspaceId,
       payload: event,
-      ...(isDefined(userId) ? { userId } : {}),
-      ...(isDefined(userWorkspaceId) ? { userWorkspaceId } : {}),
+      authContext,
     });
 
     if (!isDefined(result)) {

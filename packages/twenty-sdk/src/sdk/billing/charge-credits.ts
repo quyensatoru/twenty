@@ -1,12 +1,11 @@
 import { type UsageOperationTypeValue } from 'twenty-shared/application';
-import { DEFAULT_API_URL_NAME } from 'twenty-shared/application-runtime';
+import { resolveApiUrlFromEnvironment } from 'twenty-shared/application-runtime';
 
 import { getApplicationAccessToken } from '@/sdk/utils/get-application-access-token';
 
 const BILLING_CHARGE_TIMEOUT_MS = 5_000;
 
 export type ChargeCreditsParams = {
-  creditsUsedMicro: number;
   quantity?: number;
   // Who the spend belongs to when no user triggered the run (webhook, cron); ignored otherwise
   userWorkspaceId?: string;
@@ -14,12 +13,15 @@ export type ChargeCreditsParams = {
   | {
       // An operation declared in the manifest's `billing.operations`; the platform resolves its category and label
       operation: string;
+      // Omitted, the platform charges the amount per unit set for the operation on the app's Config tab
+      creditsUsedMicro?: number;
       operationType?: never;
       resourceContext?: never;
     }
   | {
-      // For applications that declare no billable operations: names the platform billing category directly
-      operationType: UsageOperationTypeValue;
+      creditsUsedMicro: number;
+      // Platform billing category; omitted, the charge lands in the dedicated APP_OPERATION category
+      operationType?: UsageOperationTypeValue;
       operation?: never;
       resourceContext?: string;
     }
@@ -34,7 +36,7 @@ export const chargeCredits = async ({
   resourceContext,
   userWorkspaceId,
 }: ChargeCreditsParams): Promise<void> => {
-  const apiUrl = process.env[DEFAULT_API_URL_NAME];
+  const apiUrl = resolveApiUrlFromEnvironment(process.env);
   const token = getApplicationAccessToken();
 
   if (!apiUrl || !token) {

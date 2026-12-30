@@ -1,14 +1,15 @@
-import { FrontComponentMediaSessionIndicator } from '@/front-components/media-session/components/FrontComponentMediaSessionIndicator';
+import { MediaAccessIndicator } from '@/media-access/components/MediaAccessIndicator';
 import { APP_HEADER_HEIGHT } from '@/ui/layout/constants/AppHeaderHeight';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
-import { LightIconButton } from 'twenty-ui/components/input';
-import { IconSearch } from 'twenty-ui/icon';
 import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
 
 import { useIsNavigationDrawerContentExpanded } from '@/ui/navigation/navigation-drawer/hooks/useIsNavigationDrawerContentExpanded';
-import { useOpenRecordsSearchPageInSidePanel } from '@/side-panel/hooks/useOpenRecordsSearchPageInSidePanel';
+import { MainNavigationDrawerEditButton } from '@/navigation/components/MainNavigationDrawerEditButton';
 import { MultiWorkspaceDropdownButton } from '@/navigation/components/MultiWorkspaceDropdown/MultiWorkspaceDropdownButton';
+import { NavigationDrawerCloseSettingsButton } from '@/navigation/components/NavigationDrawerCloseSettingsButton';
+import { useIsSettingsDrawer } from '@/navigation/hooks/useIsSettingsDrawer';
+import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
+import { useIsWorkspaceActivationStatusEqualsTo } from '@/workspace/hooks/useIsWorkspaceActivationStatusEqualsTo';
 import { useIsMobile } from 'twenty-ui/utilities';
 import { NavigationDrawerCollapseButton } from '@/ui/navigation/navigation-drawer/components/NavigationDrawerCollapseButton';
 
@@ -55,30 +56,28 @@ const StyledWorkspaceDropdownContainer = styled.div`
 
 export const NavigationDrawerHeader = () => {
   const isMobile = useIsMobile();
-  const { openRecordsSearchPage } = useOpenRecordsSearchPageInSidePanel();
   const isExpanded = useIsNavigationDrawerContentExpanded();
-
-  const searchButton = !isMobile && (
-    <LightIconButton
-      emphasis="standard"
-      size={isExpanded ? 'sm' : 'md'}
-      onClick={openRecordsSearchPage}
-      aria-label={t`Search`}
-    >
-      <IconSearch />
-    </LightIconButton>
+  const isSettingsDrawer = useIsSettingsDrawer();
+  const isWorkspaceSuspended = useIsWorkspaceActivationStatusEqualsTo(
+    WorkspaceActivationStatus.SUSPENDED,
   );
+  const shouldShowCloseSettingsButton =
+    isSettingsDrawer && !isWorkspaceSuspended;
 
   return (
     <StyledContainer>
       <StyledHeaderRow>
         <StyledWorkspaceDropdownContainer>
-          <MultiWorkspaceDropdownButton />
+          {shouldShowCloseSettingsButton ? (
+            <NavigationDrawerCloseSettingsButton />
+          ) : (
+            <MultiWorkspaceDropdownButton />
+          )}
         </StyledWorkspaceDropdownContainer>
         {isExpanded && (
           <StyledRightActions>
-            <FrontComponentMediaSessionIndicator />
-            {searchButton}
+            <MediaAccessIndicator />
+            <MainNavigationDrawerEditButton />
             <NavigationDrawerCollapseButton
               direction="left"
               size={isMobile ? 'md' : 'sm'}
@@ -88,8 +87,7 @@ export const NavigationDrawerHeader = () => {
       </StyledHeaderRow>
       {!isExpanded && !isMobile && (
         <StyledCollapsedSearch>
-          <FrontComponentMediaSessionIndicator />
-          {searchButton}
+          <MediaAccessIndicator />
         </StyledCollapsedSearch>
       )}
     </StyledContainer>

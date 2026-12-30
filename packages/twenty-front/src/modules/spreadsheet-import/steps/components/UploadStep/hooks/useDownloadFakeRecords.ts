@@ -1,17 +1,20 @@
+import { isCompositeSubFieldAvailableForField } from '@/object-metadata/utils/isCompositeSubFieldAvailableForField';
 import { useContextStoreObjectMetadataItemOrThrow } from '@/context-store/hooks/useContextStoreObjectMetadataItemOrThrow';
 import { spreadsheetImportFilterAvailableFieldMetadataItems } from '@/object-record/spreadsheet-import/utils/spreadsheetImportFilterAvailableFieldMetadataItems';
 import { getCompositeSubFieldLabelWithFieldLabel } from '@/object-record/spreadsheet-import/utils/spreadsheetImportGetCompositeSubFieldLabelWithFieldLabel';
 import { SETTINGS_COMPOSITE_FIELD_TYPE_CONFIGS } from '@/settings/data-model/constants/SettingsCompositeFieldTypeConfigs';
 import { SETTINGS_NON_COMPOSITE_FIELD_TYPE_CONFIGS } from '@/settings/data-model/constants/SettingsNonCompositeFieldTypeConfigs';
 import {
+  formatRecordExportHeader,
   formatValueForCSV,
   sanitizeValueForCSVExport,
 } from 'twenty-shared/utils';
-import { t } from '@lingui/core/macro';
 import { saveAs } from 'file-saver';
 import { FieldMetadataType } from 'twenty-shared/types';
+import { useLingui } from '@lingui/react/macro';
 
 export const useDownloadFakeRecords = () => {
+  const { t } = useLingui();
   const { objectMetadataItem } = useContextStoreObjectMetadataItemOrThrow();
 
   const availableFieldMetadataItems =
@@ -56,7 +59,12 @@ export const useDownloadFakeRecords = () => {
             SETTINGS_COMPOSITE_FIELD_TYPE_CONFIGS[field.type];
 
           const subFields = compositeFieldSettings.subFields.filter(
-            (subField) => subField.isImportable,
+            (subField) =>
+              subField.isImportable &&
+              isCompositeSubFieldAvailableForField({
+                subField,
+                fieldMetadataItem: field,
+              }),
           );
 
           const exampleValues =
@@ -139,8 +147,12 @@ export const useDownloadFakeRecords = () => {
 
   const downloadSample = () => {
     const { headerRow, bodyRows } = buildTableWithFakeRecords();
-    const csvContent = formatToCsvContent([headerRow, ...bodyRows]);
-    const blob = new Blob(csvContent, { type: 'text/csv' });
+    const header = formatRecordExportHeader(
+      headerRow.map((label) => ({ label })),
+    );
+    const blob = new Blob([header, ...formatToCsvContent(bodyRows)], {
+      type: 'text/csv',
+    });
     saveAs(blob, `${objectMetadataItem.labelPlural.toLowerCase()}-sample.csv`);
   };
 

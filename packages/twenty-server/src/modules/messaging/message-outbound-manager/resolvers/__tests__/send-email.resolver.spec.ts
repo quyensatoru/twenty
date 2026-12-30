@@ -1,5 +1,5 @@
 import { type MessageDescriptor } from '@lingui/core';
-import { isDefined } from 'twenty-shared/utils';
+import { EMAIL_DOCUMENT_SCHEMA_VERSION, isDefined } from 'twenty-shared/utils';
 
 import { type I18nContext } from 'src/engine/core-modules/i18n/types/i18n-context.type';
 import {
@@ -12,6 +12,11 @@ import { SendEmailResolver } from 'src/modules/messaging/message-outbound-manage
 
 const WORKSPACE_ID = '33333333-3333-4333-8333-333333333333';
 const USER_WORKSPACE_ID = '66666666-6666-4666-8666-666666666666';
+const SERIALIZED_BODY = JSON.stringify({
+  type: 'doc',
+  attrs: { schemaVersion: EMAIL_DOCUMENT_SCHEMA_VERSION },
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'body' }] }],
+});
 
 describe('SendEmailResolver errors', () => {
   const workspace = { id: WORKSPACE_ID } as WorkspaceEntity;
@@ -20,7 +25,7 @@ describe('SendEmailResolver errors', () => {
     connectedAccountId: 'connected-account-id',
     to: 'recipient@example.com',
     subject: 'Subject',
-    body: '<p>body</p>',
+    body: SERIALIZED_BODY,
   } as SendEmailInput;
 
   const buildResolver = (composeEmail: jest.Mock) => {
@@ -31,7 +36,6 @@ describe('SendEmailResolver errors', () => {
     };
 
     const resolver = new SendEmailResolver(
-      { verifyUsableByCaller: jest.fn() } as never,
       { composeEmail } as never,
       {} as never,
       {} as never,
@@ -83,6 +87,65 @@ describe('SendEmailResolver errors', () => {
     });
   });
 
+  it('composes on behalf of the calling user workspace', async () => {
+    const composeEmail = jest
+      .fn()
+      .mockResolvedValue({ success: false, error: { id: 'error' } });
+    const { resolver } = buildResolver(composeEmail);
+
+    await resolver.sendEmail(input, workspace, USER_WORKSPACE_ID, context);
+
+    expect(composeEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: {
+          workspaceId: WORKSPACE_ID,
+          userWorkspaceId: USER_WORKSPACE_ID,
+        },
+      }),
+    );
+  });
+
+  it('sends nothing from a connected account the caller cannot use', async () => {
+    const sendComposedEmail = jest.fn();
+    const resolver = new SendEmailResolver(
+      {
+        composeEmail: jest.fn().mockRejectedValue(
+          new EmailToolException(
+            'Connected account connected-account-id is not usable by user workspace',
+            EmailToolExceptionCode.CONNECTED_ACCOUNT_NOT_FOUND,
+            {
+              userFriendlyMessage: {
+                id: 'no-access',
+                message: 'You do not have access to this connected account.',
+              },
+            },
+          ),
+        ),
+      } as never,
+      {} as never,
+      { sendComposedEmail } as never,
+      {} as never,
+      {
+        getI18nInstance: () => ({
+          _: (descriptor: MessageDescriptor) => descriptor.message,
+        }),
+      } as never,
+    );
+
+    const result = await resolver.sendEmail(
+      input,
+      workspace,
+      USER_WORKSPACE_ID,
+      context,
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: 'You do not have access to this connected account.',
+    });
+    expect(sendComposedEmail).not.toHaveBeenCalled();
+  });
+
   it('returns no error text for an unexpected error so the client shows its fallback', async () => {
     const { resolver } = buildResolver(
       jest.fn().mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.1')),
@@ -99,7 +162,12 @@ describe('SendEmailResolver errors', () => {
   });
 });
 
-const AUTH_CONTEXT = { workspace: { id: WORKSPACE_ID } };
+const AUTH_CONTEXT = {
+  type: 'user',
+  workspace: { id: WORKSPACE_ID },
+  workspaceMemberId: 'workspace-member-id',
+  workspaceMember: { name: { firstName: 'Ada', lastName: 'Lovelace' } },
+};
 
 jest.mock(
   'src/engine/core-modules/auth/storage/workspace-auth-context.storage',
@@ -113,7 +181,7 @@ describe('SendEmailResolver target record linking', () => {
     connectedAccountId: 'connected-account-id',
     to: 'recipient@example.com',
     subject: 'Subject',
-    body: '<p>body</p>',
+    body: SERIALIZED_BODY,
   } as SendEmailInput;
 
   const buildResolver = ({
@@ -124,7 +192,6 @@ describe('SendEmailResolver target record linking', () => {
     const linkSentMessageThreadToRecord = jest.fn();
 
     const resolver = new SendEmailResolver(
-      { verifyUsableByCaller: jest.fn() } as never,
       {
         composeEmail: jest.fn().mockResolvedValue({
           success: true,

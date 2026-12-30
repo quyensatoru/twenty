@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isNonEmptyString } from '@sniptt/guards';
 import { isDefined, isValidUuid } from 'twenty-shared/utils';
 
+import { BUNDLED_APPLICATIONS } from 'src/engine/core-modules/application/application-bundled/constants/bundled-applications.constant';
 import {
   MarketplaceService,
   type RegistryPackageInfo,
@@ -30,9 +31,24 @@ export class MarketplaceCatalogSyncService {
   ) {}
 
   async syncCatalog(): Promise<void> {
+    await this.syncBundledApps();
     await this.syncRegistryApps();
 
     this.logger.log('Marketplace catalog sync completed');
+  }
+
+  private async syncBundledApps(): Promise<void> {
+    for (const bundledApplication of BUNDLED_APPLICATIONS) {
+      try {
+        await this.applicationRegistrationService.upsertBundled(
+          bundledApplication,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to sync bundled app "${bundledApplication.manifest.application.displayName}": ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
   }
 
   private async syncRegistryApps(): Promise<void> {
@@ -148,17 +164,21 @@ export class MarketplaceCatalogSyncService {
         },
       );
 
-    if (isDefined(recordedVersion?.tarballUrl)) {
+    if (
+      recordedVersion?.sourcePackage === registryPackage.name &&
+      isDefined(recordedVersion.tarballUrl) &&
+      isDefined(recordedVersion.integrity)
+    ) {
       return;
     }
 
-    const tarballUrl =
-      await this.applicationPackageFetcherService.findRegistryTarballUrl({
+    const registryArtifact =
+      await this.applicationPackageFetcherService.findRegistryArtifact({
         packageName: registryPackage.name,
         version: registryPackage.version,
       });
 
-    if (!isDefined(tarballUrl)) {
+    if (!isDefined(registryArtifact)) {
       this.logger.warn(
         `Version ${registryPackage.version} of ${registryPackage.name} left incomplete: registry gave no artifact details, retrying on the next sync`,
       );
@@ -170,7 +190,8 @@ export class MarketplaceCatalogSyncService {
       applicationRegistrationId: registration.id,
       version: registryPackage.version,
       sourcePackage: registryPackage.name,
-      tarballUrl,
+      tarballUrl: registryArtifact.tarballUrl,
+      integrity: registryArtifact.integrity,
     });
   }
 }

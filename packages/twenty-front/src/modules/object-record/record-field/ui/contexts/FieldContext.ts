@@ -29,7 +29,7 @@ export type GenericFieldContextType = {
   clearable?: boolean;
   maxWidth?: number;
   isCentered?: boolean;
-  overridenIsFieldEmpty?: boolean;
+  overriddenIsFieldEmpty?: boolean;
   displayedMaxRows?: number;
   isDisplayModeFixHeight?: boolean;
   isRecordFieldReadOnly: boolean;
@@ -42,6 +42,7 @@ export type GenericFieldContextType = {
   triggerEvent?: TriggerEventType;
   isForbidden?: boolean;
   anchorId?: string;
+  fieldValueKey?: string;
 };
 
 export const FieldContext = createContext<GenericFieldContextType>(

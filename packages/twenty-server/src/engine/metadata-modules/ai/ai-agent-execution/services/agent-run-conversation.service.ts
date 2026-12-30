@@ -1,35 +1,106 @@
 import { Injectable } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
+import { generateId } from 'ai';
 import {
   type ExtendedFileUIPart,
   type ExtendedUIMessagePart,
 } from 'twenty-shared/ai';
-import { type RunAgentMessage } from 'twenty-shared/application';
 import { type ActorMetadata } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
+import { In } from 'typeorm';
 
-import { AgentChatStreamRecoveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-stream-recovery.service';
-import { AgentMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-message-role.enum';
-import { AgentMessageStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-message-status.enum';
+import { AGENT_RUN_CONVERSATION_BUSY } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-run-conversation-busy.constant';
+import { AgentRunJobScopeService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-job-scope.service';
+import { type AgentRunSpec } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-spec.type';
+import { type AgentRunStream } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-stream.type';
+import { type ContinueAgentRunJobData } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/continue-agent-run-job-data.type';
+import { type RunAgentJobData } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/run-agent-job-data.type';
+import { type RunAgentMessageWithProviderMetadata } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/run-agent-message-with-provider-metadata.type';
+import { InboxStreamRecoveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-stream-recovery.service';
+import { InboxWaitingRunService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-waiting-run.service';
+import { AgentTurnStreamService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-turn-stream.service';
+import { InboxMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/inbox-message-role.enum';
+import { InboxMessageStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/inbox-message-status.enum';
 import { AgentTurnStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-turn-status.enum';
 import { AgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/agent-history-repository';
 import { InjectAgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/inject-agent-history-repository.decorator';
 import { AgentConversationWriterService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-conversation-writer.service';
-import { type AgentChatThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-chat-thread.workspace-entity';
+import { type InboxThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/inbox-thread.workspace-entity';
 
 @Injectable()
 export class AgentRunConversationService {
   constructor(
-    @InjectAgentHistoryRepository('agentChatThread')
-    private readonly threadRepository: AgentHistoryRepository<AgentChatThreadWorkspaceEntity>,
+    @InjectAgentHistoryRepository('inboxThread')
+    private readonly threadRepository: AgentHistoryRepository<InboxThreadWorkspaceEntity>,
     private readonly conversationWriterService: AgentConversationWriterService,
-    private readonly streamRecoveryService: AgentChatStreamRecoveryService,
+    private readonly streamRecoveryService: InboxStreamRecoveryService,
+    private readonly turnStreamService: AgentTurnStreamService,
+    private readonly waitingRunService: InboxWaitingRunService,
+    private readonly agentRunJobScopeService: AgentRunJobScopeService,
   ) {}
+
+  async runClaimed<TResult>({
+    workspaceId,
+    threadId,
+    title,
+    work,
+  }: {
+    workspaceId: string;
+    threadId: string;
+    title: string;
+    work: (stream: AgentRunStream) => Promise<TResult>;
+  }): Promise<TResult | typeof AGENT_RUN_CONVERSATION_BUSY> {
+    const streamId = generateId();
+    const isClaimed = await this.claimThread({
+      workspaceId,
+      threadId,
+      title,
+      streamId,
+    });
+
+    if (!isClaimed) {
+      return AGENT_RUN_CONVERSATION_BUSY;
+    }
+
+    const claim = { workspaceId, threadId, streamId };
+
+    return this.turnStreamService.runClaimed({
+      claim,
+      work: (abortSignal) => work({ claim, abortSignal }),
+    });
+  }
+
+  async waitForThread({
+    workspaceId,
+    threadId,
+    jobName,
+    jobData,
+    spec,
+  }: {
+    workspaceId: string;
+    threadId: string;
+    jobName: string;
+    jobData: RunAgentJobData | ContinueAgentRunJobData;
+    spec: AgentRunSpec;
+  }): Promise<void> {
+    await this.waitingRunService.wait({
+      workspaceId,
+      threadId,
+      run: {
+        jobName,
+        jobData,
+        scope: await this.agentRunJobScopeService.resolve({
+          workspaceId,
+          spec,
+        }),
+      },
+    });
+  }
 
   // A run holds its conversation's stream while it goes on, as a chat reply does, so nothing else
   // writes to the conversation meanwhile. A stream whose worker died is reaped first
-  async claimThread({
+  private async claimThread({
     workspaceId,
     threadId,
     title,
@@ -59,12 +130,16 @@ export class AgentRunConversationService {
         return false;
       }
     } else {
-      await this.conversationWriterService.runInTransaction(
+      await this.conversationWriterService.runInTransaction({
         workspaceId,
-        // two runs starting one keyed conversation can both find it missing
-        (scope) =>
-          scope.upsert('agentChatThread', { id: threadId, title }, ['id']),
-      );
+        threadId,
+        work: (scope) =>
+          scope.upsert({
+            name: 'inboxThread',
+            values: { id: threadId, title },
+            conflictPaths: ['id'],
+          }),
+      });
     }
 
     return this.streamRecoveryService.tryClaimStream({
@@ -80,44 +155,68 @@ export class AgentRunConversationService {
     workspaceId,
     threadId,
     agentId,
-    senderUserWorkspaceId,
+    turnId: requestedTurnId,
+    senderWorkspaceMemberId,
     senderApplicationId,
     createdBy,
     messages,
+    queuedMessageIds,
+    requiresQueuedMessages = isDefined(queuedMessageIds),
   }: {
     workspaceId: string;
     threadId: string;
     agentId: string | null;
-    senderUserWorkspaceId: string | null;
+    turnId?: string;
+    senderWorkspaceMemberId: string | null;
     senderApplicationId: string | null;
     createdBy: ActorMetadata;
-    messages: RunAgentMessage[];
+    messages: RunAgentMessageWithProviderMetadata[];
+    queuedMessageIds?: string[];
+    requiresQueuedMessages?: boolean;
   }): Promise<{
     turnId: string;
     promptMessageIds: string[];
     hasTakenQueuedMessages: boolean;
-  }> {
-    return this.conversationWriterService.runInTransaction(
+  } | null> {
+    if (requiresQueuedMessages && !isNonEmptyArray(queuedMessageIds)) {
+      return null;
+    }
+
+    return this.conversationWriterService.runInTransaction({
       workspaceId,
-      async (scope) => {
+      threadId,
+      work: async (scope) => {
         const turnId = await this.conversationWriterService.insertTurn({
           workspaceId,
           threadId,
           agentId,
+          id: requestedTurnId,
           status: AgentTurnStatus.RUNNING,
           createdBy,
           scope,
         });
 
-        const takenMessageCount = await scope.update(
-          'agentMessage',
-          { threadId, status: AgentMessageStatus.QUEUED },
-          {
-            status: AgentMessageStatus.SENT,
+        const takenMessageCount = await scope.update({
+          name: 'inboxMessage',
+          where: {
+            threadId,
+            status: InboxMessageStatus.QUEUED,
+            ...(isDefined(queuedMessageIds)
+              ? { id: In(queuedMessageIds) }
+              : {}),
+          },
+          values: {
+            status: InboxMessageStatus.SENT,
             turnId,
             processedAt: new Date().toISOString(),
           },
-        );
+        });
+
+        if (requiresQueuedMessages && takenMessageCount === 0) {
+          await scope.delete({ name: 'agentTurn', where: { id: turnId } });
+
+          return null;
+        }
 
         const promptMessageIds: string[] = [];
 
@@ -130,12 +229,12 @@ export class AgentRunConversationService {
               threadId,
               turnId,
               role: isAssistantMessage
-                ? AgentMessageRole.ASSISTANT
-                : AgentMessageRole.USER,
+                ? InboxMessageRole.ASSISTANT
+                : InboxMessageRole.USER,
               agentId: null,
-              senderUserWorkspaceId: isAssistantMessage
+              senderWorkspaceMemberId: isAssistantMessage
                 ? null
-                : senderUserWorkspaceId,
+                : senderWorkspaceMemberId,
               senderApplicationId: isAssistantMessage
                 ? null
                 : senderApplicationId,
@@ -151,10 +250,12 @@ export class AgentRunConversationService {
           hasTakenQueuedMessages: takenMessageCount > 0,
         };
       },
-    );
+    });
   }
 
-  private buildMessageParts(message: RunAgentMessage): ExtendedUIMessagePart[] {
+  private buildMessageParts(
+    message: RunAgentMessageWithProviderMetadata,
+  ): ExtendedUIMessagePart[] {
     const fileParts = (message.attachments ?? []).map(
       (attachment): ExtendedFileUIPart => ({
         type: 'file',
@@ -167,7 +268,13 @@ export class AgentRunConversationService {
 
     return [
       ...(isNonEmptyString(message.content)
-        ? [{ type: 'text' as const, text: message.content }]
+        ? [
+            {
+              type: 'text' as const,
+              text: message.content,
+              providerMetadata: message.providerMetadata,
+            },
+          ]
         : []),
       ...fileParts,
     ];

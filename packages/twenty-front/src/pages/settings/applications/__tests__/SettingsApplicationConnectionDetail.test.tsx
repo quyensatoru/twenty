@@ -135,6 +135,7 @@ describe('SettingsApplicationConnectionDetail', () => {
           displayName: 'Google Calendar',
           scope: 'WORKSPACE',
           logoUrl: null,
+          hasConnectionCheck: false,
           oauth: {
             scopes: ['calendar.readonly'],
             isClientCredentialsConfigured: true,
@@ -194,7 +195,7 @@ describe('SettingsApplicationConnectionDetail', () => {
 
     renderDetailPage();
 
-    expect(screen.getByText('Reconnect needed')).toBeVisible();
+    expect(screen.getByText('Sync failed')).toBeVisible();
 
     fireEvent.click(screen.getByText('Reconnect'));
 

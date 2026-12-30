@@ -7,24 +7,25 @@ import { type Note } from '@/activities/types/Note';
 import { type Task } from '@/activities/types/Task';
 import { useLabelIdentifierFieldMetadataItem } from '@/object-metadata/hooks/useLabelIdentifierFieldMetadataItem';
 import { RichTextFieldEditor } from '@/object-record/record-field/ui/meta-types/input/components/RichTextFieldEditor';
+import { type FieldRichTextValue } from '@/object-record/record-field/ui/types/FieldMetadata';
 import { RICH_TEXT_FIELD_EDITOR_GLOBAL_HOTKEYS_CONFIG } from '@/object-record/record-field/ui/meta-types/input/constants/RichTextFieldEditorGlobalHotkeysConfig';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
 import { isTitleCellInEditModeComponentState } from '@/object-record/record-title-cell/states/isTitleCellInEditModeComponentState';
+import { useRecordTitleCellInstanceId } from '@/object-record/record-title-cell/hooks/useRecordTitleCellInstanceId';
 import { RecordTitleCellContainerType } from '@/object-record/record-title-cell/types/RecordTitleCellContainerType';
-import { getRecordFieldInputInstanceId } from '@/object-record/utils/getRecordFieldInputId';
 import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
 import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
 import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
 import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 import { type Editor } from '@tiptap/core';
-import { type CoreObjectNameSingular } from 'twenty-shared/types';
+import { type StandardObjectNameSingular } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 type ActivityRichTextEditorProps = {
   activityId: string;
   activityObjectNameSingular:
-    | CoreObjectNameSingular.Task
-    | CoreObjectNameSingular.Note;
+    | StandardObjectNameSingular.Task
+    | StandardObjectNameSingular.Note;
 };
 
 export const ActivityRichTextEditor = ({
@@ -53,14 +54,20 @@ export const ActivityRichTextEditor = ({
       objectNameSingular: activityObjectNameSingular,
     });
 
-  const recordTitleCellId = getRecordFieldInputInstanceId({
+  const recordTitleCellId = useRecordTitleCellInstanceId({
     recordId: activityId,
     fieldName: labelIdentifierFieldMetadataItem?.name,
-    prefix: RecordTitleCellContainerType.ShowPage,
+    containerType: RecordTitleCellContainerType.ShowPage,
   });
 
   const handlePersistBody = useCallback(
-    (tiptap: string) => {
+    ({
+      richTextValue,
+      optimisticRichTextValue,
+    }: {
+      richTextValue: FieldRichTextValue;
+      optimisticRichTextValue: FieldRichTextValue;
+    }) => {
       if (!canCreateActivity) {
         setCanCreateActivity(true);
       }
@@ -72,9 +79,8 @@ export const ActivityRichTextEditor = ({
       if (isDefined(activity)) {
         upsertActivity({
           activity,
-          input: {
-            bodyV2: { blocknote: null, markdown: null, tiptap },
-          },
+          input: { bodyV2: richTextValue },
+          optimisticRecord: { bodyV2: optimisticRichTextValue },
         });
       }
     },

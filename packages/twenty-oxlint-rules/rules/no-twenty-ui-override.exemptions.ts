@@ -26,18 +26,8 @@ export const TWENTY_UI_OVERRIDE_EXEMPTIONS = [
   },
   {
     filePath:
-      'packages/twenty-front/src/modules/front-components/media-session/components/FrontComponentMediaSessionIndicator.tsx',
+      'packages/twenty-front/src/modules/media-access/components/MediaAccessIndicator.tsx',
     reason: 'Popover.Popup sized and spaced for the recording sessions list',
-  },
-  {
-    filePath:
-      'packages/twenty-front/src/modules/log-console/components/LogConsoleDetailPanel.tsx',
-    reason: 'Card.Root laid out as a padded error message block',
-  },
-  {
-    filePath:
-      'packages/twenty-front/src/modules/log-console/components/LogConsoleFieldsCard.tsx',
-    reason: 'Card.Root laid out as a padded column of log fields',
   },
   {
     filePath:
@@ -54,6 +44,11 @@ export const TWENTY_UI_OVERRIDE_EXEMPTIONS = [
       'packages/twenty-front/src/modules/navigation/components/MobileNavigationBar.tsx',
     reason:
       'IconButton sized as a 40px touch target with the current page fill',
+  },
+  {
+    filePath:
+      'packages/twenty-front/src/modules/navigation/components/MainNavigationDrawerEditButton.tsx',
+    reason: 'Customize button revealed only on drawer hover or keyboard focus',
   },
   {
     filePath:
@@ -103,6 +98,12 @@ export const TWENTY_UI_OVERRIDE_EXEMPTIONS = [
   },
   {
     filePath:
+      'packages/twenty-front/src/modules/settings/components/SettingsPreviewCard.tsx',
+    reason:
+      'Tinted preview Card.Content, optionally flush, and unpadded content Card.Content',
+  },
+  {
+    filePath:
       'packages/twenty-front/src/modules/settings/components/SettingsTableCard.tsx',
     reason: 'Forwards the caller className to Card.Root',
   },
@@ -113,13 +114,13 @@ export const TWENTY_UI_OVERRIDE_EXEMPTIONS = [
   },
   {
     filePath:
-      'packages/twenty-front/src/modules/settings/data-model/components/SettingsDataModelPreviewFormCard.tsx',
-    reason: 'Tinted preview Card.Content and unpadded form Card.Content',
+      'packages/twenty-front/src/modules/settings/data-model/components/SettingsDataModelPreviewMiniCard.tsx',
+    reason: 'Compact Card.Content with primary text for field previews',
   },
   {
     filePath:
-      'packages/twenty-front/src/modules/settings/data-model/components/SettingsDataModelPreviewMiniCard.tsx',
-    reason: 'Compact Card.Content with primary text for field previews',
+      'packages/twenty-front/src/modules/settings/data-model/fields/forms/categories/components/SettingsDataModelFieldCategoriesForm.tsx',
+    reason: 'Card.Footer laid out around the add option button',
   },
   {
     filePath:
@@ -130,11 +131,6 @@ export const TWENTY_UI_OVERRIDE_EXEMPTIONS = [
     filePath:
       'packages/twenty-front/src/modules/settings/data-model/graph-overview/components/SettingsDataModelOverview.tsx',
     reason: 'React Flow panel classes on ButtonGroup',
-  },
-  {
-    filePath:
-      'packages/twenty-front/src/modules/settings/data-model/objects/forms/components/SettingsDataModelObjectSettingsFormCard.tsx',
-    reason: 'Tinted preview Card.Content',
   },
   {
     filePath:
@@ -187,6 +183,16 @@ export const TWENTY_UI_OVERRIDE_EXEMPTIONS = [
     filePath:
       'packages/twenty-front/src/modules/ui/input/components/FormFieldInputContainer.tsx',
     reason: 'Field.Root as a full-width column',
+  },
+  {
+    filePath:
+      'packages/twenty-front/src/modules/ui/layout/details/components/DetailFieldsCard.tsx',
+    reason: 'Card.Root laid out as a padded column of detail fields',
+  },
+  {
+    filePath:
+      'packages/twenty-front/src/modules/ui/layout/details/components/DetailMessageCard.tsx',
+    reason: 'Card.Root laid out as a padded error message block',
   },
   {
     filePath:

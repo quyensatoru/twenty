@@ -16,21 +16,13 @@ import { FieldMetadataType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 import {
   buildManualTriggerMetadataNode,
+  isOutputSchemaPersisted,
   type Node,
   WORKFLOW_TRIGGER_METADATA_KEY,
   WORKFLOW_TRIGGER_METADATA_WORKSPACE_MEMBER_ID_KEY,
   WORKFLOW_TRIGGER_PAYLOAD_KEY,
 } from 'twenty-shared/workflow';
 import { DatabaseEventAction } from '~/generated-metadata/graphql';
-
-const PERSISTED_OUTPUT_SCHEMA_TYPES = [
-  'AI_AGENT',
-  'CODE',
-  'HTTP_REQUEST',
-  'LOGIC_FUNCTION',
-  'WEBHOOK',
-  'ITERATOR',
-];
 
 const findObjectMetadataItemByName = (
   objectMetadataItems: EnrichedObjectMetadataItem[],
@@ -52,6 +44,8 @@ const parseEventName = (
     created: DatabaseEventAction.CREATED,
     updated: DatabaseEventAction.UPDATED,
     deleted: DatabaseEventAction.DELETED,
+    destroyed: DatabaseEventAction.DESTROYED,
+    restored: DatabaseEventAction.RESTORED,
     upserted: DatabaseEventAction.UPSERTED,
   };
 
@@ -91,7 +85,7 @@ export const computeStepOutputSchema = ({
 }): OutputSchemaV2 | undefined => {
   const stepType = step.type;
 
-  if (PERSISTED_OUTPUT_SCHEMA_TYPES.includes(stepType)) {
+  if (isOutputSchemaPersisted(stepType)) {
     return undefined;
   }
 
@@ -172,6 +166,7 @@ export const computeStepOutputSchema = ({
                 label: objectLabelPlural,
                 type: 'array',
                 value: t`Array of ${objectLabelPlural}`,
+                objectMetadataId: objectMetadataItem.id,
               },
             },
           },
@@ -266,12 +261,6 @@ export const computeStepOutputSchema = ({
           isLeaf: true,
           type: FieldMetadataType.TEXT,
           label: t`Action`,
-          value: '',
-        },
-        feedback: {
-          isLeaf: true,
-          type: FieldMetadataType.TEXT,
-          label: t`Feedback`,
           value: '',
         },
         error: {
@@ -402,10 +391,4 @@ export const computeStepOutputSchema = ({
       return {};
     }
   }
-};
-
-export const shouldComputeOutputSchemaOnFrontend = (
-  stepType: string,
-): boolean => {
-  return !PERSISTED_OUTPUT_SCHEMA_TYPES.includes(stepType);
 };

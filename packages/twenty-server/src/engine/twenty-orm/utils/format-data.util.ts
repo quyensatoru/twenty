@@ -96,10 +96,15 @@ export function formatCompositeField(
     const fullFieldName = `${fieldMetadata.name}${capitalize(subFieldKey)}`;
 
     if (value && value[subFieldKey] !== undefined) {
-      formattedCompositeField[fullFieldName] = formatFieldMetadataValue(
-        value[subFieldKey],
-        property as unknown as OrmFlatFieldMetadata,
-      );
+      const isEmptyAvatarFilesList =
+        fieldMetadata.type === FieldMetadataType.AVATAR &&
+        property.type === FieldMetadataType.FILES &&
+        Array.isArray(value[subFieldKey]) &&
+        value[subFieldKey].length === 0;
+
+      formattedCompositeField[fullFieldName] = isEmptyAvatarFilesList
+        ? null
+        : formatFieldMetadataValue(value[subFieldKey], property);
     }
   }
 
@@ -109,7 +114,7 @@ export function formatCompositeField(
 function formatFieldMetadataValue(
   // oxlint-disable-next-line typescript/no-explicit-any
   value: any,
-  fieldMetadata: OrmFlatFieldMetadata,
+  fieldMetadata: Pick<OrmFlatFieldMetadata, 'type'>,
 ) {
   if (
     fieldMetadata.type === FieldMetadataType.RAW_JSON &&

@@ -4,24 +4,34 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-import { type AgentChatThreadRecord } from '@/ai/types/AgentChatThreadRecord';
+import { type AiChatThreadRecord } from '@/ai-chat/threads/types/AiChatThreadRecord';
 import { ChatThreadsCardContent } from '@/page-layout/widgets/chat-threads/components/ChatThreadsCardContent';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
+import { getTestObjectMetadataItemsWithChat } from '~/testing/utils/getTestObjectMetadataItemsWithChat';
 
 const NETWORK_ERROR = new Error('Failed to fetch');
 
-const openRecordInSidePanel = jest.fn();
+const handleThreadClick = jest.fn();
+type UseAiChatThreadClickOptions = { resetNavigationStack?: boolean };
 
-jest.mock('@/side-panel/hooks/useOpenRecordInSidePanel', () => ({
-  useOpenRecordInSidePanel: () => ({ openRecordInSidePanel }),
+const useAiChatThreadClick = jest.fn(
+  (_options: UseAiChatThreadClickOptions) => ({
+    handleThreadClick,
+  }),
+);
+
+jest.mock('@/ai-chat/threads/hooks/useAiChatThreadClick', () => ({
+  useAiChatThreadClick: (options: UseAiChatThreadClickOptions) =>
+    useAiChatThreadClick(options),
 }));
 
-jest.mock('@/ai/components/AiChatThreadActionsDropdown', () => ({
-  AiChatThreadActionsDropdown: () => null,
+jest.mock('@/inbox/components/InboxThreadActionsDropdown', () => ({
+  InboxThreadActionsDropdown: () => null,
 }));
 
-const THREAD: AgentChatThreadRecord = {
-  __typename: 'AgentChatThread',
+const THREAD: AiChatThreadRecord = {
+  __typename: 'InboxThread',
   id: '20202020-0000-4000-8000-0000000000aa',
   title: 'Pricing questions',
   deletedAt: null,
@@ -39,7 +49,7 @@ const renderContent = ({
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
-  threads?: AgentChatThreadRecord[];
+  threads?: AiChatThreadRecord[];
 }) =>
   render(
     <I18nProvider i18n={i18n}>
@@ -54,7 +64,11 @@ const renderContent = ({
       </MemoryRouter>
     </I18nProvider>,
     {
-      wrapper: getJestMetadataAndApolloMocksWrapper({}),
+      wrapper: getJestMetadataAndApolloMocksWrapper({
+        objectMetadataItems: getTestObjectMetadataItemsWithChat(
+          getTestEnrichedObjectMetadataItemsMock(),
+        ),
+      }),
     },
   );
 
@@ -68,10 +82,12 @@ describe('ChatThreadsCardContent', () => {
 
     await userEvent.click(screen.getByText('Pricing questions'));
 
-    expect(openRecordInSidePanel).toHaveBeenCalledWith({
-      recordId: THREAD.id,
-      objectNameSingular: 'agentChatThread',
+    expect(useAiChatThreadClick).toHaveBeenCalledWith({
+      resetNavigationStack: false,
     });
+    expect(handleThreadClick).toHaveBeenCalledWith(
+      expect.objectContaining({ id: THREAD.id }),
+    );
   });
 
   it('does not claim the record has no conversations while loading', () => {

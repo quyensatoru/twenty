@@ -6,22 +6,16 @@ import { IconUsers } from 'twenty-ui/icon';
 import { v4 } from 'uuid';
 
 import { useSidePanelMenu } from '@/side-panel/hooks/useSidePanelMenu';
-import { assignAiChatThreadIdsComponentState } from '@/side-panel/pages/assign-ai-chat/states/assignAiChatThreadIdsComponentState';
+import { assignAiChatThreadIdsComponentState } from '@/side-panel/states/assignAiChatThreadIdsComponentState';
+import { shouldGoBackAfterAssignAiChatComponentState } from '@/side-panel/states/shouldGoBackAfterAssignAiChatComponentState';
 
 export const useOpenAssignAiChatInSidePanel = () => {
   const { t } = useLingui();
   const store = useStore();
   const { navigateSidePanelMenu } = useSidePanelMenu();
 
-  const openAssignAiChatInSidePanel = useCallback(
-    (threadIds: string[]) => {
-      const pageId = v4();
-
-      store.set(
-        assignAiChatThreadIdsComponentState.atomFamily({ instanceId: pageId }),
-        threadIds,
-      );
-
+  const openAssignPage = useCallback(
+    (pageId: string) => {
       navigateSidePanelMenu({
         page: SidePanelPages.AssignAiChat,
         pageTitle: t`Assign`,
@@ -29,8 +23,44 @@ export const useOpenAssignAiChatInSidePanel = () => {
         pageId,
       });
     },
-    [navigateSidePanelMenu, store, t],
+    [navigateSidePanelMenu, t],
   );
 
-  return { openAssignAiChatInSidePanel };
+  const openAssignAiChatInSidePanel = useCallback(
+    ({
+      threadIds,
+      shouldGoBackAfterAssign = false,
+    }: {
+      threadIds: string[];
+      shouldGoBackAfterAssign?: boolean;
+    }) => {
+      const pageId = v4();
+
+      store.set(
+        assignAiChatThreadIdsComponentState.atomFamily({ instanceId: pageId }),
+        threadIds,
+      );
+      store.set(
+        shouldGoBackAfterAssignAiChatComponentState.atomFamily({
+          instanceId: pageId,
+        }),
+        shouldGoBackAfterAssign,
+      );
+
+      openAssignPage(pageId);
+    },
+    [openAssignPage, store],
+  );
+
+  const openAssignInboxThreadsTargetedInContextStoreInSidePanel = useCallback(
+    ({ contextStoreInstanceId }: { contextStoreInstanceId: string }) => {
+      openAssignPage(contextStoreInstanceId);
+    },
+    [openAssignPage],
+  );
+
+  return {
+    openAssignAiChatInSidePanel,
+    openAssignInboxThreadsTargetedInContextStoreInSidePanel,
+  };
 };

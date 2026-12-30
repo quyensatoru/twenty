@@ -2,6 +2,7 @@ import { NavigationButton } from '@/ui/input/components/NavigationButton';
 
 import { type CurrentWorkspace } from '@/auth/states/currentWorkspaceState';
 import { useNumberFormat } from '@/localization/hooks/useNumberFormat';
+import { CreditOneTimeTopUpButton } from '@/settings/billing/components/internal/CreditOneTimeTopUpButton';
 import { ResourceCreditPriceSelector } from '@/settings/billing/components/internal/ResourceCreditPriceSelector';
 import {
   StyledSettingsBillingCard,
@@ -9,6 +10,7 @@ import {
 } from '@/settings/billing/components/internal/SettingsBillingCard';
 import { BILLING_MODAL_IDS } from '@/settings/billing/constants/BillingModalIds';
 import { useBillingWording } from '@/settings/billing/hooks/useBillingWording';
+import { useCanBuyCreditOneTimeTopUp } from '@/settings/billing/hooks/useCanBuyCreditOneTimeTopUp';
 import { useCurrentBillingFlags } from '@/settings/billing/hooks/useCurrentBillingFlags';
 import { useCurrentResourceCredit } from '@/settings/billing/hooks/useCurrentResourceCredit';
 import { useGetResourceCreditUsage } from '@/settings/billing/hooks/useGetResourceCreditUsage';
@@ -16,10 +18,10 @@ import { useSplitPhaseItemsInPrices } from '@/settings/billing/hooks/useSplitPha
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { getDocumentationUrl } from '@/support/utils/getDocumentationUrl';
 import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { TooltipDelay } from '@/ui/layout/tooltip/constants/TooltipDelay';
 import { isSubscriptionPaymentOverdue } from '@/settings/billing/utils/isSubscriptionPaymentOverdue';
 import { useSubscriptionStatus } from '@/workspace/hooks/useSubscriptionStatus';
 import { styled } from '@linaria/react';
-import { plural, t } from '@lingui/core/macro';
 import { DOCUMENTATION_PATHS } from 'twenty-shared/constants';
 import { SettingsPath } from 'twenty-shared/types';
 import { getSettingsPath, isDefined } from 'twenty-shared/utils';
@@ -32,12 +34,14 @@ import {
 } from 'twenty-ui/icon';
 import { ProgressBar } from 'twenty-ui/primitives/feedback';
 import { Button } from 'twenty-ui/primitives/input';
+import { Tooltip } from 'twenty-ui/primitives/surfaces';
 import { themeCssVariables, useTheme } from 'twenty-ui/theme';
 import {
   PermissionFlagType,
   SubscriptionStatus,
 } from '~/generated-metadata/graphql';
 import { openUrlInNewTab } from '~/utils/openUrlInNewTab';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledSettingsBillingCardBody = styled.div`
   display: flex;
@@ -51,6 +55,10 @@ const StyledCreditsHeading = styled.div`
   display: flex;
   gap: ${themeCssVariables.spacing[1]};
   min-width: 0;
+`;
+
+const StyledCreditsHeadingTrigger = styled(StyledCreditsHeading)`
+  align-items: center;
 `;
 
 const StyledCreditsHeadingLeft = styled.div`
@@ -96,9 +104,9 @@ const StyledRolloverText = styled.div`
   min-width: 0;
 `;
 
-const StyledSeatCreditsText = styled.div`
-  color: ${themeCssVariables.font.color.tertiary};
-  font-size: ${themeCssVariables.font.size.sm};
+const StyledCreditsTooltipRows = styled.div`
+  display: flex;
+  flex-direction: column;
 `;
 
 const StyledUsageMetrics = styled.div`
@@ -136,15 +144,16 @@ export const SettingsBillingCreditsSection = ({
   onUpdatePayment: () => void;
   isUpdatePaymentDisabled: boolean;
 }) => {
+  const { t } = useLingui();
   const theme = useTheme();
   const subscriptionStatus = useSubscriptionStatus();
   const { openDialog } = useDialog();
   const { formatNumber } = useNumberFormat();
 
   const { isMonthlyPlan } = useCurrentBillingFlags();
-  const { splitedPhaseItemsInPrices } = useSplitPhaseItemsInPrices();
+  const { splitPhaseItemsInPrices } = useSplitPhaseItemsInPrices();
   const nextResourceCreditPrice =
-    splitedPhaseItemsInPrices.nextResourceCreditPrice;
+    splitPhaseItemsInPrices.nextResourceCreditPrice;
 
   const isCancellationScheduled =
     currentBillingSubscription.status !== SubscriptionStatus.Canceled &&
@@ -160,8 +169,12 @@ export const SettingsBillingCreditsSection = ({
   const isTrialing = subscriptionStatus === SubscriptionStatus.Trialing;
   const shouldUpdatePayment = isSubscriptionPaymentOverdue(subscriptionStatus);
   const hasPermissionToEndTrialPeriod = useHasPermissionFlag(
+    PermissionFlagType.BILLING,
+  );
+  const hasPermissionToViewUsage = useHasPermissionFlag(
     PermissionFlagType.WORKSPACE,
   );
+  const canBuyCreditOneTimeTopUp = useCanBuyCreditOneTimeTopUp();
 
   const { getResourceCreditUsage } = useGetResourceCreditUsage();
 
@@ -171,7 +184,6 @@ export const SettingsBillingCreditsSection = ({
     workspaceCreditsTotalGranted,
     workspaceCreditsExtraGranted,
     workspaceCreditsGrantedForSeats,
-    workspaceCreditsSeats,
   } = getResourceCreditUsage();
 
   const intervalLabel = getIntervalLabel(isMonthlyPlan);
@@ -222,10 +234,12 @@ export const SettingsBillingCreditsSection = ({
   const seatCreditsDisplay = formatNumber(workspaceCreditsGrantedForSeats, {
     decimals: 2,
   });
-  const seatCreditsLabel = plural(workspaceCreditsSeats, {
-    one: `Includes ${seatCreditsDisplay} credits for # seat, reset each period`,
-    other: `Includes ${seatCreditsDisplay} credits for # seats, reset each period`,
+  const packageCreditsDisplay = formatNumber(displayedPackageCredits, {
+    decimals: 2,
   });
+  const seatCreditsLabel = isMonthlyPlan
+    ? t`${seatCreditsDisplay} from seats, reset each month`
+    : t`${seatCreditsDisplay} from seats, reset each year`;
   const remainingCreditsPercentageDisplay = formatNumber(
     clampedRemainingCreditsPercentage,
     { decimals: 0 },
@@ -251,16 +265,42 @@ export const SettingsBillingCreditsSection = ({
               size={theme.icon.size.md}
               color={themeCssVariables.color.green9}
             />
-            <StyledCreditsHeading>
-              <StyledCreditsAmount>
-                {t`${grantedCreditsDisplay} credits`}
-              </StyledCreditsAmount>
-              <StyledCreditsInterval>
-                {isTrialing
-                  ? t`/${intervalLabel} after trial`
-                  : t`/${intervalLabel}`}
-              </StyledCreditsInterval>
-            </StyledCreditsHeading>
+            <Tooltip
+              content={t`Where your credits come from`}
+              description={
+                <StyledCreditsTooltipRows>
+                  <span>{seatCreditsLabel}</span>
+                  {displayedPackageCredits > 0 && (
+                    <span>
+                      {t`${packageCreditsDisplay} from your credit pack, roll over`}
+                    </span>
+                  )}
+                </StyledCreditsTooltipRows>
+              }
+              side="top"
+              delay={TooltipDelay.shortDelay}
+              positionMethod="fixed"
+              disabled={!hasSeatCredits}
+            >
+              <StyledCreditsHeadingTrigger>
+                <StyledCreditsHeading>
+                  <StyledCreditsAmount>
+                    {t`${grantedCreditsDisplay} credits`}
+                  </StyledCreditsAmount>
+                  <StyledCreditsInterval>
+                    {isTrialing
+                      ? t`/${intervalLabel} after trial`
+                      : t`/${intervalLabel}`}
+                  </StyledCreditsInterval>
+                </StyledCreditsHeading>
+                {hasSeatCredits && (
+                  <IconInfoCircle
+                    size={theme.icon.size.sm}
+                    color={themeCssVariables.font.color.light}
+                  />
+                )}
+              </StyledCreditsHeadingTrigger>
+            </Tooltip>
           </StyledCreditsHeadingLeft>
           <ResourceCreditPriceSelector
             resourceCreditPrices={resourceCreditPrices}
@@ -279,9 +319,6 @@ export const SettingsBillingCreditsSection = ({
           />
         </StyledSettingsBillingCardHeader>
         <StyledCreditsCardBody>
-          {hasSeatCredits && (
-            <StyledSeatCreditsText>{seatCreditsLabel}</StyledSeatCreditsText>
-          )}
           <ProgressBar
             value={clampedRemainingCreditsPercentage}
             aria-label={t`Remaining credits`}
@@ -331,12 +368,15 @@ export const SettingsBillingCreditsSection = ({
         </StyledCreditsCardBody>
       </StyledSettingsBillingCard>
       <StyledCreditUsageFooterActions>
-        <NavigationButton
-          to={getSettingsPath(SettingsPath.Usage)}
-          startIcon={<IconChartBar />}
-          size="sm"
-          variant="outline"
-        >{t`View usage`}</NavigationButton>
+        {canBuyCreditOneTimeTopUp && <CreditOneTimeTopUpButton />}
+        {hasPermissionToViewUsage && (
+          <NavigationButton
+            to={getSettingsPath(SettingsPath.Usage)}
+            startIcon={<IconChartBar />}
+            size="sm"
+            variant="outline"
+          >{t`View usage`}</NavigationButton>
+        )}
         <Button
           startIcon={<IconExternalLink />}
           size="sm"

@@ -2,7 +2,6 @@ import {
   getWorkflowVersionUniversalIdentifier,
   type WorkflowManifest,
 } from 'twenty-shared/application';
-import { WorkflowVisibility } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 import { WORKFLOW_CHANGED_IN_BUILDER_REASON } from 'src/engine/core-modules/application/application-manifest/constants/workflow-changed-in-builder-reason.constant';
@@ -88,6 +87,8 @@ export const reconstructWorkflowsManifest = ({
   allFlatEntityMaps,
   exportedObjectUniversalIdentifiers,
   resolvableFieldUniversalIdentifiers,
+  exportedAgentUniversalIdentifiers,
+  exportedEventUniversalIdentifiers,
   isWorkspaceCustomApplication,
   connectedAccounts,
 }: {
@@ -95,6 +96,8 @@ export const reconstructWorkflowsManifest = ({
   allFlatEntityMaps: AllFlatEntityMaps;
   exportedObjectUniversalIdentifiers: ReadonlySet<string>;
   resolvableFieldUniversalIdentifiers: ReadonlySet<string>;
+  exportedAgentUniversalIdentifiers: ReadonlySet<string>;
+  exportedEventUniversalIdentifiers: ReadonlySet<string>;
   isWorkspaceCustomApplication: boolean;
   connectedAccounts: readonly ConnectedAccountForWorkflowStepResolution[];
 }): {
@@ -109,20 +112,12 @@ export const reconstructWorkflowsManifest = ({
       allFlatEntityMaps,
       exportedObjectUniversalIdentifiers,
       resolvableFieldUniversalIdentifiers,
+      exportedAgentUniversalIdentifiers,
+      exportedEventUniversalIdentifiers,
       canReferenceOtherApplicationsWorkflowActions:
         isWorkspaceCustomApplication,
     }),
     connectedAccounts,
-  };
-
-  const getExclusionReason = (flatWorkflow: FlatWorkflow) => {
-    if (flatWorkflow.isSystem) {
-      return 'system workflow';
-    }
-
-    return flatWorkflow.visibility === WorkflowVisibility.PRIVATE
-      ? 'private workflow'
-      : undefined;
   };
 
   const convertFlatWorkflow = (
@@ -159,14 +154,13 @@ export const reconstructWorkflowsManifest = ({
     applicationAllFlatEntityMaps.flatWorkflowMaps,
   )) {
     const { universalIdentifier } = flatWorkflow;
-    const exclusionReason = getExclusionReason(flatWorkflow);
 
-    if (isDefined(exclusionReason)) {
+    if (flatWorkflow.isSystem) {
       coverage.push({
         metadataName: 'workflow',
         universalIdentifier,
         status: ApplicationExportCoverageStatus.EXCLUDED,
-        reason: exclusionReason,
+        reason: 'system workflow',
       });
       continue;
     }

@@ -2,7 +2,6 @@ import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadata
 import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
 import { getRelationObjectMetadataNameSingular } from '@/object-metadata/utils/formatFieldMetadataItemsAsFilterDefinitions';
 import { getFieldMetadataItemById } from '@/object-metadata/utils/getFieldMetadataItemById';
-import { ObjectFilterDropdownRecordPinnedItems } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownRecordPinnedItems';
 import { CURRENT_WORKSPACE_MEMBER_SELECTABLE_ITEM_ID } from '@/object-record/object-filter-dropdown/constants/CurrentWorkspaceMemberSelectableItemId';
 import { useApplyObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useApplyObjectFilterDropdownFilterValue';
 import { useObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useObjectFilterDropdownFilterValue';
@@ -11,40 +10,41 @@ import { objectFilterDropdownSearchInputComponentState } from '@/object-record/o
 import { relationTargetFieldMetadataIdUsedInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/relationTargetFieldMetadataIdUsedInDropdownComponentState';
 import { selectedOperandInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/selectedOperandInDropdownComponentState';
 import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
-import { MultipleSelectDropdown } from '@/object-record/select/components/MultipleSelectDropdown';
-import { useRecordsForSelect } from '@/object-record/select/hooks/useRecordsForSelect';
+import { RelationFilterValueDropdownContent } from '@/object-record/record-filter/components/RelationFilterValueDropdownContent';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { type SelectableItem } from '@/object-record/select/types/SelectableItem';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
+import { useRecordsForSelect } from '@/object-record/select/hooks/useRecordsForSelect';
 import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
-import { type RelationFilterValue } from '@/views/view-filter-value/types/RelationFilterValue';
-import { t } from '@lingui/core/macro';
+import { type RelationFilterValue } from '@/object-record/record-filter/types/RelationFilterValue';
+import { buildRelationFilterJsonValue } from '@/object-record/record-filter/utils/buildRelationFilterJsonValue';
 import {
   arrayOfUuidOrVariableSchema,
   isDefined,
   jsonRelationFilterValueSchema,
 } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
-import { IconUserCircle } from 'twenty-ui/icon';
 import { allowRequestsToTwentyIconsState } from '@/client-config/states/allowRequestsToTwentyIcons';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useLingui } from '@lingui/react/macro';
 
 export const EMPTY_FILTER_VALUE: string = JSON.stringify({
   isCurrentWorkspaceMemberSelected: false,
   selectedRecordIds: [],
-} satisfies RelationFilterValue);
+} satisfies Pick<
+  RelationFilterValue,
+  'isCurrentWorkspaceMemberSelected' | 'selectedRecordIds'
+>);
 
 export const MAX_RECORDS_TO_DISPLAY = 3;
 
 type ObjectFilterDropdownRecordSelectProps = {
   recordFilterId?: string;
-  dropdownId: string;
 };
 
 type ObjectFilterDropdownRecordSelectContentProps = {
   objectNameSingular: string;
   recordFilterId?: string;
-  dropdownId: string;
 };
 
 // Owns the record-picker hooks. Rendered only once an object to pick from has
@@ -52,8 +52,8 @@ type ObjectFilterDropdownRecordSelectContentProps = {
 const ObjectFilterDropdownRecordSelectContent = ({
   objectNameSingular,
   recordFilterId,
-  dropdownId,
 }: ObjectFilterDropdownRecordSelectContentProps) => {
+  const { t } = useLingui();
   const fieldMetadataItemUsedInFilterDropdown = useAtomComponentSelectorValue(
     fieldMetadataItemUsedInDropdownComponentSelector,
   );
@@ -73,6 +73,10 @@ const ObjectFilterDropdownRecordSelectContent = ({
   );
 
   const objectFilterDropdownSearchInput = useAtomComponentStateValue(
+    objectFilterDropdownSearchInputComponentState,
+  );
+
+  const setObjectFilterDropdownSearchInput = useSetAtomComponentState(
     objectFilterDropdownSearchInputComponentState,
   );
 
@@ -128,28 +132,13 @@ const ObjectFilterDropdownRecordSelectContent = ({
       allowRequestsToTwentyIcons,
     });
 
-  const currentWorkspaceMemberSelectableItem: SelectableItem = {
-    id: CURRENT_WORKSPACE_MEMBER_SELECTABLE_ITEM_ID,
-    name: t`Me`,
-    isSelected: isCurrentWorkspaceMemberSelected ?? false,
-    AvatarIcon: IconUserCircle,
-  };
-
-  const pinnedSelectableItems: SelectableItem[] =
-    objectNameSingular === 'workspaceMember'
-      ? [currentWorkspaceMemberSelectableItem]
-      : [];
-
-  const filteredPinnedSelectableItems = pinnedSelectableItems.filter((item) =>
-    item.name
-      .toLowerCase()
-      .includes(objectFilterDropdownSearchInput.toLowerCase()),
-  );
-
-  const handleMultipleRecordSelectChange = (
-    itemToSelect: SelectableItem,
-    isNewSelectedValue: boolean,
-  ) => {
+  const handleMultipleRecordSelectChange = ({
+    itemToSelect,
+    isNewSelectedValue,
+  }: {
+    itemToSelect: Pick<SelectableItem, 'id'>;
+    isNewSelectedValue: boolean;
+  }) => {
     if (loading) {
       return;
     }
@@ -189,7 +178,7 @@ const ObjectFilterDropdownRecordSelectContent = ({
       .map((record) => record.name);
 
     const selectedPinnedItemNames = newIsCurrentWorkspaceMemberSelected
-      ? [currentWorkspaceMemberSelectableItem.name]
+      ? [t`Me`]
       : [];
 
     const selectedItemNames = [
@@ -203,47 +192,35 @@ const ObjectFilterDropdownRecordSelectContent = ({
         : selectedItemNames.join(', ');
 
     if (isDefined(selectedOperandInDropdown)) {
-      const newFilterValue =
-        newSelectedRecordIds.length > 0 || newIsCurrentWorkspaceMemberSelected
-          ? JSON.stringify({
-              isCurrentWorkspaceMemberSelected:
-                newIsCurrentWorkspaceMemberSelected,
-              selectedRecordIds: newSelectedRecordIds,
-            } satisfies RelationFilterValue)
-          : '';
+      const newFilterValue = buildRelationFilterJsonValue({
+        isCurrentWorkspaceMemberSelected:
+          newIsCurrentWorkspaceMemberSelected ?? false,
+        selectedRecordIds: newSelectedRecordIds,
+      });
 
       applyObjectFilterDropdownFilterValue(newFilterValue, filterDisplayValue);
     }
   };
 
   return (
-    <>
-      {filteredPinnedSelectableItems.length > 0 && (
-        <>
-          <ObjectFilterDropdownRecordPinnedItems
-            selectableItems={filteredPinnedSelectableItems}
-            onChange={handleMultipleRecordSelectChange}
-          />
-          <DropdownMenuSeparator />
-        </>
-      )}
-      <MultipleSelectDropdown
-        selectableListId="object-filter-record-select-id"
-        focusId={dropdownId}
-        itemsToSelect={recordsToSelect}
-        filteredSelectedItems={filteredSelectedRecords}
-        selectedItems={selectedRecords}
-        onChange={handleMultipleRecordSelectChange}
-        searchFilter={objectFilterDropdownSearchInput}
-        loadingItems={loading}
-      />
-    </>
+    <RelationFilterValueDropdownContent
+      objectNameSingular={objectNameSingular}
+      targetObjectLabelPlural={objectLabelPlural}
+      searchFilter={objectFilterDropdownSearchInput}
+      onSearchChange={setObjectFilterDropdownSearchInput}
+      isCurrentWorkspaceMemberSelected={
+        isCurrentWorkspaceMemberSelected ?? false
+      }
+      recordsToSelect={recordsToSelect}
+      filteredSelectedRecords={filteredSelectedRecords}
+      loading={loading}
+      onSelectChange={handleMultipleRecordSelectChange}
+    />
   );
 };
 
 export const ObjectFilterDropdownRecordSelect = ({
   recordFilterId,
-  dropdownId,
 }: ObjectFilterDropdownRecordSelectProps) => {
   const fieldMetadataItemUsedInFilterDropdown = useAtomComponentSelectorValue(
     fieldMetadataItemUsedInDropdownComponentSelector,
@@ -295,7 +272,6 @@ export const ObjectFilterDropdownRecordSelect = ({
     <ObjectFilterDropdownRecordSelectContent
       objectNameSingular={objectNameSingular}
       recordFilterId={recordFilterId}
-      dropdownId={dropdownId}
     />
   );
 };

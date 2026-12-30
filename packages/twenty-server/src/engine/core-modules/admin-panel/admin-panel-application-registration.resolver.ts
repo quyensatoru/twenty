@@ -1,3 +1,4 @@
+import { UseGuards } from '@nestjs/common';
 import { Context, Int, Parent, ResolveField } from '@nestjs/graphql';
 
 import { AdminResolver } from 'src/engine/api/graphql/graphql-config/decorators/admin-resolver.decorator';
@@ -6,7 +7,12 @@ import { ApplicationRegistrationEntity } from 'src/engine/core-modules/applicati
 import { ApplicationRegistrationConfigurationIssue } from 'src/engine/core-modules/application/application-registration/enums/application-registration-configuration-issue.enum';
 import { type AdminApplicationRegistrationListItem } from 'src/engine/core-modules/application/application-registration/dtos/paginated-application-registrations.dto';
 import { getApplicationAuthorDisplayName } from 'src/engine/core-modules/application/application-registration/utils/get-application-author-display-name.util';
+import { ApplicationBillingOperationAmountDTO } from 'src/engine/core-modules/application/dtos/application-billing-operation-amount.dto';
+import { ApplicationBillingPriceDTO } from 'src/engine/core-modules/application/dtos/application-billing-price.dto';
+import { toApplicationBillingOperationAmountDtos } from 'src/engine/core-modules/application/utils/to-application-billing-operation-amount-dtos.util';
+import { toApplicationBillingPriceDto } from 'src/engine/core-modules/application/utils/to-application-billing-price-dto.util';
 import { type IDataloaders } from 'src/engine/dataloaders/dataloader.interface';
+import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 
 @AdminResolver(() => ApplicationRegistrationEntity)
 export class AdminPanelApplicationRegistrationResolver {
@@ -15,6 +21,7 @@ export class AdminPanelApplicationRegistrationResolver {
   ) {}
 
   @ResolveField(() => Boolean)
+  @UseGuards(NoPermissionGuard)
   async isConfigured(
     @Parent()
     registration:
@@ -35,6 +42,7 @@ export class AdminPanelApplicationRegistrationResolver {
   }
 
   @ResolveField(() => [ApplicationRegistrationConfigurationIssue])
+  @UseGuards(NoPermissionGuard)
   async configurationIssues(
     @Parent()
     registration:
@@ -48,6 +56,7 @@ export class AdminPanelApplicationRegistrationResolver {
   }
 
   @ResolveField(() => Int)
+  @UseGuards(NoPermissionGuard)
   async installCount(
     @Parent()
     registration:
@@ -65,11 +74,13 @@ export class AdminPanelApplicationRegistrationResolver {
   }
 
   @ResolveField(() => String, { nullable: true })
+  @UseGuards(NoPermissionGuard)
   author(@Parent() registration: ApplicationRegistrationEntity): string | null {
     return getApplicationAuthorDisplayName(registration.author);
   }
 
   @ResolveField(() => String, { nullable: true })
+  @UseGuards(NoPermissionGuard)
   logoUrl(
     @Parent() registration: ApplicationRegistrationEntity,
   ): string | null {
@@ -78,7 +89,38 @@ export class AdminPanelApplicationRegistrationResolver {
     );
   }
 
+  @ResolveField(() => [ApplicationBillingPriceDTO])
+  @UseGuards(NoPermissionGuard)
+  billingPrices(
+    @Parent() registration: ApplicationRegistrationEntity,
+  ): ApplicationBillingPriceDTO[] {
+    return (registration.billingPrices ?? []).map(toApplicationBillingPriceDto);
+  }
+
+  @ResolveField(() => [ApplicationBillingOperationAmountDTO])
+  @UseGuards(NoPermissionGuard)
+  async billingOperationAmounts(
+    @Parent() registration: ApplicationRegistrationEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<ApplicationBillingOperationAmountDTO[]> {
+    const billing =
+      await context.loaders.applicationRegistrationBillingLoader.load({
+        applicationRegistrationId: registration.id,
+      });
+
+    return toApplicationBillingOperationAmountDtos({
+      declaredOperations: billing?.operations ?? {},
+      billingOperationAmounts: registration.billingOperationAmounts,
+      shouldIncludeUndeclaredOperations: true,
+      installedOperationNames:
+        await context.loaders.applicationRegistrationInstalledBillingOperationNamesLoader.load(
+          { applicationRegistrationId: registration.id },
+        ),
+    });
+  }
+
   @ResolveField(() => [String])
+  @UseGuards(NoPermissionGuard)
   galleryImagesUrls(
     @Parent() registration: ApplicationRegistrationEntity,
   ): string[] {

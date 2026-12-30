@@ -1,11 +1,12 @@
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { MEMBER_ROLE_UNIVERSAL_IDENTIFIER } from 'twenty-shared/constants';
 
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
 import { SettingsRoleApplicability } from '@/settings/roles/role-settings/components/SettingsRoleApplicability';
 import { SettingsRoleSettingsDeleteRoleConfirmationModal } from '@/settings/roles/role-settings/components/SettingsRoleSettingsDeleteRoleConfirmationModal';
 import { ROLE_SETTINGS_DELETE_ROLE_CONFIRMATION_MODAL_ID } from '@/settings/roles/role-settings/components/constants/RoleSettingsDeleteRoleConfirmationModalId';
+import { SETTINGS_ROLE_FORM_DEFINITION } from '@/settings/roles/role/constants/SettingsRoleFormDefinition';
+import { useSettingsRoleTargets } from '@/settings/roles/hooks/useSettingsRoleTargets';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
 import { IconPicker } from '@/ui/input/components/IconPicker';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
@@ -17,6 +18,7 @@ import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
 import { Section } from 'twenty-ui/components/layout';
 import { Button } from 'twenty-ui/primitives/input';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledInputsContainer = styled.div`
   display: flex;
@@ -41,6 +43,7 @@ export const SettingsRoleSettings = ({
   isEditable,
   isCreateMode,
 }: SettingsRoleSettingsProps) => {
+  const { t } = useLingui();
   const settingsDraftRole = useAtomFamilyStateValue(
     settingsDraftRoleFamilyState,
     roleId,
@@ -49,6 +52,8 @@ export const SettingsRoleSettings = ({
     settingsDraftRoleFamilyState,
     roleId,
   );
+
+  const roleTargets = useSettingsRoleTargets(roleId);
 
   const currentWorkspace = useAtomStateValue(currentWorkspaceState);
 
@@ -61,9 +66,9 @@ export const SettingsRoleSettings = ({
   const hasTargetsDefaultRoleCannotTake =
     isEditable &&
     ((defaultRole?.canBeAssignedToApiKeys === false &&
-      settingsDraftRole.apiKeys.length > 0) ||
+      roleTargets.apiKeys.length > 0) ||
       (defaultRole?.canBeAssignedToAgents === false &&
-        settingsDraftRole.agents.length > 0));
+        roleTargets.agents.length > 0));
 
   const getDeleteRoleDescription = () => {
     if (isMemberRole) {
@@ -111,7 +116,7 @@ export const SettingsRoleSettings = ({
                 label: value,
               });
             }}
-            placeholder={t`Role name`}
+            placeholder={t(SETTINGS_ROLE_FORM_DEFINITION.label.label)}
             disabled={!isEditable}
           />
         </StyledInputsContainer>
@@ -132,11 +137,7 @@ export const SettingsRoleSettings = ({
       </Section.Root>
 
       <SettingsRoleApplicability
-        values={{
-          canBeAssignedToUsers: settingsDraftRole.canBeAssignedToUsers,
-          canBeAssignedToAgents: settingsDraftRole.canBeAssignedToAgents,
-          canBeAssignedToApiKeys: settingsDraftRole.canBeAssignedToApiKeys,
-        }}
+        values={settingsDraftRole}
         onApplicabilityChange={(key, value) => {
           setSettingsDraftRole({
             ...settingsDraftRole,

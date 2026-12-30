@@ -1,35 +1,42 @@
 import { VIEW_GROUP_VISIBLE_OPTIONS_MAX } from 'twenty-shared/constants';
-import { type EnumFieldMetadataType } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { type EnumFieldMetadataType, type FromTo } from 'twenty-shared/types';
+import { isFieldMetadataOptionActive } from 'twenty-shared/utils';
+import { v7 } from 'uuid';
 
-import {
-  FlatEntityMapsException,
-  FlatEntityMapsExceptionCode,
-} from 'src/engine/metadata-modules/flat-entity/exceptions/flat-entity-maps.exception';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { findFlatEntityByUniversalIdentifierOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier-or-throw.util';
 import { findManyFlatEntityByIdInFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-many-flat-entity-by-id-in-flat-entity-maps-or-throw.util';
 import { type FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
 import { compareTwoFlatFieldMetadataEnumOptions } from 'src/engine/metadata-modules/flat-field-metadata/utils/compare-two-flat-field-metadata-enum-options.util';
 import { type FlatViewGroup } from 'src/engine/metadata-modules/flat-view-group/types/flat-view-group.type';
+import { buildIsSameViewGroup } from 'src/engine/metadata-modules/flat-view-group/utils/build-is-same-view-group.util';
+import { findFlatViewsByMainGroupByFieldMetadataId } from 'src/engine/metadata-modules/flat-view/utils/find-flat-views-by-main-group-by-field-metadata-id.util';
+import { isFlatEntityActive } from 'src/engine/metadata-modules/overrides/utils/is-flat-entity-active.util';
+import { replaceFlatEntities } from 'src/engine/metadata-modules/overrides/utils/replace-flat-entities.util';
+import { resolveEffectiveFlatEntity } from 'src/engine/metadata-modules/overrides/utils/resolve-effective-flat-entity.util';
 import { reduceFlatViewGroupsByViewUniversalIdentifier } from 'src/engine/metadata-modules/flat-view-group/utils/reduce-flat-view-groups-by-view-universal-identifier.util';
+
+const NO_VIEW_GROUP_POSITION = -1;
 
 type RecomputeViewGroupsOnFlatFieldMetadataOptionsUpdateArgs = {
   fromFlatFieldMetadata: FlatFieldMetadata<EnumFieldMetadataType>;
-  toOptions: FlatFieldMetadata<EnumFieldMetadataType>['options'];
-} & Pick<AllFlatEntityMaps, 'flatViewMaps' | 'flatViewGroupMaps'>;
+  workspaceCustomApplicationUniversalIdentifier: string;
+} & FromTo<FlatFieldMetadata<EnumFieldMetadataType>['options'], 'options'> &
+  Pick<AllFlatEntityMaps, 'flatViewMaps' | 'flatViewGroupMaps'>;
 
 export type FlatViewGroupsToDeleteUpdateAndCreate = {
   flatViewGroupsToDelete: FlatViewGroup[];
   flatViewGroupsToUpdate: FlatViewGroup[];
   flatViewGroupsToCreate: FlatViewGroup[];
 };
+
 export const recomputeViewGroupsOnFlatFieldMetadataOptionsUpdate = ({
   flatViewMaps,
   flatViewGroupMaps,
   fromFlatFieldMetadata,
+  fromOptions,
   toOptions,
+  workspaceCustomApplicationUniversalIdentifier,
 }: RecomputeViewGroupsOnFlatFieldMetadataOptionsUpdateArgs): FlatViewGroupsToDeleteUpdateAndCreate => {
   const {
     deleted: deletedFieldMetadataOptions,
@@ -37,13 +44,14 @@ export const recomputeViewGroupsOnFlatFieldMetadataOptionsUpdate = ({
     created: createdFieldMetadataOptions,
   } = compareTwoFlatFieldMetadataEnumOptions({
     compareLabel: false,
-    fromOptions: fromFlatFieldMetadata.options,
-    toOptions,
+    // An inactive option has no group, so deactivating removes it and reactivating recreates it.
+    fromOptions: fromOptions.filter(isFieldMetadataOptionActive),
+    toOptions: toOptions.filter(isFieldMetadataOptionActive),
   });
 
-  const flatViewsAffected = findManyFlatEntityByIdInFlatEntityMapsOrThrow({
-    flatEntityIds: fromFlatFieldMetadata.mainGroupByFieldMetadataViewIds,
-    flatEntityMaps: flatViewMaps,
+  const flatViewsAffected = findFlatViewsByMainGroupByFieldMetadataId({
+    flatViewMaps,
+    fieldMetadataId: fromFlatFieldMetadata.id,
   });
 
   const flatViewGroups = findManyFlatEntityByIdInFlatEntityMapsOrThrow({
@@ -51,9 +59,14 @@ export const recomputeViewGroupsOnFlatFieldMetadataOptionsUpdate = ({
       (flatView) => flatView.viewGroupIds,
     ),
     flatEntityMaps: flatViewGroupMaps,
-  });
+  }).filter((flatViewGroup) =>
+    isFlatEntityActive({
+      metadataName: 'viewGroup',
+      flatEntity: flatViewGroup,
+    }),
+  );
 
-  if (flatViewGroups.length === 0) {
+  if (flatViewsAffected.length === 0) {
     return {
       flatViewGroupsToCreate: [],
       flatViewGroupsToDelete: [],
@@ -78,13 +91,27 @@ export const recomputeViewGroupsOnFlatFieldMetadataOptionsUpdate = ({
       ),
   );
 
-  const remainingFlatViewGroups = flatViewGroups.filter(
-    (flatViewGroup) =>
-      !flatViewGroupsToDelete.some(
-        (flatViewGroupToDelete) =>
-          flatViewGroupToDelete.id === flatViewGroup.id,
-      ),
-  );
+  const remainingFlatViewGroups = flatViewGroups
+    .filter(
+      (flatViewGroup) =>
+        !flatViewGroupsToDelete.some(
+          (flatViewGroupToDelete) =>
+            flatViewGroupToDelete.id === flatViewGroup.id,
+        ),
+    )
+    .map(
+      (flatViewGroup) =>
+        flatViewGroupsToUpdate.find(
+          (flatViewGroupToUpdate) =>
+            flatViewGroupToUpdate.id === flatViewGroup.id,
+        ) ?? flatViewGroup,
+    )
+    .map((flatViewGroup) =>
+      resolveEffectiveFlatEntity({
+        metadataName: 'viewGroup',
+        flatEntity: flatViewGroup,
+      }),
+    );
 
   const viewGroupsByViewUniversalIdentifier =
     reduceFlatViewGroupsByViewUniversalIdentifier({
@@ -104,69 +131,91 @@ export const recomputeViewGroupsOnFlatFieldMetadataOptionsUpdate = ({
       {},
     );
 
-  const viewUniversalIdentifiers = Object.keys(
-    viewGroupsByViewUniversalIdentifier.flatViewGroupRecordByViewUniversalIdentifier,
+  // Taken from the views, not their groups: a view whose options were all inactive has no group left.
+  const viewUniversalIdentifiers = flatViewsAffected.map(
+    (flatView) => flatView.universalIdentifier,
   );
 
   const createdAt = new Date().toISOString();
   const flatViewGroupsToCreate = createdFieldMetadataOptions.flatMap(
     (option, createdOptionIndex) =>
-      viewUniversalIdentifiers.map<FlatViewGroup>((viewUniversalIdentifier) => {
-        const viewGroupHighestPosition =
-          viewGroupsByViewUniversalIdentifier
-            .highestViewGroupPositionByViewUniversalIdentifier[
-            viewUniversalIdentifier
-          ];
-
-        if (!isDefined(viewGroupHighestPosition)) {
-          throw new FlatEntityMapsException(
-            'View universal identifier highest position not found, should never occur',
-            FlatEntityMapsExceptionCode.ENTITY_NOT_FOUND,
+      viewUniversalIdentifiers.flatMap<FlatViewGroup>(
+        (viewUniversalIdentifier) => {
+          const hasViewGroupForOption = remainingFlatViewGroups.some(
+            (flatViewGroup) =>
+              flatViewGroup.viewUniversalIdentifier ===
+                viewUniversalIdentifier &&
+              flatViewGroup.fieldValue === option.value,
           );
-        }
 
-        const currentVisibleCount =
-          visibleViewGroupCountByViewUniversalIdentifier[
-            viewUniversalIdentifier
-          ] ?? 0;
-        const isVisible = currentVisibleCount < VIEW_GROUP_VISIBLE_OPTIONS_MAX;
+          if (hasViewGroupForOption) {
+            return [];
+          }
 
-        if (isVisible) {
-          visibleViewGroupCountByViewUniversalIdentifier[
-            viewUniversalIdentifier
-          ] = currentVisibleCount + 1;
-        }
+          const viewGroupHighestPosition =
+            viewGroupsByViewUniversalIdentifier
+              .highestViewGroupPositionByViewUniversalIdentifier[
+              viewUniversalIdentifier
+            ] ?? NO_VIEW_GROUP_POSITION;
 
-        const viewGroupId = v4();
+          const currentVisibleCount =
+            visibleViewGroupCountByViewUniversalIdentifier[
+              viewUniversalIdentifier
+            ] ?? 0;
+          const isVisible =
+            currentVisibleCount < VIEW_GROUP_VISIBLE_OPTIONS_MAX;
 
-        const flatView = findFlatEntityByUniversalIdentifierOrThrow({
-          flatEntityMaps: flatViewMaps,
-          universalIdentifier: viewUniversalIdentifier,
-        });
+          if (isVisible) {
+            visibleViewGroupCountByViewUniversalIdentifier[
+              viewUniversalIdentifier
+            ] = currentVisibleCount + 1;
+          }
 
-        return {
-          id: viewGroupId,
-          fieldMetadataId: fromFlatFieldMetadata.id,
-          viewId: flatView.id,
-          viewUniversalIdentifier,
-          workspaceId,
-          createdAt: createdAt,
-          updatedAt: createdAt,
-          deletedAt: null,
-          universalIdentifier: viewGroupId,
-          isVisible,
-          fieldValue: option.value,
-          position: viewGroupHighestPosition + createdOptionIndex + 1,
-          applicationId: fromFlatFieldMetadata.applicationId,
-          applicationUniversalIdentifier:
-            fromFlatFieldMetadata.applicationUniversalIdentifier,
-        };
-      }),
+          const viewGroupId = v7();
+
+          const flatView = findFlatEntityByUniversalIdentifierOrThrow({
+            flatEntityMaps: flatViewMaps,
+            universalIdentifier: viewUniversalIdentifier,
+          });
+
+          return {
+            id: viewGroupId,
+            fieldMetadataId: fromFlatFieldMetadata.id,
+            viewId: flatView.id,
+            viewUniversalIdentifier,
+            workspaceId,
+            createdAt: createdAt,
+            updatedAt: createdAt,
+            deletedAt: null,
+            isActive: true,
+            overrides: null,
+            universalIdentifier: viewGroupId,
+            isVisible,
+            fieldValue: option.value,
+            position: viewGroupHighestPosition + createdOptionIndex + 1,
+            applicationId: fromFlatFieldMetadata.applicationId,
+            applicationUniversalIdentifier:
+              fromFlatFieldMetadata.applicationUniversalIdentifier,
+          };
+        },
+      ),
   );
 
+  const viewGroupReplacement = replaceFlatEntities({
+    metadataName: 'viewGroup',
+    flatEntitiesToRemove: flatViewGroupsToDelete,
+    flatEntitiesToCreate: flatViewGroupsToCreate,
+    flatEntityMaps: flatViewGroupMaps,
+    isSameElement: buildIsSameViewGroup({ flatViews: flatViewsAffected }),
+    workspaceCustomApplicationUniversalIdentifier,
+  });
+
   return {
-    flatViewGroupsToCreate,
-    flatViewGroupsToDelete,
-    flatViewGroupsToUpdate,
+    flatViewGroupsToCreate: viewGroupReplacement.flatEntityToCreate,
+    flatViewGroupsToDelete: viewGroupReplacement.flatEntityToDelete,
+    flatViewGroupsToUpdate: [
+      ...flatViewGroupsToUpdate,
+      ...viewGroupReplacement.flatEntityToUpdate,
+    ],
   };
 };

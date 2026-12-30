@@ -1,4 +1,4 @@
-import { assertUnreachable, isDefined } from 'twenty-shared/utils';
+import { assertUnreachable } from 'twenty-shared/utils';
 
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/add-flat-entity-to-flat-entity-and-related-entity-maps-through-mutation-or-throw.util';
@@ -15,12 +15,7 @@ export const optimisticallyApplyCreateActionOnAllFlatEntityMaps = ({
 }: OptimisticallyApplyCreateActionOnAllFlatEntityMapsArgs): AllFlatEntityMaps => {
   switch (flatAction.metadataName) {
     case 'fieldMetadata': {
-      const flatFieldMetadatas = [
-        flatAction.flatEntity,
-        flatAction.relatedFlatFieldMetadata,
-      ].filter(isDefined);
-
-      flatFieldMetadatas.forEach((flatEntity) =>
+      flatAction.flatEntities.forEach((flatEntity) =>
         addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow({
           flatEntity,
           flatEntityAndRelatedMapsToMutate: allFlatEntityMaps,
@@ -32,7 +27,7 @@ export const optimisticallyApplyCreateActionOnAllFlatEntityMaps = ({
     }
     case 'objectMetadata': {
       addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow({
-        flatEntity: flatAction.flatEntity,
+        flatEntity: flatAction.flatEntities[0],
         flatEntityAndRelatedMapsToMutate: allFlatEntityMaps,
         metadataName: flatAction.metadataName,
       });
@@ -48,13 +43,15 @@ export const optimisticallyApplyCreateActionOnAllFlatEntityMaps = ({
       return allFlatEntityMaps;
     }
     case 'searchFieldMetadata': {
-      addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow({
-        flatEntity: flatAction.flatEntity,
-        flatEntityAndRelatedMapsToMutate: allFlatEntityMaps,
-        metadataName: flatAction.metadataName,
-        // searchFieldMetadata is created before its parent object and fields
-        skipMissingRelatedEntities: true,
-      });
+      flatAction.flatEntities.forEach((flatEntity) =>
+        addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow({
+          flatEntity,
+          flatEntityAndRelatedMapsToMutate: allFlatEntityMaps,
+          metadataName: flatAction.metadataName,
+          // searchFieldMetadata is created before its parent object and fields
+          skipMissingRelatedEntities: true,
+        }),
+      );
 
       return allFlatEntityMaps;
     }
@@ -65,6 +62,7 @@ export const optimisticallyApplyCreateActionOnAllFlatEntityMaps = ({
     case 'viewSort':
     case 'rowLevelPermissionPredicate':
     case 'rowLevelPermissionPredicateGroup':
+    case 'rowLevelPermissionRule':
     case 'viewFilterGroup':
     case 'index':
     case 'logicFunction':
@@ -76,10 +74,13 @@ export const optimisticallyApplyCreateActionOnAllFlatEntityMaps = ({
     case 'pageLayout':
     case 'pageLayoutWidget':
     case 'pageLayoutTab':
+    case 'pageLayoutFilter':
+    case 'pageLayoutFilterBinding':
     case 'commandMenuItem':
     case 'frontComponent':
     case 'navigationMenuItem':
     case 'rolePermissionFlag':
+    case 'roleApplication':
     case 'permissionFlag':
     case 'objectPermission':
     case 'fieldPermission':
@@ -90,16 +91,22 @@ export const optimisticallyApplyCreateActionOnAllFlatEntityMaps = ({
     case 'workflowVersion':
     case 'connectionProvider':
     case 'messagingProvider':
+    case 'eventMetadata':
+    case 'trigger':
     case 'timelineActivityType':
     case 'agentChatChannel':
     case 'agentChatChannelRole':
     case 'settingsMenuItem':
+    case 'fieldMetadataOption':
+    case 'relatedRecordPath':
     case 'validationRule': {
-      addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow({
-        flatEntity: flatAction.flatEntity,
-        flatEntityAndRelatedMapsToMutate: allFlatEntityMaps,
-        metadataName: flatAction.metadataName,
-      });
+      flatAction.flatEntities.forEach((flatEntity) =>
+        addFlatEntityToFlatEntityAndRelatedEntityMapsThroughMutationOrThrow({
+          flatEntity,
+          flatEntityAndRelatedMapsToMutate: allFlatEntityMaps,
+          metadataName: flatAction.metadataName,
+        }),
+      );
 
       return allFlatEntityMaps;
     }

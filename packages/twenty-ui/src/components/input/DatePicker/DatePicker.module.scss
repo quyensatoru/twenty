@@ -102,13 +102,21 @@
   color: var(--t-font-color-secondary);
 }
 
+.calendar :global(.react-datepicker__day--disabled) {
+  color: var(--t-font-color-light);
+  cursor: default;
+  &:hover {
+    color: var(--t-font-color-light);
+  }
+}
+
 .calendar :global(.react-datepicker__day--selected),
 .calendar :global(.react-datepicker__day--in-range),
 .calendar :global(.react-datepicker__day--range-start),
 .calendar :global(.react-datepicker__day--range-end) {
-  background-color: var(--t-color-blue);
-  color: var(--t-background-primary);
+  background-color: var(--t-accent-accent9);
+  color: var(--t-font-color-on-accent);
   &:hover {
-    color: var(--t-background-primary);
+    color: var(--t-font-color-on-accent);
   }
 }

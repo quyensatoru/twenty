@@ -24,6 +24,7 @@ export const useIncrementalFetchAndMutateRecords = <T>({
   orderBy,
   limit = DEFAULT_QUERY_PAGE_SIZE,
   recordGqlFields,
+  fetchPolicy,
 }: UseIncrementalFetchAndMutateRecordsParams<T>) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState<ObjectRecordQueryProgress>({
@@ -39,6 +40,7 @@ export const useIncrementalFetchAndMutateRecords = <T>({
     orderBy,
     limit,
     recordGqlFields,
+    fetchPolicy,
   });
 
   const { objectMetadataItem } = useObjectMetadataItem({
@@ -113,14 +115,16 @@ export const useIncrementalFetchAndMutateRecords = <T>({
           });
         }
 
-        if (fetchMoreResult?.pageInfo.hasNextPage === false) {
+        const hasNextPage = fetchMoreResult?.pageInfo.hasNextPage;
+
+        if (isDefined(hasNextPage) && !hasNextPage) {
           break;
         }
 
         lastCursor = fetchMoreResult?.pageInfo.endCursor ?? null;
       }
     } catch (error) {
-      if ((error as any).name === 'AbortError') {
+      if (error instanceof Error && error.name === 'AbortError') {
         return;
       }
 

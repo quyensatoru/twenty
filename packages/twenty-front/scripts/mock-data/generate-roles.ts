@@ -8,16 +8,12 @@ const GET_ROLES_QUERY = `
     getRoles {
       __typename
       id
+      universalIdentifier
       label
       description
       icon
-      canUpdateAllSettings
-      canAccessAllTools
       isEditable
-      canReadAllObjectRecords
-      canUpdateAllObjectRecords
-      canSoftDeleteAllObjectRecords
-      canDestroyAllObjectRecords
+      areRecordPermissionsEditable
       canBeAssignedToUsers
       canBeAssignedToAgents
       canBeAssignedToApiKeys
@@ -56,76 +52,7 @@ const GET_ROLES_QUERY = `
         expiresAt
         revokedAt
       }
-      permissionFlags {
-        __typename
-        id
-        flag
-        roleId
-      }
-      objectPermissions {
-        __typename
-        objectMetadataId
-        canReadObjectRecords
-        canUpdateObjectRecords
-        canSoftDeleteObjectRecords
-        canDestroyObjectRecords
-        restrictedFields
-        rowLevelPermissionPredicates {
-          __typename
-          id
-          fieldMetadataId
-          objectMetadataId
-          operand
-          subFieldName
-          workspaceMemberFieldMetadataId
-          workspaceMemberSubFieldName
-          rowLevelPermissionPredicateGroupId
-          positionInRowLevelPermissionPredicateGroup
-          roleId
-          value
-        }
-        rowLevelPermissionPredicateGroups {
-          __typename
-          id
-          parentRowLevelPermissionPredicateGroupId
-          logicalOperator
-          positionInRowLevelPermissionPredicateGroup
-          roleId
-          objectMetadataId
-        }
-      }
-      fieldPermissions {
-        __typename
-        objectMetadataId
-        fieldMetadataId
-        canReadFieldValue
-        canUpdateFieldValue
-        id
-        roleId
-      }
-      rowLevelPermissionPredicates {
-        __typename
-        id
-        fieldMetadataId
-        objectMetadataId
-        operand
-        subFieldName
-        workspaceMemberFieldMetadataId
-        workspaceMemberSubFieldName
-        rowLevelPermissionPredicateGroupId
-        positionInRowLevelPermissionPredicateGroup
-        roleId
-        value
-      }
-      rowLevelPermissionPredicateGroups {
-        __typename
-        id
-        parentRowLevelPermissionPredicateGroupId
-        logicalOperator
-        positionInRowLevelPermissionPredicateGroup
-        roleId
-        objectMetadataId
-      }
+      manifest
     }
   }
 `;

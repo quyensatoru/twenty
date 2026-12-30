@@ -4,6 +4,7 @@ import { isNonEmptyString } from '@sniptt/guards';
 import { type Request, type Response } from 'express';
 import { isDefined } from 'twenty-shared/utils';
 
+import { InsufficientOAuthScopeException } from 'src/engine/core-modules/application/application-oauth/exceptions/insufficient-oauth-scope.exception';
 import {
   AuthException,
   AuthExceptionCode,
@@ -100,7 +101,10 @@ export class MiddlewareService {
       ];
     }
 
-    const statusCode = 200;
+    const statusCode =
+      error instanceof InsufficientOAuthScopeException
+        ? error.getStatus()
+        : 200;
 
     res.writeHead(statusCode, {
       'Content-Type': 'application/json',
@@ -170,7 +174,7 @@ export class MiddlewareService {
       throw error;
     }
 
-    // GraphQL record resolvers run no AuthPrincipalGuard, so agent tokens are refused here
+    // GraphQL record resolvers run no AccessPolicyGuard, so agent tokens are refused here
     if (isDefined(data.agentId)) {
       throw new AuthException(
         'This token is only accepted by MCP',

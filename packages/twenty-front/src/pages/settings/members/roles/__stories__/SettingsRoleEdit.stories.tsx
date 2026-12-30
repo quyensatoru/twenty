@@ -11,6 +11,7 @@ import { mockedApolloClient } from '~/testing/mockedApolloClient';
 
 import { SettingsRoleEdit } from '~/pages/settings/members/roles/SettingsRoleEdit';
 
+const GUEST_ROLE_ID = '7e1d1fc4-e9b2-4376-b052-0ddc77428863';
 const OBJECT_RESTRICTED_ROLE_ID = '1e5b6baf-cd29-4d78-a3f1-55fb1fd27a81';
 
 const meta: Meta<PageDecoratorArgs> = {
@@ -37,7 +38,7 @@ export type Story = StoryObj<typeof SettingsRoleEdit>;
 
 export const Default: Story = {};
 
-export const ObjectPermissionRowMenu: Story = {
+export const ObjectOverrideExpandsInPlace: Story = {
   args: {
     routeParams: {
       ':roleId': OBJECT_RESTRICTED_ROLE_ID,
@@ -45,34 +46,54 @@ export const ObjectPermissionRowMenu: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const [trigger] = await canvas.findAllByRole(
+    const overrideRow = await canvas.findByRole(
       'button',
-      { name: 'Object permission options' },
+      { name: /Rockets/ },
       { timeout: 5000 },
     );
 
-    await userEvent.click(trigger);
-    const menu = await body.findByRole('menu', {
-      name: 'Object permission options',
-    });
+    expect(overrideRow).toHaveAttribute('aria-expanded', 'false');
+    expect(within(overrideRow).getByText('No access')).toBeVisible();
 
-    expect(canvas.getByRole('link', { name: 'Assignment' })).toBeVisible();
-    expect(
-      within(menu).getByRole('menuitem', { name: 'Edit' }),
-    ).toHaveAttribute(
-      'href',
-      expect.stringContaining(
-        `/settings/members/roles/${OBJECT_RESTRICTED_ROLE_ID}/object/`,
-      ),
+    await userEvent.click(overrideRow);
+
+    await waitFor(() =>
+      expect(overrideRow).toHaveAttribute('aria-expanded', 'true'),
     );
+    expect(await canvas.findByText('All records')).toBeVisible();
+    expect(canvas.getAllByText('All fields')).toHaveLength(2);
     expect(
-      within(menu).getByRole('menuitem', { name: 'Remove rule' }),
+      canvas.getByRole('button', { name: 'Remove override' }),
     ).toBeVisible();
+    expect(
+      canvas.getByRole('button', { name: 'New record-level permission' }),
+    ).toBeVisible();
+  },
+};
 
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(menu).not.toBeInTheDocument());
-    await waitFor(() => expect(trigger).toHaveFocus());
+export const WorkflowActions: Story = {
+  args: {
+    routeParams: {
+      ':roleId': GUEST_ROLE_ID,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    await canvas.findByText('Workflows', undefined, { timeout: 5000 });
+
+    // The draft is seeded from the saved role after the first render
+    await waitFor(() =>
+      expect(canvas.getAllByText('No access')).toHaveLength(4),
+    );
+
+    const [workflowsSelect] = canvas.getAllByText('No access');
+
+    await userEvent.click(workflowsSelect);
+    await userEvent.click(await body.findByRole('option', { name: 'Run' }));
+
+    expect(await canvas.findByText('See, run')).toBeVisible();
   },
 };
 

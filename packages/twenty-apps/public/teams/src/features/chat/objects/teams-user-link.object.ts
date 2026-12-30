@@ -1,15 +1,17 @@
 import {
   defineObject,
   FieldType,
-  MetadataWritability,
   OnDeleteAction,
   RelationType,
   STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
 import {
+  TEAMS_USER_LINK_EMAIL_FIELD_UNIVERSAL_IDENTIFIER,
   TEAMS_USER_LINK_NAME_FIELD_UNIVERSAL_IDENTIFIER,
   TEAMS_USER_LINK_OBJECT_UNIVERSAL_IDENTIFIER,
+  TEAMS_USER_LINK_PERSONAL_CONVERSATION_ID_FIELD_UNIVERSAL_IDENTIFIER,
+  TEAMS_USER_LINK_PERSONAL_SERVICE_URL_FIELD_UNIVERSAL_IDENTIFIER,
   TEAMS_USER_LINK_SOURCE_FIELD_UNIVERSAL_IDENTIFIER,
   TEAMS_USER_LINK_TENANT_ID_FIELD_UNIVERSAL_IDENTIFIER,
   TEAMS_USER_LINK_USER_AAD_OBJECT_ID_FIELD_UNIVERSAL_IDENTIFIER,
@@ -27,7 +29,11 @@ export default defineObject({
   description:
     'Links a Microsoft Teams account to a workspace member so the assistant can act with that member permissions.',
   icon: 'IconLink',
-  writability: MetadataWritability.APPLICATION,
+  disabledObjectPermissionActions: [
+    'canUpdateObjectRecords',
+    'canSoftDeleteObjectRecords',
+    'canDestroyObjectRecords',
+  ],
   labelIdentifierFieldMetadataUniversalIdentifier:
     TEAMS_USER_LINK_NAME_FIELD_UNIVERSAL_IDENTIFIER,
   fields: [
@@ -38,6 +44,14 @@ export default defineObject({
       description: 'Teams display name captured when the link was created',
       icon: 'IconAbc',
       name: 'name',
+    },
+    {
+      universalIdentifier: TEAMS_USER_LINK_EMAIL_FIELD_UNIVERSAL_IDENTIFIER,
+      type: FieldType.TEXT,
+      label: 'Email',
+      description: 'Teams email captured when the link was created',
+      icon: 'IconMail',
+      name: 'email',
     },
     {
       universalIdentifier: TEAMS_USER_LINK_TENANT_ID_FIELD_UNIVERSAL_IDENTIFIER,
@@ -81,6 +95,26 @@ export default defineObject({
         },
       ],
       name: 'source',
+    },
+    {
+      universalIdentifier:
+        TEAMS_USER_LINK_PERSONAL_SERVICE_URL_FIELD_UNIVERSAL_IDENTIFIER,
+      type: FieldType.TEXT,
+      label: 'Personal chat service URL',
+      description:
+        'Bot Framework service URL of the member 1:1 chat with the bot, captured when they last added or messaged it in a personal conversation',
+      icon: 'IconServer',
+      name: 'personalServiceUrl',
+    },
+    {
+      universalIdentifier:
+        TEAMS_USER_LINK_PERSONAL_CONVERSATION_ID_FIELD_UNIVERSAL_IDENTIFIER,
+      type: FieldType.TEXT,
+      label: 'Personal chat conversation ID',
+      description:
+        'Conversation id of the member 1:1 chat with the bot, used to deliver direct messages without an assistant request',
+      icon: 'IconMessage',
+      name: 'personalConversationId',
     },
     {
       universalIdentifier:

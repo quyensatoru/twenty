@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
 
 import { billingCheckoutSessionState } from '@/auth/states/billingCheckoutSessionState';
-import { partnerCookieState } from '@/auth/states/partnerCookieState';
+import { affiliatePartnerNameState } from '@/auth/states/affiliatePartnerNameState';
 import { returnToPathState } from '@/auth/states/returnToPathState';
 import { type BillingCheckoutSession } from '@/auth/types/BillingCheckoutSession';
 import { isValidReturnToPath } from '@/auth/utils/isValidReturnToPath';
 import { BILLING_CHECKOUT_SESSION_DEFAULT_VALUE } from '@/settings/billing/constants/BillingCheckoutSessionDefaultValue';
 import { useStore } from 'jotai';
+import { BILLING_CHECKOUT_SESSION_QUERY_PARAM } from 'twenty-shared/constants';
 import { isDefined, normalizePartner } from 'twenty-shared/utils';
 import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
 
@@ -14,7 +15,7 @@ export const useInitializeQueryParamState = () => {
   const store = useStore();
   const initializeQueryParamState = useCallback(() => {
     const handlers: Record<string, (value: string) => void> = {
-      billingCheckoutSession: (value: string) => {
+      [BILLING_CHECKOUT_SESSION_QUERY_PARAM]: (value: string) => {
         const billingCheckoutSession = store.get(
           billingCheckoutSessionState.atom,
         );
@@ -51,11 +52,13 @@ export const useInitializeQueryParamState = () => {
           store.set(returnToPathState.atom, value);
         }
       },
-      partner: (value: string) => {
-        const partner = normalizePartner(value);
+      via: (value: string) => {
+        const affiliatePartnerName = normalizePartner(value);
 
-        if (isDefined(partner)) {
-          store.set(partnerCookieState.atom, { partner });
+        if (isDefined(affiliatePartnerName)) {
+          store.set(affiliatePartnerNameState.atom, {
+            partner: affiliatePartnerName,
+          });
         }
       },
     };

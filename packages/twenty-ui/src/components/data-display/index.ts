@@ -7,8 +7,14 @@
  *                              |___/
  */
 
+export { AutoLinkText } from './AutoLinkText/AutoLinkText';
+export type { AutoLinkTextProps } from './AutoLinkText/types/AutoLinkTextProps';
 export { AvatarGroup } from './AvatarGroup/AvatarGroup';
 export type { AvatarGroupProps } from './AvatarGroup/types/AvatarGroupProps';
+export { BooleanValue } from './BooleanValue/BooleanValue';
+export type { BooleanValueProps } from './BooleanValue/types/BooleanValueProps';
+export { ChipLink } from './ChipLink/ChipLink';
+export type { ChipLinkProps } from './ChipLink/types/ChipLinkProps';
 export { CommandBlock } from './CommandBlock/CommandBlock';
 export type { CommandBlockProps } from './CommandBlock/types/CommandBlockProps';
 export { DetailsRow } from './DetailsRow/DetailsRow';
@@ -23,7 +29,11 @@ export { MetricRow } from './MetricRow/MetricRow';
 export type { MetricRowProps } from './MetricRow/types/MetricRowProps';
 export { StackIcon } from './StackIcon/StackIcon';
 export type { StackIconProps } from './StackIcon/types/StackIconProps';
+export { TextLink } from './TextLink/TextLink';
+export type { TextLinkProps } from './TextLink/types/TextLinkProps';
 export { TintedIconTile } from './TintedIconTile/TintedIconTile';
 export type { TintedIconTileProps } from './TintedIconTile/types/TintedIconTileProps';
+export type { TintedIconTileShape } from './TintedIconTile/types/TintedIconTileShape';
+export type { TintedIconTileSize } from './TintedIconTile/types/TintedIconTileSize';
 export type { IconTileColorShades } from './TintedIconTile/utils/getIconTileColorShades';
 export { getIconTileColorShades } from './TintedIconTile/utils/getIconTileColorShades';

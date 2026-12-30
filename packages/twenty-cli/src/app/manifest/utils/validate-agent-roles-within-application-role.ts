@@ -1,10 +1,12 @@
 import {
   type AgentManifest,
-  getRoleManifestGrantsNotCoveredBy,
+  diffGrants,
+  type LegacyCompliantRoleManifest,
+  normalizeLegacyCompliantRoleManifest,
   type ObjectManifest,
   type PermissionFlagManifest,
-  type RoleManifest,
-  type RoleManifestGrant,
+  type RecordsPermissionAction,
+  type RoleGrant,
 } from 'twenty-shared/application';
 import { SystemPermissionFlag } from 'twenty-shared/constants';
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
@@ -22,19 +24,29 @@ type PermissionFlagDescriptor = Pick<
 
 type AgentNamesByRoleUniversalIdentifier = Map<string, string[]>;
 
-const OBJECT_ACTION_LABELS = {
-  canReadObjectRecords: 'read',
-  canUpdateObjectRecords: 'update',
-  canSoftDeleteObjectRecords: 'soft-delete',
-  canDestroyObjectRecords: 'destroy',
-} as const;
+const RECORDS_ACTION_LABELS = {
+  canReadAllRecords: 'read',
+  canCreateAllRecords: 'create',
+  canUpdateAllRecords: 'update',
+  canSoftDeleteAllRecords: 'soft-delete',
+  canDestroyAllRecords: 'destroy',
+} as const satisfies Record<RecordsPermissionAction, string>;
 
-const SYSTEM_PERMISSION_FLAG_KEY_BY_UNIVERSAL_IDENTIFIER = Object.fromEntries(
-  Object.entries(SystemPermissionFlag).map(([key, universalIdentifier]) => [
-    universalIdentifier,
-    key,
-  ]),
-);
+const buildSystemPermissionFlagNameByUniversalIdentifier = (
+  systemPermissionFlag: Record<string, string>,
+): Map<string, string> => {
+  const nameByUniversalIdentifier = new Map<string, string>();
+
+  for (const [name, universalIdentifier] of Object.entries(
+    systemPermissionFlag,
+  )) {
+    if (!nameByUniversalIdentifier.has(universalIdentifier)) {
+      nameByUniversalIdentifier.set(universalIdentifier, name);
+    }
+  }
+
+  return nameByUniversalIdentifier;
+};
 
 const STANDARD_OBJECT_NAME_BY_UNIVERSAL_IDENTIFIER = Object.fromEntries(
   Object.entries(STANDARD_OBJECTS).map(([name, { universalIdentifier }]) => [
@@ -47,10 +59,12 @@ const describeGrant = ({
   grant,
   objects,
   permissionFlags,
+  systemPermissionFlagNameByUniversalIdentifier,
 }: {
-  grant: RoleManifestGrant;
+  grant: RoleGrant;
   objects: ObjectDescriptor[];
   permissionFlags: PermissionFlagDescriptor[];
+  systemPermissionFlagNameByUniversalIdentifier: Map<string, string>;
 }): string => {
   const describeObject = (objectUniversalIdentifier: string) =>
     objects.find(
@@ -61,11 +75,19 @@ const describeGrant = ({
 
   switch (grant.type) {
     case 'ALL_OBJECT_RECORDS':
-      return `${OBJECT_ACTION_LABELS[grant.action]} all object records`;
+      return `${RECORDS_ACTION_LABELS[grant.action]} all object records`;
     case 'ALL_SETTINGS':
       return 'update all settings';
     case 'ALL_TOOLS':
       return 'access all tools';
+    case 'ALL_APPLICATIONS':
+      return 'access all applications';
+    case 'ALL_INBOX_CHANNELS':
+      return 'access all inbox channels';
+    case 'APPLICATION':
+      return grant.action === 'canAccessApplication'
+        ? `access application ${grant.applicationUniversalIdentifier}`
+        : `every permission flag of application ${grant.applicationUniversalIdentifier}`;
     case 'PERMISSION_FLAG': {
       const flagKey =
         permissionFlags.find(
@@ -73,15 +95,15 @@ const describeGrant = ({
             flag.universalIdentifier ===
             grant.permissionFlagUniversalIdentifier,
         )?.key ??
-        SYSTEM_PERMISSION_FLAG_KEY_BY_UNIVERSAL_IDENTIFIER[
-          grant.permissionFlagUniversalIdentifier
-        ] ??
+        systemPermissionFlagNameByUniversalIdentifier.get(
+          grant.permissionFlagUniversalIdentifier,
+        ) ??
         grant.permissionFlagUniversalIdentifier;
 
       return `permission flag ${flagKey}`;
     }
     case 'OBJECT_RECORDS':
-      return `${OBJECT_ACTION_LABELS[grant.action]} ${describeObject(grant.objectUniversalIdentifier)} records`;
+      return `${RECORDS_ACTION_LABELS[grant.action]} ${describeObject(grant.objectUniversalIdentifier)} records`;
     case 'FIELD_VALUE':
       return `${grant.action === 'canReadFieldValue' ? 'read' : 'update'} field ${grant.fieldUniversalIdentifier} of ${describeObject(grant.objectUniversalIdentifier)}`;
     case 'ROW_LEVEL_RESTRICTION':
@@ -121,25 +143,12 @@ const groupAgentNamesByRoleUniversalIdentifier = ({
   return agentNamesByRoleUniversalIdentifier;
 };
 
-const validateApplicationDefaultRoleIsDefined = ({
-  applicationRole,
-  defaultRoleUniversalIdentifier,
-}: {
-  applicationRole: RoleManifest | undefined;
-  defaultRoleUniversalIdentifier: string;
-}): string[] =>
-  isDefined(applicationRole)
-    ? []
-    : [
-        `Application default role "${defaultRoleUniversalIdentifier}" is not defined by this application.`,
-      ];
-
 const validateAgentRolesAreDefined = ({
   agentNamesByRoleUniversalIdentifier,
   roles,
 }: {
   agentNamesByRoleUniversalIdentifier: AgentNamesByRoleUniversalIdentifier;
-  roles: RoleManifest[];
+  roles: LegacyCompliantRoleManifest[];
 }): string[] =>
   [...agentNamesByRoleUniversalIdentifier]
     .filter(
@@ -159,17 +168,17 @@ const validateAgentRolesAreCoveredByApplicationRole = ({
   roles,
   objects,
   permissionFlags,
+  applicationUniversalIdentifier,
+  systemPermissionFlagNameByUniversalIdentifier,
 }: {
   agentNamesByRoleUniversalIdentifier: AgentNamesByRoleUniversalIdentifier;
-  applicationRole: RoleManifest;
-  roles: RoleManifest[];
+  applicationRole: LegacyCompliantRoleManifest;
+  roles: LegacyCompliantRoleManifest[];
   objects: ObjectDescriptor[];
   permissionFlags: PermissionFlagDescriptor[];
+  applicationUniversalIdentifier: string;
+  systemPermissionFlagNameByUniversalIdentifier: Map<string, string>;
 }): string[] => {
-  const toolPermissionFlagUniversalIdentifiers = permissionFlags
-    .filter((flag) => (flag.permissionType ?? 'tool') === 'tool')
-    .map((flag) => flag.universalIdentifier);
-
   return [...agentNamesByRoleUniversalIdentifier].flatMap(
     ([roleUniversalIdentifier, agentNames]) => {
       const agentRole = roles.find(
@@ -180,10 +189,22 @@ const validateAgentRolesAreCoveredByApplicationRole = ({
         return [];
       }
 
-      const uncoveredGrants = getRoleManifestGrantsNotCoveredBy({
-        role: agentRole,
-        superset: applicationRole,
-        toolPermissionFlagUniversalIdentifiers,
+      const uncoveredGrants = diffGrants({
+        requested: normalizeLegacyCompliantRoleManifest({
+          role: agentRole,
+          applicationUniversalIdentifier,
+        }),
+        granted: normalizeLegacyCompliantRoleManifest({
+          role: applicationRole,
+          applicationUniversalIdentifier,
+        }),
+        permissionFlags: permissionFlags.map(
+          ({ universalIdentifier, permissionType }) => ({
+            universalIdentifier,
+            permissionType: permissionType ?? 'tool',
+            applicationUniversalIdentifier,
+          }),
+        ),
       });
 
       if (uncoveredGrants.length === 0) {
@@ -191,7 +212,14 @@ const validateAgentRolesAreCoveredByApplicationRole = ({
       }
 
       const grantList = uncoveredGrants
-        .map((grant) => describeGrant({ grant, objects, permissionFlags }))
+        .map((grant) =>
+          describeGrant({
+            grant,
+            objects,
+            permissionFlags,
+            systemPermissionFlagNameByUniversalIdentifier,
+          }),
+        )
         .join(', ');
 
       return [
@@ -202,17 +230,21 @@ const validateAgentRolesAreCoveredByApplicationRole = ({
 };
 
 export const validateAgentRolesWithinApplicationRole = ({
+  applicationUniversalIdentifier,
   agents,
   roles,
   objects,
   permissionFlags,
   defaultRoleUniversalIdentifier,
+  systemPermissionFlag = SystemPermissionFlag,
 }: {
+  applicationUniversalIdentifier: string;
   agents: AgentManifest[];
-  roles: RoleManifest[];
+  roles: LegacyCompliantRoleManifest[];
   objects: ObjectDescriptor[];
   permissionFlags: PermissionFlagDescriptor[];
   defaultRoleUniversalIdentifier: string;
+  systemPermissionFlag?: Record<string, string>;
 }): string[] => {
   const applicationRole = roles.find(
     (role) => role.universalIdentifier === defaultRoleUniversalIdentifier,
@@ -224,10 +256,6 @@ export const validateAgentRolesWithinApplicationRole = ({
     });
 
   return [
-    ...validateApplicationDefaultRoleIsDefined({
-      applicationRole,
-      defaultRoleUniversalIdentifier,
-    }),
     ...validateAgentRolesAreDefined({
       agentNamesByRoleUniversalIdentifier,
       roles,
@@ -239,6 +267,11 @@ export const validateAgentRolesWithinApplicationRole = ({
           roles,
           objects,
           permissionFlags,
+          applicationUniversalIdentifier,
+          systemPermissionFlagNameByUniversalIdentifier:
+            buildSystemPermissionFlagNameByUniversalIdentifier(
+              systemPermissionFlag,
+            ),
         })
       : []),
   ];

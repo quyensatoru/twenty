@@ -15,13 +15,16 @@ import { createWorkflowTestServices } from './create-workflow-test-services';
 import { waitForTestDatabaseReset } from './wait-for-test-database-reset.util';
 
 const deactivateSeededCreateCompanyWorkflowVersion = async () => {
-  const { coreCreateCompanyWorkflowVersionId } = getWorkflowPrefillIds(
-    SEED_APPLE_WORKSPACE_ID,
-  );
+  const { coreCreateCompanyWorkflowId, coreCreateCompanyWorkflowVersionId } =
+    getWorkflowPrefillIds(SEED_APPLE_WORKSPACE_ID);
 
   await rawDataSource.query(
     `UPDATE core."workflowVersion" SET status = 'DEACTIVATED' WHERE id = $1 AND status = 'ACTIVE'`,
     [coreCreateCompanyWorkflowVersionId],
+  );
+  await rawDataSource.query(
+    `DELETE FROM core."trigger" WHERE "workflowId" = $1`,
+    [coreCreateCompanyWorkflowId],
   );
 };
 
@@ -34,7 +37,8 @@ export default async (_: unknown, projectConfig: JestConfigWithTsJest) => {
 
   // node-fetch rides node:http, which msw patches; native undici fetch
   // escapes interception.
-  globalThis.fetch = nodeFetch as unknown as typeof globalThis.fetch;
+  // @ts-expect-error node-fetch's types differ from the lib.dom fetch it replaces at runtime
+  globalThis.fetch = nodeFetch;
 
   await waitForTestDatabaseReset();
   await rawDataSource.initialize();

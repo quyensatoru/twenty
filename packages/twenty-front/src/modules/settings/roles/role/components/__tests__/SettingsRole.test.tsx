@@ -33,32 +33,32 @@ jest.mock('@/settings/roles/role/hooks/useSaveDraftRoleToDB', () => ({
 }));
 
 jest.mock(
-  '@/settings/roles/role-permissions/agent-chat-channels/hooks/useIsRoleAgentChatChannelAccessDirty',
+  '@/settings/roles/role-permissions/inbox-channels/hooks/useIsRoleInboxChannelAccessDirty',
   () => ({
-    useIsRoleAgentChatChannelAccessDirty: () => false,
+    useIsRoleInboxChannelAccessDirty: () => false,
   }),
 );
 
 jest.mock(
-  '@/settings/roles/role-permissions/agent-chat-channels/hooks/useSaveRoleAgentChatChannelAccess',
+  '@/settings/roles/role-permissions/inbox-channels/hooks/useSaveRoleInboxChannelAccess',
   () => ({
-    useSaveRoleAgentChatChannelAccess: () => ({
-      saveRoleAgentChatChannelAccess: jest.fn(),
+    useSaveRoleInboxChannelAccess: () => ({
+      saveRoleInboxChannelAccess: jest.fn(),
     }),
   }),
 );
 
 jest.mock(
-  '@/settings/roles/role-permissions/agent-chat-channels/hooks/useResetRoleAgentChatChannelAccess',
+  '@/settings/roles/role-permissions/inbox-channels/hooks/useResetRoleInboxChannelAccess',
   () => ({
-    useResetRoleAgentChatChannelAccess: () => ({
-      resetRoleAgentChatChannelAccess: jest.fn(),
+    useResetRoleInboxChannelAccess: () => ({
+      resetRoleInboxChannelAccess: jest.fn(),
     }),
   }),
 );
 
-jest.mock('@/ai/hooks/useRefreshAgentChatChannels', () => ({
-  useRefreshAgentChatChannels: () => ({ refreshAgentChatChannels: jest.fn() }),
+jest.mock('@/inbox/hooks/useRefreshInboxChannels', () => ({
+  useRefreshInboxChannels: () => ({ refreshInboxChannels: jest.fn() }),
 }));
 
 jest.mock('@/users/hooks/useLoadCurrentUser', () => ({
@@ -118,31 +118,30 @@ jest.mock(
 const ROLE_ID = 'role-id';
 
 const PERSISTED_ROLE: RoleWithPartialMembers = {
-  __typename: 'Role',
   id: ROLE_ID,
   label: 'Sales',
   description: '',
   icon: 'IconUser',
-  canUpdateAllSettings: false,
-  canAccessAllTools: false,
-  canAccessAllAgentChatChannels: false,
-  canReadAllObjectRecords: true,
-  canUpdateAllObjectRecords: true,
-  canSoftDeleteAllObjectRecords: true,
-  canDestroyAllObjectRecords: false,
   canBeAssignedToUsers: true,
   canBeAssignedToAgents: true,
   canBeAssignedToApiKeys: true,
   applicationId: 'application-id',
   isEditable: true,
+  areRecordPermissionsEditable: true,
   workspaceMembers: [],
   agents: [],
   apiKeys: [],
-  permissionFlags: [],
-  objectPermissions: [],
-  fieldPermissions: [],
-  rowLevelPermissionPredicates: [],
-  rowLevelPermissionPredicateGroups: [],
+  manifest: {
+    universalIdentifier: ROLE_ID,
+    label: 'Sales',
+    recordsPermissions: {
+      canReadAllRecords: true,
+      canUpdateAllRecords: true,
+      canSoftDeleteAllRecords: true,
+      canDestroyAllRecords: false,
+      objects: [],
+    },
+  },
 };
 
 const renderSettingsRole = ({
@@ -161,7 +160,7 @@ const renderSettingsRole = ({
     isCreateMode ? undefined : PERSISTED_ROLE,
   );
   store.set(settingsDraftRoleFamilyState.getAtom(ROLE_ID, scopeId), {
-    ...PERSISTED_ROLE,
+    ...PERSISTED_ROLE.manifest,
     label: draftLabel,
   });
 
@@ -226,10 +225,30 @@ describe('SettingsRole', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(store.get(settingsDraftRoleFamilyState.atomFamily(ROLE_ID))).toEqual(
-      PERSISTED_ROLE,
+      PERSISTED_ROLE.manifest,
     );
     expect(mockNavigateSettings).not.toHaveBeenCalled();
     expect(mockSaveDraftRoleToDB).not.toHaveBeenCalled();
+  });
+
+  it('should stop offering to save once an edit is undone', () => {
+    const { store } = renderSettingsRole({ draftLabel: 'Sales' });
+    const draftRoleAtom = settingsDraftRoleFamilyState.atomFamily(ROLE_ID);
+    const setPermissionFlags = (permissionFlagUniversalIdentifiers: string[]) =>
+      act(() =>
+        store.set(draftRoleAtom, (draftRole) => ({
+          ...draftRole,
+          permissionFlagUniversalIdentifiers,
+        })),
+      );
+
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+
+    setPermissionFlags(['workflows']);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+
+    setPermissionFlags([]);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   it('should leave the save button usable when saving is rejected because the role name is empty', async () => {
@@ -254,10 +273,10 @@ describe('SettingsRole', () => {
 
   it('should show the save button as loading until the role is saved', async () => {
     const user = userEvent.setup();
-    let resolveSave: () => void = () => {};
+    let resolveSave: (savedRole: RoleWithPartialMembers) => void = () => {};
 
     mockSaveDraftRoleToDB.mockReturnValue(
-      new Promise<void>((resolve) => {
+      new Promise<RoleWithPartialMembers>((resolve) => {
         resolveSave = resolve;
       }),
     );
@@ -271,7 +290,10 @@ describe('SettingsRole', () => {
     expect(saveButton).toHaveAttribute('aria-busy', 'true');
 
     await act(async () => {
-      resolveSave();
+      resolveSave({
+        ...PERSISTED_ROLE,
+        manifest: { ...PERSISTED_ROLE.manifest, label: 'Sales team' },
+      });
     });
 
     await waitFor(() => {

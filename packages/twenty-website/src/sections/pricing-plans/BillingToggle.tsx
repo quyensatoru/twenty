@@ -12,9 +12,11 @@ import {
   radius,
   REDUCED_MOTION,
   spacing,
+  EASING,
+  DURATION,
 } from '@/tokens';
 
-import { type PlansBillingPeriod } from './plans-data';
+import { type PlansBillingPeriod } from '@/pricing-state/plans-data';
 
 const ToggleTrack = styled.div`
   align-items: center;
@@ -45,8 +47,8 @@ const ToggleOption = styled.button`
   line-height: 1.35;
   padding-left: ${spacing(3)};
   transition:
-    background-color 0.18s ease,
-    color 0.18s ease;
+    background-color ${DURATION.xs} ${EASING.gentle},
+    color ${DURATION.xs} ${EASING.gentle};
   white-space: nowrap;
 
   &[data-period='monthly'] {
@@ -76,6 +78,7 @@ const DiscountBadge = styled.span`
   font-family: ${fontFamily('sans')};
   font-size: ${fontSize(2.5)};
   font-weight: ${FONT_WEIGHT.medium};
+  font-variant-numeric: tabular-nums;
   height: 24px;
   justify-content: center;
   padding-inline: ${spacing(1.5)};

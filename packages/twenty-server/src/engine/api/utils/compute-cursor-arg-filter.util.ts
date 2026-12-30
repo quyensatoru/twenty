@@ -6,17 +6,17 @@ import {
   type ObjectRecordOrderBy,
 } from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
 
-import { STANDARD_ERROR_MESSAGE } from 'src/engine/api/common/common-query-runners/errors/standard-error-message.constant';
+import { STANDARD_ERROR_MESSAGE } from 'src/engine/constants/standard-error-message.constant';
 import {
-  GraphqlQueryRunnerException,
-  GraphqlQueryRunnerExceptionCode,
-} from 'src/engine/api/graphql/graphql-query-runner/errors/graphql-query-runner.exception';
+  CommonQueryRunnerException,
+  CommonQueryRunnerExceptionCode,
+} from 'src/engine/api/common/common-query-runners/errors/common-query-runner.exception';
 import { buildCursorLeafWhereCondition } from 'src/engine/api/utils/build-cursor-leaf-where-condition.util';
 import {
   checkIfLeafCanCarryCursorValue,
   getCursorValueForLeaf,
   resolveOrderByLeaves,
-} from 'src/engine/api/utils/resolve-order-by-leaves.utils';
+} from 'src/engine/api/utils/resolve-order-by-leaves.util';
 import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
 import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
 import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
@@ -51,9 +51,9 @@ export const computeCursorArgFilter = ({
     const cursorValue = getCursorValueForLeaf(cursor, leaf);
 
     if (cursorValue === undefined) {
-      throw new GraphqlQueryRunnerException(
+      throw new CommonQueryRunnerException(
         `Cursor is missing the value for orderBy field "${leaf.path.join('.')}": it was encoded for a different orderBy. Restart pagination without a cursor.`,
-        GraphqlQueryRunnerExceptionCode.INVALID_CURSOR,
+        CommonQueryRunnerExceptionCode.INVALID_CURSOR,
         { userFriendlyMessage: STANDARD_ERROR_MESSAGE },
       );
     }
@@ -83,15 +83,15 @@ export const computeCursorArgFilter = ({
       return [];
     }
 
-    const andConditions = [
+    const andConditions: ObjectRecordFilter[] = [
       ...equalityConditions.slice(0, index),
       mainCondition,
-    ] as ObjectRecordFilter[];
+    ];
 
     if (andConditions.length === 1) {
       return [andConditions[0]];
     }
 
-    return [{ and: andConditions } as unknown as ObjectRecordFilter];
+    return [{ and: andConditions }];
   });
 };

@@ -1,13 +1,21 @@
+import { isNonEmptyString } from '@sniptt/guards';
 import { type ConnectionParametersInput } from '~/generated-metadata/graphql';
 
+type ProtocolConnectionFields = Partial<
+  Pick<ConnectionParametersInput, 'host' | 'password'>
+>;
+
 export const isProtocolConfigured = (
-  config: ConnectionParametersInput,
+  config: ProtocolConnectionFields | undefined,
 ): boolean => {
-  return Boolean(config?.host?.trim() && config?.password?.trim());
+  return (
+    isNonEmptyString(config?.host?.trim()) &&
+    isNonEmptyString(config?.password?.trim())
+  );
 };
 
 export const isProtocolConfiguredForUpdate = (
-  config: ConnectionParametersInput,
+  config: ProtocolConnectionFields | undefined,
 ): boolean => {
-  return Boolean(config?.host?.trim());
+  return isNonEmptyString(config?.host?.trim());
 };

@@ -11,8 +11,8 @@ export const VIEW_FILTER_FRAGMENT = gql`
     subFieldName
     relationTargetFieldMetadataId
     viewId
+    isActive
     createdAt
     updatedAt
-    deletedAt
   }
 `;

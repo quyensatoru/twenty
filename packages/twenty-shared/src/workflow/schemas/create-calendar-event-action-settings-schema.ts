@@ -3,7 +3,7 @@ import { baseWorkflowActionSettingsSchema } from './base-workflow-action-setting
 
 export const workflowCreateCalendarEventActionSettingsSchema =
   baseWorkflowActionSettingsSchema.extend({
-    input: z.object({
+    input: z.strictObject({
       connectedAccountId: z.string(),
       title: z.string(),
       description: z.string().optional(),
@@ -12,7 +12,7 @@ export const workflowCreateCalendarEventActionSettingsSchema =
       endsAt: z.string(),
       isFullDay: z.boolean(),
       timeZone: z.string().optional(),
-      attendees: z.string().optional().default(''),
+      attendees: z.string().optional(),
       sendInvitations: z.boolean(),
       addConferencing: z.boolean(),
     }),

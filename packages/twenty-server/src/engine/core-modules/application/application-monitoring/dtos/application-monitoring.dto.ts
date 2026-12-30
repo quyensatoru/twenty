@@ -1,5 +1,9 @@
 import { Field, Float, Int, ObjectType } from '@nestjs/graphql';
 
+import { type ApplicationBillingPrice } from 'twenty-shared/application';
+
+import { ApplicationBillingPriceUnitEnum } from 'src/engine/core-modules/application/dtos/application-billing-price-unit.enum';
+
 @ObjectType('ApplicationMonitoringActivityBucket')
 export class ApplicationMonitoringActivityBucketDTO {
   @Field(() => Date)
@@ -41,6 +45,9 @@ export class ApplicationMonitoringCreditBucketDTO {
   // A string, not the enum: apps record operations they declare themselves
   @Field(() => String)
   operationType: string;
+
+  @Field(() => String, { nullable: true })
+  operationLabel: string | null;
 
   @Field(() => Float)
   creditsUsed: number;
@@ -103,6 +110,48 @@ export class ApplicationMonitoringFunctionDTO {
   p95DurationMs: number;
 }
 
+@ObjectType('ApplicationMonitoringSubscriptionPrice')
+export class ApplicationMonitoringSubscriptionPriceDTO {
+  @Field(() => String)
+  priceUniversalIdentifier: string;
+
+  @Field(() => String)
+  label: string;
+
+  @Field(() => Int)
+  amountCents: number;
+
+  @Field(() => ApplicationBillingPriceUnitEnum, { nullable: true })
+  per: NonNullable<ApplicationBillingPrice['per']> | null;
+
+  @Field(() => Int)
+  activeSubscriptionCount: number;
+
+  @Field(() => Int)
+  trialingSubscriptionCount: number;
+
+  @Field(() => Int)
+  billedQuantity: number;
+
+  @Field(() => Int)
+  monthlyRecurringRevenueCents: number;
+}
+
+@ObjectType('ApplicationMonitoringSubscriptions')
+export class ApplicationMonitoringSubscriptionsDTO {
+  @Field(() => Int)
+  activeSubscriptionCount: number;
+
+  @Field(() => Int)
+  trialingSubscriptionCount: number;
+
+  @Field(() => Int)
+  monthlyRecurringRevenueCents: number;
+
+  @Field(() => [ApplicationMonitoringSubscriptionPriceDTO])
+  prices: ApplicationMonitoringSubscriptionPriceDTO[];
+}
+
 @ObjectType('ApplicationMonitoring')
 export class ApplicationMonitoringDTO {
   @Field(() => Date)
@@ -140,6 +189,10 @@ export class ApplicationMonitoringDTO {
 
   @Field(() => [ApplicationMonitoringCreditBucketDTO], { nullable: true })
   creditUsage: ApplicationMonitoringCreditBucketDTO[] | null;
+
+  // Null when the app has no active or trialing subscription, or they could not be loaded
+  @Field(() => ApplicationMonitoringSubscriptionsDTO, { nullable: true })
+  subscriptions: ApplicationMonitoringSubscriptionsDTO | null;
 
   @Field(() => [ApplicationMonitoringIssueDTO])
   issues: ApplicationMonitoringIssueDTO[];

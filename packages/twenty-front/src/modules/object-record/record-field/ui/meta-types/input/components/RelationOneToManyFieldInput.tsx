@@ -52,8 +52,9 @@ export const RelationOneToManyFieldInput = () => {
       recordId,
     });
 
-  const isJunctionRelation = junctionConfig?.isValid === true;
-  const isInvalidJunctionRelation = junctionConfig?.isValid === false;
+  const isJunctionRelation = junctionConfig?.isValid;
+  const isInvalidJunctionRelation =
+    isDefined(junctionConfig) && !junctionConfig.isValid;
 
   const { objectMetadataItem: relationObjectMetadataItem } =
     useObjectMetadataItem({
@@ -83,7 +84,7 @@ export const RelationOneToManyFieldInput = () => {
 
   const {
     createJunctionRecordWithNestedTarget,
-    loading: isCreatingJunctionRecord,
+    isCreatePending: isCreatingJunctionRecord,
   } = useCreateJunctionRecordWithNestedTarget({
     sourceRecordId: recordId,
     sourceFieldName: relationFieldDefinition.metadata.fieldName,

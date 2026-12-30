@@ -5,6 +5,7 @@ import {
   type AskQuestionItem,
 } from 'twenty-shared/ai';
 import { FieldActorSource } from 'twenty-shared/types';
+import { assertIsDefinedOrThrow } from 'twenty-shared/utils';
 import { StepStatus, WorkflowActionType } from 'twenty-shared/workflow';
 import { v5 } from 'uuid';
 
@@ -12,17 +13,19 @@ import {
   WorkflowVersionEntity,
   WorkflowVersionStatus,
 } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
+import { APPLICATION_RUN_IDENTITY } from 'src/engine/core-modules/run-identity/constants/application-run-identity.constant';
 import { WorkflowEntity } from 'src/engine/core-modules/workflow/entities/workflow.entity';
 import { AgentRunConversationService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-conversation.service';
 import { AgentRunSuspensionService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-suspension.service';
-import { AgentChatThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread.service';
-import { AgentMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-message-role.enum';
+import { InboxThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread.service';
+import { InboxMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/inbox-message-role.enum';
 import { AgentConversationWriterService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-conversation-writer.service';
 import { AgentService } from 'src/engine/metadata-modules/ai/ai-agent/agent.service';
 import {
   AiException,
   AiExceptionCode,
 } from 'src/engine/metadata-modules/ai/ai.exception';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
@@ -97,7 +100,10 @@ const QUALIFICATION_QUESTIONS: AskQuestionItem[] = [
 const RENEWAL_REMINDER_EMAIL: SeededEmail = {
   to: 'procurement@stripe.com',
   subject: 'Your Twenty renewal on October 31',
-  body: '<p>Hi Stripe team,</p><p>Your Twenty subscription renews on October 31 for another year at the same price. If you want to add seats or change plans before then, just reply to this email.</p><p>Best,<br>Phil</p>',
+  body: {
+    type: 'text',
+    text: 'Hi Stripe team,\n\nYour Twenty subscription renews on October 31 for another year at the same price. If you want to add seats or change plans before then, just reply to this email.\n\nBest,\nPhil',
+  },
 };
 
 type AgentWorkflowToSeed = {
@@ -168,7 +174,7 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
     private readonly agentRunConversationService: AgentRunConversationService,
     private readonly agentRunSuspensionService: AgentRunSuspensionService,
     private readonly conversationWriterService: AgentConversationWriterService,
-    private readonly threadService: AgentChatThreadService,
+    private readonly threadService: InboxThreadService,
     private readonly agentService: AgentService,
     @InjectWorkspaceScopedRepository(WorkflowEntity)
     private readonly coreWorkflowRepository: WorkspaceScopedRepository<WorkflowEntity>,
@@ -183,21 +189,22 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
     workspaceId: string;
     applicationId: string;
   }): Promise<void> {
+    const agent = await this.agentService.createOneAgent({
+      input: {
+        label: 'Workflow Assistant',
+        icon: 'IconLego',
+        description: 'Runs the seeded workflows that wait for a person.',
+        prompt:
+          'You are a helpful AI assistant. Complete the task based on the workflow context.',
+        modelId: AUTO_SELECT_WORKSPACE_DEFAULT_MODEL_ID,
+        responseFormat: { type: 'text' },
+      },
+      workspaceId,
+      authContext: buildSystemAuthContext(workspaceId),
+    });
+
     for (const agentWorkflow of AGENT_WORKFLOWS_TO_SEED) {
       const stepId = seedId(agentWorkflow.stepKey, workspaceId);
-      const agent = await this.agentService.createOneAgent(
-        {
-          label: 'Workflow Agent ' + stepId.substring(0, 4),
-          icon: 'IconLego',
-          description: '',
-          prompt:
-            'You are a helpful AI assistant. Complete the task based on the workflow context.',
-          modelId: AUTO_SELECT_WORKSPACE_DEFAULT_MODEL_ID,
-          responseFormat: { type: 'text' },
-          isSystem: true,
-        },
-        workspaceId,
-      );
       const step: WorkflowAiAgentAction = {
         id: stepId,
         name: agentWorkflow.stepName,
@@ -282,11 +289,12 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
             throw error;
           });
 
-          const { turnId } = await this.agentRunConversationService.openTurn({
+          const openedTurn = await this.agentRunConversationService.openTurn({
             workspaceId,
             threadId,
             agentId: agent.id,
-            senderUserWorkspaceId: null,
+            senderWorkspaceMemberId:
+              INITIATORS[agentWorkflow.initiator].workspaceMemberId,
             senderApplicationId: null,
             messages: [{ role: 'user', content: agentWorkflow.runPrompt }],
             createdBy:
@@ -295,6 +303,10 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
                 workflowRunId,
               }),
           });
+
+          assertIsDefinedOrThrow(openedTurn);
+
+          const { turnId } = openedTurn;
 
           await this.agentRunSuspensionService.suspend({
             workspaceId,
@@ -307,7 +319,7 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
               }),
               runSpec: buildWorkflowAgentRunSpec({
                 step,
-                isApplicationBound: false,
+                applicationId,
               }),
               summary: null,
               continuationCount: 0,
@@ -318,9 +330,9 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
             workspaceId,
             threadId,
             turnId,
-            role: AgentMessageRole.ASSISTANT,
+            role: InboxMessageRole.ASSISTANT,
             agentId: agent.id,
-            senderUserWorkspaceId: null,
+            senderWorkspaceMemberId: null,
             isAwaitingAnswer: true,
             parts: mapAiStepsToUIMessageParts([{ content }]),
           });
@@ -352,8 +364,6 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
       workflowRunId,
       coreWorkflowId: workflow.coreWorkflowId,
       coreWorkflowVersionId: workflow.coreWorkflowVersionId,
-      workspaceWorkflowId: null,
-      workspaceWorkflowVersionId: null,
       workflowName: workflow.name,
       trigger: workflow.trigger,
       steps: [workflow.step],
@@ -362,7 +372,14 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
         ...INITIATORS[initiator],
         context: {},
       },
-      status: WorkflowRunStatus.NOT_STARTED,
+      identity: {
+        authority: {
+          type: 'workspaceMember',
+          workspaceMemberId: INITIATORS[initiator].workspaceMemberId,
+        },
+        limits: [],
+      },
+      status: WorkflowRunStatus.ENQUEUED,
       triggerPayload: {},
       workspaceId,
     });
@@ -422,6 +439,7 @@ export class DevSeederWorkflowPendingInputWorkspaceService {
       ),
       applicationId,
       name,
+      runAs: APPLICATION_RUN_IDENTITY,
       lastPublishedCoreWorkflowVersionId: coreWorkflowVersionId,
     });
 

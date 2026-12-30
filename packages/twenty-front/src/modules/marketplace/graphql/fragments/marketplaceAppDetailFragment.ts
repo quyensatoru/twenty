@@ -9,12 +9,12 @@ export const MARKETPLACE_APP_DETAIL_FRAGMENT = gql`
     sourcePackage
     latestAvailableVersion
     isListed
-    isVetted
     description
     author
     category
     logoUrl
     websiteUrl
+    connectUrl
     aboutDescription
     pricingDescription
     termsUrl
@@ -22,39 +22,32 @@ export const MARKETPLACE_APP_DETAIL_FRAGMENT = gql`
     issueReportUrl
     galleryImages
     installCount
-    defaultRoleUniversalIdentifier
     requestedCapabilities
+    requestedIframeMediaPermissions {
+      origin
+      microphone
+      camera
+    }
     billsCredits
+    billingPrices {
+      universalIdentifier
+      label
+      type
+      billingPeriod
+      amountCents
+      currency
+      per
+      freeQuantity
+    }
+    planPriceInclusions {
+      priceUniversalIdentifier
+      isFullyIncluded
+      includedPerWorkspaceMember
+      includedPerWorkspace
+    }
     objects {
       universalIdentifier
     }
-    roles {
-      universalIdentifier
-      label
-      description
-      icon
-      canUpdateAllSettings
-      canAccessAllTools
-      canReadAllObjectRecords
-      canUpdateAllObjectRecords
-      canSoftDeleteAllObjectRecords
-      canDestroyAllObjectRecords
-      permissionFlagUniversalIdentifiers
-      objectPermissions {
-        universalIdentifier
-        objectUniversalIdentifier
-        canReadObjectRecords
-        canUpdateObjectRecords
-        canSoftDeleteObjectRecords
-        canDestroyObjectRecords
-      }
-      fieldPermissions {
-        universalIdentifier
-        objectUniversalIdentifier
-        fieldUniversalIdentifier
-        canReadFieldValue
-        canUpdateFieldValue
-      }
-    }
+    defaultRole
   }
 `;

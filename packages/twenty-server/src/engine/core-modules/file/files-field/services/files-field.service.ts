@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 
-import { extname } from 'path';
-
 import { msg } from '@lingui/core/macro';
 import { isNonEmptyString } from '@sniptt/guards';
 import { FileFolder } from 'twenty-shared/types';
@@ -18,12 +16,31 @@ import {
   FilesFieldException,
   FilesFieldExceptionCode,
 } from 'src/engine/core-modules/file/files-field/files-field.exception';
+import { buildRemoteFileExtension } from 'src/engine/core-modules/file/files-field/utils/build-remote-file-extension.util';
+import { isFieldHoldingFiles } from 'src/engine/core-modules/file/files-field/utils/is-field-holding-files.util';
+import { type FileRemoteOrigin } from 'src/engine/core-modules/file/types/file-remote-origin.type';
 import { FILE_STATUS } from 'src/engine/core-modules/file/types/file-status.type';
 import { extractFileInfoOrThrow } from 'src/engine/core-modules/file/utils/extract-file-info-or-throw.utils';
-import { removeFileFolderFromFileEntityPath } from 'src/engine/core-modules/file/utils/remove-file-folder-from-file-entity-path.utils';
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+
+type FieldMetadataReference =
+  | { fieldMetadataId: string }
+  | { fieldMetadataUniversalIdentifier: string };
+
+const buildFieldMetadataWhere = (
+  fieldMetadataReference: FieldMetadataReference,
+) => {
+  if ('fieldMetadataId' in fieldMetadataReference) {
+    return { id: fieldMetadataReference.fieldMetadataId };
+  }
+
+  return {
+    universalIdentifier:
+      fieldMetadataReference.fieldMetadataUniversalIdentifier,
+  };
+};
 
 @Injectable()
 export class FilesFieldService {
@@ -72,7 +89,7 @@ export class FilesFieldService {
     const fieldMetadata = await this.fieldMetadataRepository.findOneOrFail(
       workspaceId,
       {
-        select: ['applicationId', 'universalIdentifier'],
+        select: ['applicationId', 'universalIdentifier', 'type'],
         where: {
           ...(fieldMetadataId ? { id: fieldMetadataId } : {}),
           ...(fieldMetadataUniversalIdentifier
@@ -81,6 +98,16 @@ export class FilesFieldService {
         },
       },
     );
+
+    if (!isFieldHoldingFiles(fieldMetadata)) {
+      throw new FilesFieldException(
+        `Field ${fieldMetadata.universalIdentifier} of type ${fieldMetadata.type} does not hold files`,
+        FilesFieldExceptionCode.BAD_REQUEST,
+        {
+          userFriendlyMessage: msg`Files cannot be uploaded to this field.`,
+        },
+      );
+    }
 
     const application = await this.applicationRepository.findOneOrFail(
       workspaceId,
@@ -114,15 +141,76 @@ export class FilesFieldService {
     };
   }
 
+  async createRemoteFiles({
+    workspaceId,
+    fieldMetadataUniversalIdentifier,
+    files,
+  }: {
+    workspaceId: string;
+    fieldMetadataUniversalIdentifier: string;
+    files: (Pick<FileEntity, 'size' | 'mimeType'> & {
+      filename: string;
+      remoteOrigin: FileRemoteOrigin;
+    })[];
+  }): Promise<{ fileId: string; label: string }[]> {
+    const fieldMetadata = await this.fieldMetadataRepository.findOneOrFail(
+      workspaceId,
+      {
+        select: ['applicationId', 'universalIdentifier'],
+        where: { universalIdentifier: fieldMetadataUniversalIdentifier },
+      },
+    );
+
+    const application = await this.applicationRepository.findOneOrFail(
+      workspaceId,
+      {
+        select: ['universalIdentifier'],
+        where: { id: fieldMetadata.applicationId },
+      },
+    );
+
+    const settings = {
+      isTemporaryFile: true,
+      toDelete: false,
+    };
+
+    const remoteFiles = files.map(
+      ({ filename, size, mimeType, remoteOrigin }) => {
+        const id = v4();
+
+        return {
+          id,
+          label: filename,
+          resourcePath: `${fieldMetadata.universalIdentifier}/${id}.${buildRemoteFileExtension(filename)}`,
+          size,
+          mimeType,
+          settings,
+          remoteOrigin,
+        };
+      },
+    );
+
+    await this.fileStorageService.createRemoteFiles({
+      workspaceId,
+      applicationUniversalIdentifier: application.universalIdentifier,
+      applicationId: fieldMetadata.applicationId,
+      fileFolder: FileFolder.FilesField,
+      files: remoteFiles,
+    });
+
+    return remoteFiles.map(({ id, label }) => ({ fileId: id, label }));
+  }
+
   async copyFileIntoFilesField({
     fileId,
     workspaceId,
-    fieldMetadataId,
+    shouldAssertStorageStock,
+    ...fieldMetadataReference
   }: {
     fileId: string;
     workspaceId: string;
-    fieldMetadataId: string;
-  }): Promise<FileEntity> {
+    shouldAssertStorageStock?: boolean;
+  } & FieldMetadataReference): Promise<FileEntity> {
     const sourceFile = await this.fileRepository.findOne(workspaceId, {
       where: { id: fileId },
     });
@@ -149,48 +237,23 @@ export class FilesFieldService {
       workspaceId,
       {
         select: ['applicationId', 'universalIdentifier'],
-        where: { id: fieldMetadataId },
+        where: buildFieldMetadataWhere(fieldMetadataReference),
       },
     );
 
-    const [sourceApplication, destinationApplication] = await Promise.all([
-      this.applicationRepository.findOneOrFail(workspaceId, {
-        select: ['universalIdentifier'],
-        where: { id: sourceFile.applicationId },
-      }),
-      this.applicationRepository.findOneOrFail(workspaceId, {
-        select: ['universalIdentifier'],
-        where: { id: fieldMetadata.applicationId },
-      }),
-    ]);
-
-    const copiedFileId = v4();
-    const extension = extname(sourceFile.path);
-    const resourcePath = `${fieldMetadata.universalIdentifier}/${copiedFileId}${extension}`;
-    const sourceFileFolder = sourceFile.path.split('/')[0] as FileFolder;
-
-    return this.fileStorageService.copyFile({
-      from: {
-        workspaceId,
-        applicationUniversalIdentifier: sourceApplication.universalIdentifier,
-        fileFolder: sourceFileFolder,
-        resourcePath: removeFileFolderFromFileEntityPath(sourceFile.path),
-      },
+    return this.fileStorageService.copyFileToFolder({
+      file: sourceFile,
+      workspaceId,
       to: {
-        workspaceId,
-        applicationUniversalIdentifier:
-          destinationApplication.universalIdentifier,
         fileFolder: FileFolder.FilesField,
-        resourcePath,
+        folderPath: fieldMetadata.universalIdentifier,
+        applicationId: fieldMetadata.applicationId,
       },
-      fileId: copiedFileId,
-      applicationId: fieldMetadata.applicationId,
-      mimeType: sourceFile.mimeType,
-      size: sourceFile.size,
       settings: {
         isTemporaryFile: true,
         toDelete: false,
       },
+      shouldAssertStorageStock,
     });
   }
 

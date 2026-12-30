@@ -39,7 +39,9 @@ export const SettingsSecurityAuthBypassOptionsList = () => {
   const isValidAuthProvider = (
     key: string,
   ): key is Exclude<keyof typeof currentWorkspace, '__typename'> => {
-    if (!currentWorkspace) return false;
+    if (!currentWorkspace) {
+      return false;
+    }
     return Reflect.has(currentWorkspace, key);
   };
 
@@ -83,7 +85,7 @@ export const SettingsSecurityAuthBypassOptionsList = () => {
   return (
     <StyledSettingsSecurityOptionsList>
       <Card.Root>
-        {authProviders.google === true && (
+        {authProviders.google && (
           <SettingsOptionCardContentSwitch
             Icon={IconGoogle}
             title={t`Google`}
@@ -93,7 +95,7 @@ export const SettingsSecurityAuthBypassOptionsList = () => {
             onChange={() => toggleAuthBypassMethod('google')}
           />
         )}
-        {authProviders.microsoft === true && (
+        {authProviders.microsoft && (
           <SettingsOptionCardContentSwitch
             Icon={IconMicrosoft}
             title={t`Microsoft`}

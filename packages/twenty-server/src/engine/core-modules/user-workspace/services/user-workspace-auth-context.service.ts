@@ -1,3 +1,4 @@
+import { isOAuthOnlyApplication } from 'src/engine/core-modules/application/utils/is-oauth-only-application.util';
 import { workspaceAuthContextStorage } from 'src/engine/core-modules/auth/storage/workspace-auth-context.storage';
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { isNonEmptyString } from '@sniptt/guards';
@@ -7,6 +8,9 @@ import { Repository } from 'typeorm';
 import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
 
 import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
+import { ApplicationAuthorizationService } from 'src/engine/core-modules/application/application-authorization/services/application-authorization.service';
+import { ApplicationGrantRoleLookupService } from 'src/engine/core-modules/application/application-grant-role-lookup/services/application-grant-role-lookup.service';
+import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import {
   AuthException,
   AuthExceptionCode,
@@ -14,6 +18,7 @@ import {
 import { buildUserAuthContext } from 'src/engine/core-modules/auth/utils/build-user-auth-context.util';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { fromUserEntityToFlat } from 'src/engine/core-modules/user/utils/from-user-entity-to-flat.util';
+import { OAuthClientAccessService } from 'src/engine/permissions/application-access/oauth-client-access.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 
 @Injectable()
@@ -23,6 +28,9 @@ export class UserWorkspaceAuthContextService {
     private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly coreEntityCacheService: CoreEntityCacheService,
+    private readonly applicationGrantRoleLookupService: ApplicationGrantRoleLookupService,
+    private readonly applicationAuthorizationService: ApplicationAuthorizationService,
+    private readonly oAuthClientAccessService: OAuthClientAccessService,
   ) {}
 
   async resolveWorkspaceMember({
@@ -134,23 +142,6 @@ export class UserWorkspaceAuthContextService {
       requestContext.userWorkspaceId === userWorkspaceId
         ? requestContext
         : undefined;
-    let application =
-      applicationId === undefined
-        ? matchingUserContext?.application
-        : undefined;
-    if (isDefined(applicationId)) {
-      const { flatApplicationMaps } =
-        await this.workspaceCacheService.getOrRecompute(workspaceId, [
-          'flatApplicationMaps',
-        ]);
-      application = flatApplicationMaps.byId[applicationId];
-      if (!isDefined(application) || !isDefined(application.defaultRoleId)) {
-        throw new AuthException(
-          'Application no longer has access',
-          AuthExceptionCode.UNAUTHENTICATED,
-        );
-      }
-    }
     const workspace = await this.coreEntityCacheService.get(
       'workspaceEntity',
       workspaceId,
@@ -164,14 +155,76 @@ export class UserWorkspaceAuthContextService {
       ),
     );
 
+    let application =
+      applicationId === undefined
+        ? matchingUserContext?.application
+        : undefined;
+    if (isDefined(applicationId)) {
+      const { flatApplicationMaps } =
+        await this.workspaceCacheService.getOrRecompute(workspaceId, [
+          'flatApplicationMaps',
+        ]);
+      application = flatApplicationMaps.byId[applicationId];
+      if (
+        !isDefined(application) ||
+        !(await this.hasApplicationAccess({
+          workspaceId,
+          userId: userWorkspace.userId,
+          userWorkspaceId,
+          application,
+        }))
+      ) {
+        throw new AuthException(
+          'Application no longer has access',
+          AuthExceptionCode.UNAUTHENTICATED,
+        );
+      }
+    }
+
     return buildUserAuthContext({
       workspace,
       application,
-      viaApplication: matchingUserContext?.viaApplication,
       userWorkspaceId,
       user: fromUserEntityToFlat(userWorkspace.user),
       workspaceMemberId,
       workspaceMember,
+      userSessionVariant: matchingUserContext?.userSessionVariant ?? 'standard',
     });
+  }
+
+  private async hasApplicationAccess({
+    workspaceId,
+    userId,
+    userWorkspaceId,
+    application,
+  }: {
+    workspaceId: string;
+    userId: string;
+    userWorkspaceId: string;
+    application: Pick<
+      FlatApplication,
+      'id' | 'universalIdentifier' | 'requestedRoleId' | 'sourceType'
+    >;
+  }): Promise<boolean> {
+    if (isOAuthOnlyApplication(application)) {
+      return (
+        (await this.oAuthClientAccessService.canMemberUseApplication({
+          workspaceId,
+          userWorkspaceId,
+          application,
+        })) &&
+        (await this.applicationAuthorizationService.hasActiveApiAuthorization({
+          userId,
+          applicationId: application.id,
+        }))
+      );
+    }
+
+    return isDefined(
+      await this.applicationGrantRoleLookupService.findGrantRoleId({
+        workspaceId,
+        flatApplication: application,
+      }),
+    );
   }
 }

@@ -35,13 +35,13 @@ const isReproducedBySyncOrThrow = ({
     ...references,
   }).flatUniversalWorkflowVersion;
 
-  return isSameWorkflowVersionDefinition(
-    {
+  return isSameWorkflowVersionDefinition({
+    left: {
       triggers: reproducedVersion?.triggers ?? null,
       steps: reproducedVersion?.steps ?? null,
     },
-    flatWorkflowVersion,
-  );
+    right: flatWorkflowVersion,
+  });
 };
 
 export const fromFlatWorkflowToWorkflowManifest = ({
@@ -81,10 +81,9 @@ export const fromFlatWorkflowToWorkflowManifest = ({
 
   const stepManifests: WorkflowStepManifest[] = [];
 
-  for (const [index, action] of steps.entries()) {
+  for (const action of steps) {
     const stepConversion = fromWorkflowActionToWorkflowStepManifest({
       action,
-      index,
       references,
     });
 

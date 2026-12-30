@@ -6,8 +6,6 @@ import { MetadataResolver } from 'src/engine/api/graphql/graphql-config/decorato
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { AuthUserWorkspaceId } from 'src/engine/decorators/auth/auth-user-workspace-id.decorator';
 import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
-import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
-import { AuthPrincipalGuard } from 'src/engine/guards/auth-principal.guard';
 import { MessageFolderDTO } from 'src/engine/metadata-modules/message-folder/dtos/message-folder.dto';
 import {
   UpdateMessageFolderInput,
@@ -16,9 +14,12 @@ import {
 import { MessageFolderGraphqlApiExceptionInterceptor } from 'src/engine/metadata-modules/message-folder/interceptors/message-folder-graphql-api-exception.interceptor';
 import { MessageFolderMetadataService } from 'src/engine/metadata-modules/message-folder/message-folder-metadata.service';
 import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
+import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
+import { type AccessPolicy } from 'src/engine/guards/types/access-policy.type';
+import { CONNECTED_ACCOUNT_USER_SESSION_ACCESS_POLICY } from 'src/engine/metadata-modules/connected-account/constants/connected-account-user-session-access-policy.constant';
 
-@UseGuards(
-  AuthPrincipalGuard({
+const MESSAGE_FOLDER_ACCESS_POLICY: AccessPolicy = {
+  authPrincipals: {
     userSession: {
       standard: true,
       impersonated: true,
@@ -28,8 +29,10 @@ import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filt
     apiKey: true,
     oauthClient: true,
     application: true,
-  }),
-)
+  },
+  requiredPermissionFlags: [],
+};
+
 @UseInterceptors(MessageFolderGraphqlApiExceptionInterceptor)
 @MetadataResolver(() => MessageFolderDTO)
 @UseFilters(AuthGraphqlApiExceptionFilter)
@@ -39,7 +42,7 @@ export class MessageFolderResolver {
   ) {}
 
   @Query(() => [MessageFolderDTO])
-  @UseGuards(NoPermissionGuard)
+  @UseGuards(AccessPolicyGuard(MESSAGE_FOLDER_ACCESS_POLICY))
   async myMessageFolders(
     @AuthWorkspace() workspace: WorkspaceEntity,
     @AuthUserWorkspaceId() userWorkspaceId: string,
@@ -64,7 +67,7 @@ export class MessageFolderResolver {
   }
 
   @Mutation(() => MessageFolderDTO)
-  @UseGuards(NoPermissionGuard)
+  @UseGuards(AccessPolicyGuard(CONNECTED_ACCOUNT_USER_SESSION_ACCESS_POLICY))
   async updateMessageFolder(
     @Args('input') input: UpdateMessageFolderInput,
     @AuthWorkspace() workspace: WorkspaceEntity,
@@ -84,7 +87,7 @@ export class MessageFolderResolver {
   }
 
   @Mutation(() => [MessageFolderDTO])
-  @UseGuards(NoPermissionGuard)
+  @UseGuards(AccessPolicyGuard(CONNECTED_ACCOUNT_USER_SESSION_ACCESS_POLICY))
   async updateMessageFolders(
     @Args('input') input: UpdateMessageFoldersInput,
     @AuthWorkspace() workspace: WorkspaceEntity,

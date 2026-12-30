@@ -1,9 +1,9 @@
-import { t } from '@lingui/core/macro';
 import { type ReactNode } from 'react';
-import { PermissionFlagType } from 'twenty-shared/constants';
 
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { WorkspaceRouteUnavailable } from '@/ui/layout/page/components/WorkspaceRouteUnavailable';
+import { useLingui } from '@lingui/react/macro';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 
 type CoreWorkflowsPermissionGateProps = {
   children: ReactNode;
@@ -12,9 +12,12 @@ type CoreWorkflowsPermissionGateProps = {
 export const CoreWorkflowsPermissionGate = ({
   children,
 }: CoreWorkflowsPermissionGateProps) => {
-  const canManageWorkflows = useHasPermissionFlag(PermissionFlagType.WORKFLOWS);
+  const { t } = useLingui();
+  const canReadWorkflows = useHasPermissionFlag(
+    PermissionFlagType.WORKFLOW_READ,
+  );
 
-  if (!canManageWorkflows) {
+  if (!canReadWorkflows) {
     return (
       <WorkspaceRouteUnavailable>{t`You do not have permission to access workflows.`}</WorkspaceRouteUnavailable>
     );

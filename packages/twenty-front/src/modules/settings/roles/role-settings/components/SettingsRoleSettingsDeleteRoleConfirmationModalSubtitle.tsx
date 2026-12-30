@@ -1,6 +1,8 @@
+import { useSettingsRoleTargets } from '@/settings/roles/hooks/useSettingsRoleTargets';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
 import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
-import { plural, t } from '@lingui/core/macro';
+import { plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 
 type SettingsRoleSettingsDeleteRoleConfirmationModalSubtitleProps = {
   roleId: string;
@@ -9,14 +11,16 @@ type SettingsRoleSettingsDeleteRoleConfirmationModalSubtitleProps = {
 export const SettingsRoleSettingsDeleteRoleConfirmationModalSubtitle = ({
   roleId,
 }: SettingsRoleSettingsDeleteRoleConfirmationModalSubtitleProps) => {
+  const { t } = useLingui();
   const settingsDraftRole = useAtomFamilyStateValue(
     settingsDraftRoleFamilyState,
     roleId,
   );
+  const roleTargets = useSettingsRoleTargets(roleId);
   const roleName = settingsDraftRole.label;
-  const memberCount = settingsDraftRole.workspaceMembers.length;
-  const apiKeyCount = settingsDraftRole.apiKeys.length;
-  const agentCount = settingsDraftRole.agents.length;
+  const memberCount = roleTargets.workspaceMembers.length;
+  const apiKeyCount = roleTargets.apiKeys.length;
+  const agentCount = roleTargets.agents.length;
 
   const segments: string[] = [];
 

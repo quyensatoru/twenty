@@ -1,7 +1,6 @@
 import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
 import { useObjectMetadataSelectHelpers } from '@/object-metadata/hooks/useObjectMetadataSelectHelpers';
 import { formatFieldMetadataItemAsFieldDefinition } from '@/object-metadata/utils/formatFieldMetadataItemAsFieldDefinition';
-import { FormFieldInput } from '@/object-record/record-field/ui/components/FormFieldInput';
 import { FormSingleRecordPicker } from '@/object-record/record-field/ui/form-types/components/FormSingleRecordPicker';
 import { isFieldRelation } from '@/object-record/record-field/ui/types/guards/isFieldRelation';
 import { Select } from '@/ui/input/components/Select';
@@ -10,10 +9,10 @@ import { WorkflowFieldsMultiSelect } from '@/workflow/components/WorkflowEditUpd
 import { type WorkflowUpdateRecordAction } from '@/workflow/types/Workflow';
 import { WorkflowStepBody } from '@/workflow/workflow-steps/components/WorkflowStepBody';
 import { WorkflowStepFooter } from '@/workflow/workflow-steps/components/WorkflowStepFooter';
+import { WorkflowRecordActionFieldInput } from '@/workflow/workflow-steps/workflow-actions/components/WorkflowRecordActionFieldInput';
 import { type UpdateRecordFormData } from '@/workflow/workflow-steps/workflow-actions/types/UpdateRecordFormData';
 import { shouldDisplayFormField } from '@/workflow/workflow-steps/workflow-actions/utils/shouldDisplayFormField';
 import { WorkflowVariablePicker } from '@/workflow/workflow-variables/components/WorkflowVariablePicker';
-import { t } from '@lingui/core/macro';
 import { useEffect, useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
@@ -23,6 +22,7 @@ import { type SelectOption } from 'twenty-ui/primitives/input';
 import { type JsonValue } from 'type-fest';
 import { useDebouncedCallback } from 'use-debounce';
 import { RelationType } from '~/generated-metadata/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 type WorkflowEditActionUpdateRecordProps = {
   action: WorkflowUpdateRecordAction;
@@ -40,6 +40,7 @@ export const WorkflowEditActionUpdateRecord = ({
   action,
   actionOptions,
 }: WorkflowEditActionUpdateRecordProps) => {
+  const { t } = useLingui();
   const { getSelectIconPropsFromObjectMetadataItem } =
     useObjectMetadataSelectHelpers();
   const { activeNonSystemObjectMetadataItems } =
@@ -65,7 +66,7 @@ export const WorkflowEditActionUpdateRecord = ({
     ...action.settings.input.objectRecord,
   });
 
-  const isFormDisabled = actionOptions.readonly === true;
+  const isFormDisabled = actionOptions.readonly ?? false;
 
   const handleFieldChange = (
     fieldName: keyof UpdateRecordFormData,
@@ -120,7 +121,7 @@ export const WorkflowEditActionUpdateRecord = ({
 
   const saveAction = useDebouncedCallback(
     async (formData: UpdateRecordFormData) => {
-      if (actionOptions.readonly === true) {
+      if (actionOptions.readonly) {
         return;
       }
 
@@ -232,7 +233,7 @@ export const WorkflowEditActionUpdateRecord = ({
           const currentValue = formData[fieldName] as JsonValue;
 
           return (
-            <FormFieldInput
+            <WorkflowRecordActionFieldInput
               key={fieldName}
               defaultValue={currentValue}
               field={fieldDefinition}
@@ -242,7 +243,6 @@ export const WorkflowEditActionUpdateRecord = ({
               onClear={() => {
                 handleFieldClear(fieldName);
               }}
-              VariablePicker={WorkflowVariablePicker}
               readonly={isFormDisabled}
             />
           );

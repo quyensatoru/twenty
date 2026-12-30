@@ -1,4 +1,3 @@
-import request from 'supertest';
 import {
   activateCoreWorkflowVersion,
   coreWorkflowGraphqlRequest,
@@ -6,97 +5,13 @@ import {
   createCoreWorkflowVersionStep,
   deactivateCoreWorkflowVersion,
   deleteCoreWorkflows,
-  deleteLegacyWorkspaceWorkflowRecords,
-  linkCoreWorkflowToLegacyWorkspaceIds,
   updateCoreWorkflowVersionTrigger,
 } from 'test/integration/graphql/suites/workflow/utils/core-workflow.util';
 import { findCommandMenuItems } from 'test/integration/metadata/suites/command-menu-item/utils/find-command-menu-items.util';
+import { type ConditionalEvaluationNode } from 'twenty-shared/conditional-evaluation';
+import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
 
 import { type CommandMenuItemDTO } from 'src/engine/metadata-modules/command-menu-item/dtos/command-menu-item.dto';
-
-const client = request(`http://localhost:${APP_PORT}`);
-
-describe('workflowResolver', () => {
-  let coreWorkflowId: string;
-  let workspaceWorkflowId: string;
-  let workspaceWorkflowVersionId: string;
-
-  beforeAll(async () => {
-    const createdWorkflow = await createCoreWorkflow({
-      name: 'Records API write rejection',
-    });
-
-    coreWorkflowId = createdWorkflow.coreWorkflowId;
-
-    const legacyIds = await linkCoreWorkflowToLegacyWorkspaceIds({
-      coreWorkflowId,
-      withWorkspaceRecords: true,
-    });
-
-    workspaceWorkflowId = legacyIds.workspaceWorkflowId;
-    workspaceWorkflowVersionId = legacyIds.workspaceWorkflowVersionIds[0];
-  });
-
-  afterAll(async () => {
-    await deleteCoreWorkflows({ coreWorkflowIds: [coreWorkflowId] });
-    await deleteLegacyWorkspaceWorkflowRecords({ workspaceWorkflowId });
-  });
-
-  it.each([
-    {
-      operation: 'createWorkflow',
-      buildQuery: () =>
-        'mutation { createWorkflow(data: { name: "Records API Workflow" }) { id } }',
-    },
-    {
-      operation: 'createWorkflows',
-      buildQuery: () =>
-        'mutation { createWorkflows(data: [{ name: "Records API Workflow" }]) { id } }',
-    },
-    {
-      operation: 'updateWorkflow',
-      buildQuery: () =>
-        `mutation { updateWorkflow(id: "${workspaceWorkflowId}", data: { name: "Renamed" }) { id } }`,
-    },
-    {
-      operation: 'deleteWorkflow',
-      buildQuery: () =>
-        `mutation { deleteWorkflow(id: "${workspaceWorkflowId}") { id } }`,
-    },
-    {
-      operation: 'destroyWorkflow',
-      buildQuery: () =>
-        `mutation { destroyWorkflow(id: "${workspaceWorkflowId}") { id } }`,
-    },
-    {
-      operation: 'restoreWorkflow',
-      buildQuery: () =>
-        `mutation { restoreWorkflow(id: "${workspaceWorkflowId}") { id } }`,
-    },
-    {
-      operation: 'updateWorkflowVersion',
-      buildQuery: () =>
-        `mutation { updateWorkflowVersion(id: "${workspaceWorkflowVersionId}", data: { name: "Renamed" }) { id } }`,
-    },
-    {
-      operation: 'deleteWorkflowVersion',
-      buildQuery: () =>
-        `mutation { deleteWorkflowVersion(id: "${workspaceWorkflowVersionId}") { id } }`,
-    },
-    {
-      operation: 'destroyWorkflowVersion',
-      buildQuery: () =>
-        `mutation { destroyWorkflowVersion(id: "${workspaceWorkflowVersionId}") { id } }`,
-    },
-  ])('rejects $operation through the records API', async ({ buildQuery }) => {
-    const response = await client
-      .post('/graphql')
-      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
-      .send({ query: buildQuery() });
-
-    expect(response.body.errors?.[0]?.message).toBe('Method not allowed.');
-  });
-});
 
 const COMMAND_MENU_ITEM_GQL_FIELDS = `
   id
@@ -104,6 +19,7 @@ const COMMAND_MENU_ITEM_GQL_FIELDS = `
   engineComponentKey
   label
   shortLabel
+  conditionalAvailability
 `;
 
 const findCommandMenuItemForWorkflowVersion = async (
@@ -209,5 +125,69 @@ describe('workflowResolver command menu item label', () => {
 
     expect(commandMenuItem?.label).toBe('Untitled Workflow');
     expect(commandMenuItem?.shortLabel).toBe('Untitled Workflow');
+  });
+});
+
+describe('workflowResolver command menu item visibility rule', () => {
+  const stageIsProposal: ConditionalEvaluationNode = {
+    type: 'COMPARISON',
+    operator: 'EQUAL',
+    left: {
+      type: 'FIELD',
+      record: 'currentRecord',
+      fieldUniversalIdentifier:
+        STANDARD_OBJECTS.opportunity.fields.stage.universalIdentifier,
+    },
+    right: { type: 'LITERAL', value: 'PROPOSAL' },
+  };
+  let coreWorkflowId: string;
+  let coreWorkflowVersionId: string;
+
+  beforeAll(async () => {
+    const coreWorkflow = await createCoreWorkflow({
+      name: 'Command Menu Visibility Rule Test',
+    });
+
+    coreWorkflowId = coreWorkflow.coreWorkflowId;
+    coreWorkflowVersionId = coreWorkflow.coreWorkflowVersionId;
+
+    await updateCoreWorkflowVersionTrigger({
+      coreWorkflowVersionId,
+      trigger: {
+        name: 'Manual Trigger',
+        type: 'MANUAL',
+        settings: {
+          outputSchema: {},
+          objectType: 'opportunity',
+          availability: {
+            type: 'SINGLE_RECORD',
+            objectNameSingular: 'opportunity',
+          },
+          conditionalAvailability: stageIsProposal,
+        },
+        nextStepIds: [],
+        position: { x: 0, y: 0 },
+      },
+    });
+
+    await createCoreWorkflowVersionStep({
+      coreWorkflowVersionId,
+      stepType: 'FIND_RECORDS',
+    });
+
+    await activateCoreWorkflowVersion({ coreWorkflowVersionId });
+  });
+
+  afterAll(async () => {
+    await deactivateCoreWorkflowVersion({ coreWorkflowVersionId });
+    await deleteCoreWorkflows({ coreWorkflowIds: [coreWorkflowId] });
+  });
+
+  it('gives the command menu item the trigger visibility rule on activation', async () => {
+    const commandMenuItem = await findCommandMenuItemForWorkflowVersion(
+      coreWorkflowVersionId,
+    );
+
+    expect(commandMenuItem?.conditionalAvailability).toEqual(stageIsProposal);
   });
 });

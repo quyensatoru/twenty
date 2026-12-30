@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  definePageLayoutWidget,
-  type StandalonePageLayoutWidgetManifest,
-} from '@/sdk/define';
+import { definePageLayoutWidget } from '@/sdk/define';
 
-const WIDGET_CONFIG: StandalonePageLayoutWidgetManifest = {
+const WIDGET_CONFIG: Parameters<typeof definePageLayoutWidget>[0] = {
   universalIdentifier: '11111111-1111-4111-8111-111111111111',
   pageLayoutTabUniversalIdentifier: '22222222-2222-4222-8222-222222222222',
   title: 'Docs',
@@ -25,18 +22,15 @@ describe('definePageLayoutWidget', () => {
     expect(result.errors).toEqual([]);
   });
 
-  it('rejects a widget without a tab or a position', () => {
+  it('rejects a widget without a tab', () => {
     const result = definePageLayoutWidget({
       ...WIDGET_CONFIG,
       pageLayoutTabUniversalIdentifier: '',
-      position:
-        undefined as unknown as StandalonePageLayoutWidgetManifest['position'],
     });
 
     expect(result.success).toBe(false);
     expect(result.errors).toEqual([
       'PageLayoutWidget must have a pageLayoutTabUniversalIdentifier when defined standalone (use the universalIdentifier of the tab it is added to)',
-      'PageLayoutWidget must have a position when defined standalone (its tab is not in the manifest, so the layout mode cannot be inferred)',
     ]);
   });
 

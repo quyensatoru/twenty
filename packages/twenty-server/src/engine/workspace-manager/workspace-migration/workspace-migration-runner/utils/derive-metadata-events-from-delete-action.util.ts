@@ -42,6 +42,7 @@ const deriveAllMetadataEventsFromDeleteAction = ({
     case 'viewFieldGroup':
     case 'rowLevelPermissionPredicate':
     case 'rowLevelPermissionPredicateGroup':
+    case 'rowLevelPermissionRule':
     case 'viewFilterGroup':
     case 'index':
     case 'logicFunction':
@@ -53,10 +54,13 @@ const deriveAllMetadataEventsFromDeleteAction = ({
     case 'pageLayout':
     case 'pageLayoutWidget':
     case 'pageLayoutTab':
+    case 'pageLayoutFilter':
+    case 'pageLayoutFilterBinding':
     case 'commandMenuItem':
     case 'frontComponent':
     case 'navigationMenuItem':
     case 'rolePermissionFlag':
+    case 'roleApplication':
     case 'permissionFlag':
     case 'objectPermission':
     case 'fieldPermission':
@@ -67,10 +71,14 @@ const deriveAllMetadataEventsFromDeleteAction = ({
     case 'workflowVersion':
     case 'connectionProvider':
     case 'messagingProvider':
+    case 'eventMetadata':
+    case 'trigger':
     case 'timelineActivityType':
     case 'agentChatChannel':
     case 'agentChatChannelRole':
     case 'settingsMenuItem':
+    case 'fieldMetadataOption':
+    case 'relatedRecordPath':
     case 'validationRule':
     case 'searchFieldMetadata': {
       const flatEntityToDelete = findFlatEntityByIdInFlatEntityMapsOrThrow<

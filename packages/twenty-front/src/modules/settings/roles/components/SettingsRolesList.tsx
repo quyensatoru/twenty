@@ -1,5 +1,6 @@
 import { useInstalledApplications } from '@/applications/hooks/useInstalledApplications';
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { useBillingEntitlementPlanLabel } from '@/settings/billing/hooks/useBillingEntitlementPlanLabel';
 import { OrganizationAdornment } from '@/settings/enterprise/components/OrganizationAdornment';
 import { SettingsRolesTableHeader } from '@/settings/roles/components/SettingsRolesTableHeader';
 import { SettingsRolesTableRow } from '@/settings/roles/components/SettingsRolesTableRow';
@@ -14,7 +15,6 @@ import { TableFooter } from '@/ui/layout/table/components/TableFooter';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { checkIfBillingEntitlementIsEnabledOnWorkspace } from '@/workspace/utils/checkIfBillingEntitlementIsEnabledOnWorkspace';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { useState } from 'react';
 import { SettingsPath } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
@@ -34,6 +34,7 @@ import { themeCssVariables } from 'twenty-ui/theme';
 import { BillingEntitlementKey } from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
 import { sortByAscString } from '~/utils/array/sortByAscString';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledTableRows = styled.div`
   padding-bottom: ${themeCssVariables.spacing[2]};
@@ -58,6 +59,10 @@ const StyledCreateRoleContainer = styled.div`
 `;
 
 export const SettingsRolesList = () => {
+  const { t } = useLingui();
+  const customRolesPlanLabel = useBillingEntitlementPlanLabel(
+    BillingEntitlementKey.CUSTOM_ROLES,
+  );
   const navigateSettings = useNavigateSettings();
   const [searchTerm, setSearchTerm] = useState('');
   const [showAgentRoles, setShowAgentRoles] = useState(false);
@@ -74,20 +79,32 @@ export const SettingsRolesList = () => {
       currentWorkspace,
     );
 
-  const installedApplicationByDefaultRoleId = new Map(
+  const installedApplicationByGrantRoleId = new Map(
     installedApplications
-      .filter((application) => isDefined(application.defaultRoleId))
-      .map((application) => [application.defaultRoleId, application]),
+      .filter((application) => isDefined(application.grantRoleId))
+      .map((application) => [application.grantRoleId, application]),
   );
 
-  // Admin is the standard application's default role but stays a member role
+  const requestedOnlyRoleIds = new Set(
+    installedApplications
+      .filter(
+        (application) =>
+          isDefined(application.requestedRoleId) &&
+          application.requestedRoleId !== application.grantRoleId,
+      )
+      .map((application) => application.requestedRoleId),
+  );
+
   const isApplicationRole = (role: RoleWithPartialMembers) =>
     !role.canBeAssignedToUsers &&
-    installedApplicationByDefaultRoleId.has(role.id);
+    installedApplicationByGrantRoleId.has(role.id);
+
+  const isRequestedOnlyRole = (role: RoleWithPartialMembers) =>
+    !role.canBeAssignedToUsers && requestedOnlyRoleIds.has(role.id);
 
   const getApplicationName = (role: RoleWithPartialMembers) =>
     isApplicationRole(role)
-      ? (installedApplicationByDefaultRoleId.get(role.id)?.name ?? '')
+      ? (installedApplicationByGrantRoleId.get(role.id)?.name ?? '')
       : '';
 
   const sortedSettingsAllRoles = [...settingsAllRoles].sort(
@@ -97,6 +114,10 @@ export const SettingsRolesList = () => {
   );
 
   const filteredRoles = sortedSettingsAllRoles.filter((role) => {
+    if (isRequestedOnlyRole(role)) {
+      return false;
+    }
+
     const matchesType = isApplicationRole(role)
       ? showApplicationRoles
       : role.canBeAssignedToUsers ||
@@ -180,7 +201,8 @@ export const SettingsRolesList = () => {
         <StyledCreateRoleContainer>
           {!hasCustomRolesEntitlement && (
             <OrganizationAdornment
-              tooltipContent={t`Upgrade to Organization to create custom roles`}
+              entitlementKey={BillingEntitlementKey.CUSTOM_ROLES}
+              tooltipContent={t`Upgrade to ${customRolesPlanLabel} to create custom roles`}
             />
           )}
           <Button

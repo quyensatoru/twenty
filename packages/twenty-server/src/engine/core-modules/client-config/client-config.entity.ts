@@ -5,15 +5,20 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 
-import { type AiModelTier, type AiSdkPackage } from 'twenty-shared/ai';
+import {
+  type DataResidencyRegion,
+  type AiModelTier,
+  type AiSdkPackage,
+} from 'twenty-shared/ai';
 import { FeatureFlagKey } from 'twenty-shared/types';
 
 import { SupportDriver } from 'src/engine/core-modules/twenty-config/interfaces/support.interface';
 
 import { BillingTrialPeriodDTO } from 'src/engine/core-modules/billing/dtos/billing-trial-period.dto';
+import { BillingPlanKey } from 'src/engine/core-modules/billing/enums/billing-plan-key.enum';
 import { CaptchaDriverType } from 'src/engine/core-modules/captcha/interfaces';
 import { AuthProvidersDTO } from 'src/engine/core-modules/workspace/dtos/public-workspace-data.dto';
-import { type AiModelKind } from 'src/engine/metadata-modules/ai/ai-models/constants/ai-model-kinds.const';
+import { type AiModelKind } from 'src/engine/metadata-modules/ai/ai-models/constants/ai-model-kinds.constant';
 import { AiModelTier as AiModelTierEnum } from 'src/engine/metadata-modules/ai/ai-models/types/ai-model-tier.enum';
 import { ModelFamily } from 'src/engine/metadata-modules/ai/ai-models/types/model-family.enum';
 import { type ModelId } from 'src/engine/metadata-modules/ai/ai-models/types/model-id.type';
@@ -79,6 +84,9 @@ export class ClientAiModelConfig {
   @Field(() => String, { nullable: true })
   dataResidency?: string;
 
+  @Field(() => Boolean, { nullable: true })
+  zeroDataRetention?: boolean;
+
   @Field(() => Number, { nullable: true })
   intelligenceIndex?: number;
 
@@ -137,6 +145,12 @@ export class ClientAiEvaluationModelConfig {
 
   @Field(() => Boolean, { nullable: true })
   isDeprecated?: boolean;
+
+  @Field(() => String, { nullable: true })
+  dataResidency?: string;
+
+  @Field(() => Boolean, { nullable: true })
+  zeroDataRetention?: boolean;
 }
 
 @ObjectType()
@@ -146,6 +160,12 @@ export class ClientAiModelTierConfig {
 
   @Field(() => String)
   modelId: ModelId;
+
+  @Field(() => String, { nullable: true })
+  requiredDataResidencyRegion: DataResidencyRegion | null;
+
+  @Field(() => Boolean)
+  isZeroDataRetentionRequired: boolean;
 }
 
 @ObjectType()
@@ -238,6 +258,9 @@ export class Billing {
 
   @Field(() => [BillingTrialPeriodDTO])
   trialPeriods: BillingTrialPeriodDTO[];
+
+  @Field(() => [BillingPlanKey])
+  sellablePlanKeys: BillingPlanKey[];
 }
 
 @ObjectType()
@@ -426,9 +449,6 @@ export class ClientConfig {
   calendarBookingPageId?: string;
 
   @Field(() => Boolean)
-  isBookCallOnboardingStepEnabled: boolean;
-
-  @Field(() => Boolean)
   isCompanyEnrichmentEnabled: boolean;
 
   @Field(() => Boolean)
@@ -448,4 +468,7 @@ export class ClientConfig {
 
   @Field(() => ClientConfigMaintenanceMode, { nullable: true })
   maintenance?: ClientConfigMaintenanceMode;
+
+  @Field(() => String)
+  webPushVapidPublicKey: string;
 }

@@ -1,10 +1,12 @@
 import { styled } from '@linaria/react';
-import { type ReactNode } from 'react';
 import { type IconComponent, IconX } from 'twenty-ui/icon';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 import { isDefined } from 'twenty-shared/utils';
 
-const StyledChip = styled.div<{ variant: SortOrFilterChipVariant }>`
+const StyledChip = styled.div<{
+  variant: SortOrFilterChipVariant;
+  hasRemoveButton: boolean;
+}>`
   align-items: center;
   background-color: ${({ variant }) => {
     switch (variant) {
@@ -12,7 +14,7 @@ const StyledChip = styled.div<{ variant: SortOrFilterChipVariant }>`
         return themeCssVariables.background.danger;
       case 'default':
       default:
-        return themeCssVariables.accent.quaternary;
+        return themeCssVariables.background.transparent.lighter;
     }
   }};
   border: 1px solid
@@ -22,7 +24,7 @@ const StyledChip = styled.div<{ variant: SortOrFilterChipVariant }>`
           return themeCssVariables.border.color.danger;
         case 'default':
         default:
-          return themeCssVariables.accent.tertiary;
+          return themeCssVariables.border.color.medium;
       }
     }};
   border-radius: ${themeCssVariables.border.radius.smRound};
@@ -33,12 +35,11 @@ const StyledChip = styled.div<{ variant: SortOrFilterChipVariant }>`
         return themeCssVariables.color.red;
       case 'default':
       default:
-        return themeCssVariables.color.blue;
+        return themeCssVariables.font.color.primary;
     }
   }};
   column-gap: ${themeCssVariables.spacing[1]};
   corner-shape: round;
-  cursor: pointer;
   display: flex;
   flex-direction: row;
   flex-shrink: 0;
@@ -47,6 +48,10 @@ const StyledChip = styled.div<{ variant: SortOrFilterChipVariant }>`
   height: 24px;
   padding: ${themeCssVariables.spacing[0.5]};
   padding-left: ${themeCssVariables.spacing[1]};
+  padding-right: ${({ hasRemoveButton }) =>
+    hasRemoveButton
+      ? themeCssVariables.spacing[0.5]
+      : themeCssVariables.spacing[1]};
   user-select: none;
   white-space: nowrap;
 `;
@@ -56,12 +61,13 @@ const StyledIcon = styled.div`
   display: flex;
 `;
 
-const StyledDelete = styled.button`
+const StyledDelete = styled.button<{ variant: SortOrFilterChipVariant }>`
   align-items: center;
   background: none;
   border: none;
   box-sizing: border-box;
-  color: inherit;
+  color: ${({ variant }) =>
+    variant === 'danger' ? 'inherit' : themeCssVariables.font.color.tertiary};
   corner-shape: round;
   cursor: pointer;
   display: flex;
@@ -82,60 +88,38 @@ const StyledFilterValue = styled.span`
   font-weight: ${themeCssVariables.font.weight.regular};
 `;
 
-const StyledSortValue = styled.span`
-  font-weight: ${themeCssVariables.font.weight.medium};
-`;
-
-const StyledSubFieldSeparator = styled.span`
-  font-weight: ${themeCssVariables.font.weight.regular};
-  opacity: 0.6;
-  padding: 0 ${themeCssVariables.spacing[1]};
-`;
-
-const StyledSubFieldValue = styled.span`
-  font-weight: ${themeCssVariables.font.weight.regular};
-`;
-
 const StyledKeyLabelContainer = styled.div`
   display: flex;
 `;
 
 export type SortOrFilterChipVariant = 'default' | 'danger';
 
-export type SortOrFilterChipType = 'sort' | 'filter';
-
 type SortOrFilterChipProps = {
   labelKey?: string;
   labelValue: string;
-  labelSubField?: ReactNode;
   variant?: SortOrFilterChipVariant;
   Icon?: IconComponent;
-  onRemove: () => void;
-  onClick?: () => void;
+  onRemove?: () => void;
   testId?: string;
-  type: SortOrFilterChipType;
 };
 
 export const SortOrFilterChip = ({
   labelKey,
   labelValue,
-  labelSubField,
   variant = 'default',
   Icon,
   onRemove,
   testId,
-  onClick,
-  type,
 }: SortOrFilterChipProps) => {
   const theme = useTheme();
 
   const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onRemove();
+    onRemove?.();
   };
 
   return (
-    <StyledChip onClick={onClick} variant={variant}>
+    <StyledChip variant={variant} hasRemoveButton={isDefined(onRemove)}>
       {Icon && (
         <StyledIcon>
           <Icon size={theme.icon.size.sm} />
@@ -143,24 +127,17 @@ export const SortOrFilterChip = ({
       )}
       <StyledKeyLabelContainer>
         {labelKey && <StyledLabelKey>{labelKey}</StyledLabelKey>}
-        {type === 'sort' ? (
-          <StyledSortValue>{labelValue}</StyledSortValue>
-        ) : (
-          <StyledFilterValue>{labelValue}</StyledFilterValue>
-        )}
-        {isDefined(labelSubField) && (
-          <>
-            <StyledSubFieldSeparator>·</StyledSubFieldSeparator>
-            <StyledSubFieldValue>{labelSubField}</StyledSubFieldValue>
-          </>
-        )}
+        <StyledFilterValue>{labelValue}</StyledFilterValue>
       </StyledKeyLabelContainer>
-      <StyledDelete
-        onClick={handleDeleteClick}
-        data-testid={'remove-icon-' + testId}
-      >
-        <IconX size={theme.icon.size.sm} stroke={theme.icon.stroke.sm} />
-      </StyledDelete>
+      {isDefined(onRemove) && (
+        <StyledDelete
+          variant={variant}
+          onClick={handleDeleteClick}
+          data-testid={'remove-icon-' + testId}
+        >
+          <IconX size={theme.icon.size.sm} stroke={theme.icon.stroke.sm} />
+        </StyledDelete>
+      )}
     </StyledChip>
   );
 };

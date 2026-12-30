@@ -7,11 +7,10 @@ import { Repository } from 'typeorm';
 
 import { buildCreatedByFromFullNameMetadata } from 'src/engine/core-modules/actor/utils/build-created-by-from-full-name-metadata.util';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
-import { ApplicationLookupService } from 'src/engine/core-modules/application/application-lookup/application-lookup.service';
+import { findActiveFlatApplicationById } from 'src/engine/core-modules/application/utils/find-active-flat-application-by-id.util';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { type ApplicationWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { buildApplicationAuthContext } from 'src/engine/core-modules/auth/utils/build-application-auth-context.util';
-import { buildUserAuthContext } from 'src/engine/core-modules/auth/utils/build-user-auth-context.util';
-import { fromUserEntityToFlat } from 'src/engine/core-modules/user/utils/from-user-entity-to-flat.util';
 import { UserWorkspaceService } from 'src/engine/core-modules/user-workspace/user-workspace.service';
 import { fromWorkspaceEntityToFlat } from 'src/engine/core-modules/workspace/utils/from-workspace-entity-to-flat.util';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
@@ -21,12 +20,6 @@ import {
   AiException,
   AiExceptionCode,
 } from 'src/engine/metadata-modules/ai/ai.exception';
-import { type RunAsWorkspaceMemberContext } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/run-as-workspace-member-context.type';
-import {
-  PermissionsException,
-  PermissionsExceptionCode,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
-import { UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
 import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
 import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 
@@ -39,10 +32,10 @@ export type UserContext = {
 };
 
 export type AgentActorContext = {
-  actorContext: ActorMetadata;
-  roleId: string;
+  actorMetadata: ActorMetadata;
   userId: string;
   userWorkspaceId: string;
+  workspaceMemberId: string;
   userContext: UserContext;
 };
 
@@ -51,9 +44,8 @@ export type AgentActorContext = {
 export class AgentActorContextService {
   constructor(
     private readonly userWorkspaceService: UserWorkspaceService,
-    private readonly userRoleService: UserRoleService,
     private readonly workspaceOrmManager: WorkspaceOrmManager,
-    private readonly applicationLookupService: ApplicationLookupService,
+    private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly aiAgentRoleService: AiAgentRoleService,
     @InjectRepository(WorkspaceEntity)
     private readonly workspaceRepository: Repository<WorkspaceEntity>,
@@ -71,17 +63,23 @@ export class AgentActorContextService {
     authContext: ApplicationWorkspaceAuthContext;
     agentRoleId: string | undefined;
   } | null> {
-    const [workspace, application, agentRoleId] = await Promise.all([
-      this.workspaceRepository.findOneOrFail({ where: { id: workspaceId } }),
-      this.applicationLookupService.findById({
-        id: agent.applicationId,
-        workspaceId,
-      }),
-      this.aiAgentRoleService.findAgentRoleId({
-        workspaceId,
-        agentId: agent.id,
-      }),
-    ]);
+    const [workspace, { flatApplicationMaps }, agentRoleId] = await Promise.all(
+      [
+        this.workspaceRepository.findOneOrFail({ where: { id: workspaceId } }),
+        this.workspaceCacheService.getOrRecompute(workspaceId, [
+          'flatApplicationMaps',
+        ]),
+        this.aiAgentRoleService.findAgentRoleId({
+          workspaceId,
+          agentId: agent.id,
+        }),
+      ],
+    );
+
+    const application = findActiveFlatApplicationById(
+      flatApplicationMaps,
+      agent.applicationId,
+    );
 
     if (!isDefined(application)) {
       return null;
@@ -116,9 +114,9 @@ export class AgentActorContextService {
     const workspaceMember =
       await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
         const workspaceMemberRepository =
-          this.workspaceOrmManager.getRepository('workspaceMember', {
-            shouldBypassPermissionChecks: true,
-          });
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks(
+            'workspaceMember',
+          );
 
         return workspaceMemberRepository.findOne({
           where: {
@@ -134,12 +132,7 @@ export class AgentActorContextService {
       );
     }
 
-    const roleId = await this.userRoleService.getRoleIdForUserWorkspace({
-      userWorkspaceId,
-      workspaceId,
-    });
-
-    const actorContext = buildCreatedByFromFullNameMetadata({
+    const actorMetadata = buildCreatedByFromFullNameMetadata({
       fullNameMetadata: workspaceMember.name,
       workspaceMemberId: workspaceMember.id,
       source: FieldActorSource.AGENT,
@@ -154,99 +147,11 @@ export class AgentActorContextService {
     };
 
     return {
-      actorContext,
-      roleId,
+      actorMetadata,
       userId: userWorkspace.userId,
       userWorkspaceId,
+      workspaceMemberId: workspaceMember.id,
       userContext,
     };
-  }
-
-  async buildRunAsWorkspaceMemberContext({
-    workspaceMemberId,
-    workspaceId,
-    viaApplication,
-  }: {
-    workspaceMemberId: string;
-    workspaceId: string;
-    viaApplication?: FlatApplication;
-  }): Promise<RunAsWorkspaceMemberContext> {
-    const workspaceMember = await this.userWorkspaceService.getWorkspaceMember({
-      workspaceMemberId,
-      workspaceId,
-    });
-
-    if (!isDefined(workspaceMember)) {
-      throw new AiException(
-        `Workspace member ${workspaceMemberId} not found`,
-        AiExceptionCode.RUN_AS_WORKSPACE_MEMBER_NOT_FOUND,
-      );
-    }
-
-    const userWorkspace =
-      await this.userWorkspaceService.getUserWorkspaceForUser({
-        userId: workspaceMember.userId,
-        workspaceId,
-        relations: ['workspace', 'user'],
-      });
-
-    if (!isDefined(userWorkspace)) {
-      throw new AiException(
-        `Workspace member ${workspaceMemberId} has no user workspace`,
-        AiExceptionCode.RUN_AS_WORKSPACE_MEMBER_NOT_FOUND,
-      );
-    }
-
-    const roleId = await this.resolveRoleIdOrThrow({
-      userWorkspaceId: userWorkspace.id,
-      workspaceId,
-      workspaceMemberId,
-    });
-
-    return {
-      actorContext: buildCreatedByFromFullNameMetadata({
-        fullNameMetadata: workspaceMember.name,
-        workspaceMemberId: workspaceMember.id,
-        source: FieldActorSource.AGENT,
-      }),
-      authContext: buildUserAuthContext({
-        workspace: fromWorkspaceEntityToFlat(userWorkspace.workspace),
-        userWorkspaceId: userWorkspace.id,
-        user: fromUserEntityToFlat(userWorkspace.user),
-        workspaceMemberId: workspaceMember.id,
-        workspaceMember,
-        viaApplication,
-      }),
-      roleId,
-    };
-  }
-
-  private async resolveRoleIdOrThrow({
-    userWorkspaceId,
-    workspaceId,
-    workspaceMemberId,
-  }: {
-    userWorkspaceId: string;
-    workspaceId: string;
-    workspaceMemberId: string;
-  }): Promise<string> {
-    try {
-      return await this.userRoleService.getRoleIdForUserWorkspace({
-        userWorkspaceId,
-        workspaceId,
-      });
-    } catch (error) {
-      if (
-        error instanceof PermissionsException &&
-        error.code === PermissionsExceptionCode.NO_ROLE_FOUND_FOR_USER_WORKSPACE
-      ) {
-        throw new AiException(
-          `Workspace member ${workspaceMemberId} has no role assigned`,
-          AiExceptionCode.RUN_AS_WORKSPACE_MEMBER_NOT_FOUND,
-        );
-      }
-
-      throw error;
-    }
   }
 }

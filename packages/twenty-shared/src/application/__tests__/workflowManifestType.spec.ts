@@ -1,6 +1,7 @@
 /** @jest-environment node */
 
 import { isDefined } from '@/utils/validation/isDefined';
+import { WORKFLOW_AI_AGENT_STEP_CONFIG_ISSUE_MESSAGES } from '@/workflow/constants/WorkflowAiAgentStepConfigIssueMessages';
 
 import {
   workflowManifestSchema,
@@ -153,11 +154,146 @@ describe('workflow manifest step types', () => {
         addConferencing: false,
       },
     },
+    {
+      type: 'AI_AGENT',
+      input: {
+        agentUniversalIdentifier: '66666666-6666-4666-8666-666666666666',
+        prompt: '{{trigger.properties.after.summary}}',
+        responseFormat: { type: 'text' },
+        humanInputInstructions: 'Ask when the company is unclear',
+        workspaceMemberId: ASSIGNEE,
+        conversation: {
+          key: 'mail:{{trigger.properties.after.threadId}}',
+          scope: 'KEY',
+        },
+      },
+    },
+    {
+      type: 'AI_AGENT',
+      input: {
+        instructions: 'Qualify the lead from its last email.',
+        modelId: 'auto-select-workspace-default-model',
+        modelConfiguration: { webSearch: { enabled: true } },
+        scope: {
+          objectPermissions: [
+            {
+              objectUniversalIdentifier: '77777777-7777-4777-8777-777777777777',
+              canReadObjectRecords: true,
+            },
+          ],
+        },
+        prompt: '{{trigger.properties.after.summary}}',
+      },
+    },
+    {
+      type: 'SEND_CHAT_MESSAGE',
+      input: {
+        workspaceMemberId: ASSIGNEE,
+        title: 'Approve the opportunity',
+        text: 'Detected in an email thread',
+        toolCall: {
+          toolName: 'create_one_opportunity',
+          arguments: { name: '{{trigger.properties.after.name}}' },
+        },
+        conversation: {
+          key: 'mail:{{trigger.properties.after.threadId}}',
+          scope: 'KEY',
+        },
+      },
+    },
+    {
+      type: 'CODE',
+      input: {
+        code: 'export const main = async (params: { name: string }) => ({ greeting: `Hi ${params.name}` });',
+        logicFunctionInput: { name: '{{trigger.properties.after.name}}' },
+      },
+    },
   ])('accepts $type steps', ({ type, input }) => {
     const definition = structuredClone(workflow);
     Object.assign(getStep(definition, 2), { type, input });
 
     expect(workflowManifestSchema.safeParse(definition).success).toBe(true);
+  });
+
+  it('refuses an AI agent step running an agent with its own config', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'AI_AGENT',
+      input: {
+        agentUniversalIdentifier: '66666666-6666-4666-8666-666666666666',
+        instructions: 'Qualify the lead.',
+      },
+    });
+
+    const result = workflowManifestSchema.safeParse(definition);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.message).toContain(
+        WORKFLOW_AI_AGENT_STEP_CONFIG_ISSUE_MESSAGES.AGENT_STEP_HAS_INLINE_CONFIG,
+      );
+    }
+  });
+
+  it.each([
+    { humanInputInstructions: 'Ask when the company is unclear' },
+    { conversation: { scope: 'RUN' } },
+  ])('refuses %o on an AI agent step without an agent', (agentOnlyInput) => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'AI_AGENT',
+      input: {
+        instructions: 'Qualify the lead.',
+        prompt: 'Go',
+        ...agentOnlyInput,
+      },
+    });
+
+    const result = workflowManifestSchema.safeParse(definition);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.message).toContain(
+        WORKFLOW_AI_AGENT_STEP_CONFIG_ISSUE_MESSAGES.GENERATE_STEP_HAS_CONVERSATION_CONFIG,
+      );
+    }
+  });
+
+  it('accepts a conversation on an AI agent step running an agent', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'AI_AGENT',
+      input: {
+        agentUniversalIdentifier: '66666666-6666-4666-8666-666666666666',
+        prompt: 'Go',
+        conversation: { scope: 'RUN' },
+      },
+    });
+
+    expect(workflowManifestSchema.safeParse(definition).success).toBe(true);
+  });
+
+  it('accepts the blank human input instructions the builder stores on a step without an agent', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'AI_AGENT',
+      input: { prompt: 'Go', humanInputInstructions: ' ' },
+    });
+
+    expect(workflowManifestSchema.safeParse(definition).success).toBe(true);
+  });
+
+  it('refuses an AI agent step scope with row-level predicates', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'AI_AGENT',
+      input: {
+        instructions: 'Qualify the lead.',
+        scope: { rowLevelPermissionPredicates: [] },
+      },
+    });
+
+    expect(workflowManifestSchema.safeParse(definition).success).toBe(false);
   });
 
   describe('connected account reference', () => {
@@ -230,9 +366,58 @@ describe('workflow manifest step types', () => {
     });
   });
 
+  it('requires the member a chat message is sent to', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'SEND_CHAT_MESSAGE',
+      input: { title: 'Approve', text: 'Please review' },
+    });
+    const result = workflowManifestSchema.safeParse(definition);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      'version',
+      'steps',
+      2,
+      'input',
+      'workspaceMemberId',
+    ]);
+  });
+
+  it('requires the source of a code step, which never runs from a logic function', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'CODE',
+      input: {
+        logicFunctionId: '77777777-7777-4777-8777-777777777777',
+        logicFunctionInput: {},
+      },
+    });
+    const result = workflowManifestSchema.safeParse(definition);
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.map(({ path }) => path.slice(3).join('.')),
+    ).toEqual(expect.arrayContaining(['input.code', 'input']));
+  });
+
+  it('rejects an empty code step source', () => {
+    const definition = structuredClone(workflow);
+    Object.assign(getStep(definition, 2), {
+      type: 'CODE',
+      input: { code: '', logicFunctionInput: {} },
+    });
+    const result = workflowManifestSchema.safeParse(definition);
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.map(({ path }) => path.slice(3).join('.')),
+    ).toContain('input.code');
+  });
+
   it('rejects a step type applications cannot use', () => {
     const invalid = structuredClone(workflow);
-    Object.assign(getStep(invalid, 2), { type: 'CODE' });
+    Object.assign(getStep(invalid, 2), { type: 'CHAT_WITH_AN_ORACLE' });
     const result = workflowManifestSchema.safeParse(invalid);
 
     expect(result.success).toBe(false);
@@ -337,7 +522,7 @@ describe('workflow manifest manual trigger', () => {
     );
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe(
-      'Unsupported trigger type. Application workflows support: MANUAL, CRON, DATABASE_EVENT, WEBHOOK',
+      'Unsupported trigger type. Application workflows support: MANUAL, CRON, DATABASE_EVENT, WEBHOOK, APP_EVENT',
     );
   });
 });
@@ -480,12 +665,64 @@ describe('workflow manifest database event trigger', () => {
               value: 'open',
               stepFilterGroupId: 'group',
               fieldMetadataUniversalIdentifier: FIELD_ID,
+              isFullRecord: false,
             },
           ],
         },
       }),
     );
     expect(result.success).toBe(true);
+  });
+
+  it('refuses a record filter comparing literal text instead of a trigger variable', () => {
+    const result = workflowManifestSchema.safeParse(
+      withDatabaseEvent({
+        objectUniversalIdentifier: OBJECT_ID,
+        action: 'updated',
+        filter: {
+          stepFilterGroups: [{ id: 'group', logicalOperator: 'AND' }],
+          stepFilters: [
+            {
+              id: 'filter',
+              type: 'TEXT',
+              stepOutputKey: 'status',
+              operand: 'IS',
+              value: 'open',
+              stepFilterGroupId: 'group',
+            },
+          ],
+        },
+      }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain(
+      '"{{trigger.properties.after.status}}"',
+    );
+  });
+
+  it('points a literal filter on a deleted record to the record before deletion', () => {
+    const result = workflowManifestSchema.safeParse(
+      withDatabaseEvent({
+        objectUniversalIdentifier: OBJECT_ID,
+        action: 'deleted',
+        filter: {
+          stepFilterGroups: [{ id: 'group', logicalOperator: 'AND' }],
+          stepFilters: [
+            {
+              id: 'filter',
+              type: 'TEXT',
+              stepOutputKey: 'status',
+              operand: 'IS',
+              value: 'open',
+              stepFilterGroupId: 'group',
+            },
+          ],
+        },
+      }),
+    );
+    expect(result.error?.issues[0]?.message).toContain(
+      '"{{trigger.properties.before.status}}"',
+    );
   });
 
   it('only watches fields on update events', () => {
@@ -592,6 +829,54 @@ describe('workflow manifest database event trigger', () => {
   });
 });
 
+describe('workflow manifest state stored by the workflow builder', () => {
+  const { universalIdentifier: _universalIdentifier, ...triggerWithoutId } =
+    workflow.version.trigger;
+
+  const withTrigger = (trigger: Record<string, unknown>) => ({
+    ...workflow,
+    version: { ...workflow.version, trigger },
+  });
+
+  it('accepts a trigger without a universal identifier, with its name, position and output schema', () => {
+    expect(
+      workflowManifestSchema.safeParse(
+        withTrigger({
+          ...triggerWithoutId,
+          name: 'Launch manually',
+          position: { x: 120, y: 26 },
+          outputSchema: {},
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('accepts a null position for a trigger or step the builder placed nowhere', () => {
+    const [firstStep, ...otherSteps] = workflow.version.steps;
+
+    expect(
+      workflowManifestSchema.safeParse({
+        ...workflow,
+        version: {
+          trigger: { ...workflow.version.trigger, position: null },
+          steps: [{ ...firstStep, position: null }, ...otherSteps],
+        },
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    { problem: 'an empty name', trigger: { name: '' } },
+    { problem: 'a position without coordinates', trigger: { position: {} } },
+  ])('rejects $problem', ({ trigger }) => {
+    expect(
+      workflowManifestSchema.safeParse(
+        withTrigger({ ...workflow.version.trigger, ...trigger }),
+      ).success,
+    ).toBe(false);
+  });
+});
+
 describe('workflow manifest isSystem', () => {
   it('accepts a workflow flagged as system', () => {
     expect(
@@ -604,5 +889,54 @@ describe('workflow manifest isSystem', () => {
       workflowManifestSchema.safeParse({ ...workflow, isSystem: 'true' })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('workflow manifest app event trigger', () => {
+  const withAppEvent = (settings: Record<string, unknown>) => ({
+    ...workflow,
+    version: {
+      ...workflow.version,
+      trigger: {
+        universalIdentifier: workflow.version.trigger.universalIdentifier,
+        type: 'APP_EVENT',
+        nextStepIds: workflow.version.trigger.nextStepIds,
+        settings,
+      },
+    },
+  });
+
+  it('accepts an event universal identifier', () => {
+    expect(
+      workflowManifestSchema.safeParse(
+        withAppEvent({
+          eventUniversalIdentifier: '6f8c0a3e-2b1d-4c5e-9f7a-8b6d5c4e3f21',
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('rejects a connected account, which only the workspace can set', () => {
+    expect(
+      workflowManifestSchema.safeParse(
+        withAppEvent({
+          eventUniversalIdentifier: '6f8c0a3e-2b1d-4c5e-9f7a-8b6d5c4e3f21',
+          connectedAccountId: '0c2f8a1e-5b3d-4e6f-9a7b-1c2d3e4f5a6b',
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it('rejects an event name instead of its universal identifier', () => {
+    const result = workflowManifestSchema.safeParse(
+      withAppEvent({ eventUniversalIdentifier: 'messageAdded' }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      'version',
+      'trigger',
+      'settings',
+      'eventUniversalIdentifier',
+    ]);
   });
 });

@@ -5,11 +5,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isString } from '@sniptt/guards';
 import {
   getOutputSchemaFromValue,
-  inputSchemaToOutputSchema,
+  getDeclaredOutputSchema,
 } from 'twenty-shared/logic-function';
-import { isDefined, isValidVariable } from 'twenty-shared/utils';
+import { isDefined, isEmptyObject, isValidVariable } from 'twenty-shared/utils';
 import {
   BaseOutputSchemaV2,
+  buildAppEventTriggerOutputSchema,
   buildManualTriggerMetadataNode,
   BulkRecordsAvailability,
   extractRawVariableNamePart,
@@ -17,6 +18,7 @@ import {
   GlobalAvailability,
   isBaseOutputSchemaV2,
   isFlattenedArrayOutputSchema,
+  isOutputSchemaPersisted,
   navigateOutputSchemaProperty,
   SingleRecordAvailability,
   TRIGGER_STEP_ID,
@@ -24,16 +26,23 @@ import {
   WORKFLOW_TRIGGER_PAYLOAD_KEY,
   WORKFLOW_TRIGGER_RECORD_LABEL,
   WORKFLOW_TRIGGER_RECORDS_LABEL,
+  workflowActionSchema,
   WorkflowActionType,
+  workflowTriggerSchema,
 } from 'twenty-shared/workflow';
 
-import { type DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { checkStringIsDatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/utils/check-string-is-database-event-action';
+import { type DatabaseEventAction } from 'src/engine/workspace-event-emitter/enums/database-event-action';
+import { checkStringIsDatabaseEventAction } from 'src/engine/workspace-event-emitter/utils/check-string-is-database-event-action';
 import { resolveEffectiveAgent } from 'src/engine/metadata-modules/flat-agent/utils/resolve-effective-agent.util';
 import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
+import { findFlatEntityByUniversalIdentifier } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier.util';
 import { generateFakeValue } from 'src/engine/utils/generate-fake-value';
-import { WorkflowCommonWorkspaceService } from 'src/modules/workflow/common/workspace-services/workflow-common.workspace-service';
+import {
+  WorkflowCommonException,
+  WorkflowCommonExceptionCode,
+} from 'src/modules/workflow/common/exceptions/workflow-common.exception';
+import { WorkflowMetadataReadService } from 'src/modules/workflow/common/workspace-services/workflow-metadata-read.workspace-service';
 import { DEFAULT_ITERATOR_CURRENT_ITEM } from 'src/modules/workflow/workflow-builder/workflow-schema/constants/default-iterator-current-item.const';
 import {
   Leaf,
@@ -58,12 +67,18 @@ type WorkflowVersionContent = {
   steps: WorkflowAction[] | null;
 };
 
+type ComputeStepOutputSchemaArgs = {
+  step: WorkflowTrigger | WorkflowAction;
+  workspaceId: string;
+  workflowVersionContent?: WorkflowVersionContent;
+};
+
 @Injectable()
 export class WorkflowSchemaWorkspaceService {
   private readonly logger = new Logger(WorkflowSchemaWorkspaceService.name);
 
   constructor(
-    private readonly workflowCommonWorkspaceService: WorkflowCommonWorkspaceService,
+    private readonly workflowMetadataReadService: WorkflowMetadataReadService,
     private readonly flatEntityMapsCacheService: WorkspaceManyOrAllFlatEntityMapsCacheService,
   ) {}
 
@@ -71,11 +86,7 @@ export class WorkflowSchemaWorkspaceService {
     step,
     workspaceId,
     workflowVersionContent,
-  }: {
-    step: WorkflowTrigger | WorkflowAction;
-    workspaceId: string;
-    workflowVersionContent?: WorkflowVersionContent;
-  }): Promise<OutputSchema> {
+  }: ComputeStepOutputSchemaArgs): Promise<OutputSchema> {
     const stepType = step.type;
 
     switch (stepType) {
@@ -99,6 +110,12 @@ export class WorkflowSchemaWorkspaceService {
       }
       case WorkflowTriggerType.CRON: {
         return {};
+      }
+      case WorkflowTriggerType.APP_EVENT: {
+        return this.computeAppEventTriggerOutputSchema({
+          eventUniversalIdentifier: step.settings.eventUniversalIdentifier,
+          workspaceId,
+        });
       }
       case WorkflowActionType.SEND_EMAIL: {
         return this.computeSendEmailActionOutputSchema();
@@ -162,7 +179,8 @@ export class WorkflowSchemaWorkspaceService {
       }
       case WorkflowTriggerType.WEBHOOK:
       case WorkflowActionType.CODE:
-      case WorkflowActionType.HTTP_REQUEST: {
+      case WorkflowActionType.HTTP_REQUEST:
+      case WorkflowActionType.MCP_TOOL: {
         const expectedOutputSchema =
           'expectedOutputSchema' in step.settings
             ? step.settings.expectedOutputSchema
@@ -182,6 +200,23 @@ export class WorkflowSchemaWorkspaceService {
     }
   }
 
+  async computeStepOutputSchemaIfObjectExists(
+    args: ComputeStepOutputSchemaArgs,
+  ): Promise<OutputSchema | undefined> {
+    try {
+      return await this.computeStepOutputSchema(args);
+    } catch (error) {
+      if (
+        error instanceof WorkflowCommonException &&
+        error.code === WorkflowCommonExceptionCode.OBJECT_METADATA_NOT_FOUND
+      ) {
+        return undefined;
+      }
+
+      throw error;
+    }
+  }
+
   async enrichOutputSchema({
     step,
     workspaceId,
@@ -191,6 +226,22 @@ export class WorkflowSchemaWorkspaceService {
     workspaceId: string;
     workflowVersionContent?: WorkflowVersionContent;
   }): Promise<WorkflowAction> {
+    if (step.type === WorkflowActionType.LOGIC_FUNCTION) {
+      const declaredOutputSchema =
+        await this.getLogicFunctionDeclaredOutputSchema({
+          logicFunctionId: step.settings.input.logicFunctionId,
+          workspaceId,
+        });
+
+      // Without a declaration, outputSchema comes from test runs and must be kept
+      return isDefined(declaredOutputSchema)
+        ? {
+            ...step,
+            settings: { ...step.settings, outputSchema: declaredOutputSchema },
+          }
+        : step;
+    }
+
     const BACKEND_ENRICHED_TYPES = [
       WorkflowActionType.ITERATOR,
       WorkflowActionType.AI_AGENT,
@@ -237,6 +288,96 @@ export class WorkflowSchemaWorkspaceService {
         }),
       ),
     );
+  }
+
+  async fillNonPersistedOutputSchemas({
+    trigger,
+    steps,
+    workspaceId,
+  }: {
+    trigger: WorkflowTrigger | null | undefined;
+    steps: WorkflowAction[];
+    workspaceId: string;
+  }): Promise<{
+    trigger: WorkflowTrigger | null | undefined;
+    steps: WorkflowAction[];
+  }> {
+    const [filledTrigger, filledSteps] = await Promise.all([
+      isDefined(trigger)
+        ? this.fillTriggerOutputSchema({ trigger, workspaceId })
+        : trigger,
+      Promise.all(
+        steps.map((step) => this.fillStepOutputSchema({ step, workspaceId })),
+      ),
+    ]);
+
+    return { trigger: filledTrigger, steps: filledSteps };
+  }
+
+  private async fillTriggerOutputSchema({
+    trigger,
+    workspaceId,
+  }: {
+    trigger: WorkflowTrigger;
+    workspaceId: string;
+  }): Promise<WorkflowTrigger> {
+    const outputSchema = workflowTriggerSchema.safeParse(trigger).success
+      ? await this.computeNonPersistedOutputSchema({
+          step: trigger,
+          workspaceId,
+        })
+      : undefined;
+
+    if (!isDefined(outputSchema)) {
+      return trigger;
+    }
+
+    const result = { ...trigger };
+
+    result.settings = { ...result.settings, outputSchema };
+
+    return result;
+  }
+
+  private async fillStepOutputSchema({
+    step,
+    workspaceId,
+  }: {
+    step: WorkflowAction;
+    workspaceId: string;
+  }): Promise<WorkflowAction> {
+    const outputSchema = workflowActionSchema.safeParse(step).success
+      ? await this.computeNonPersistedOutputSchema({ step, workspaceId })
+      : undefined;
+
+    if (!isDefined(outputSchema)) {
+      return step;
+    }
+
+    const result = { ...step };
+
+    result.settings = { ...result.settings, outputSchema };
+
+    return result;
+  }
+
+  private async computeNonPersistedOutputSchema({
+    step,
+    workspaceId,
+  }: {
+    step: WorkflowTrigger | WorkflowAction;
+    workspaceId: string;
+  }): Promise<OutputSchema | undefined> {
+    if (isOutputSchemaPersisted(step.type)) {
+      return undefined;
+    }
+
+    const outputSchema = await this.computeStepOutputSchemaIfObjectExists({
+      step,
+      workspaceId,
+    });
+
+    return isEmptyObject(outputSchema) ? undefined : outputSchema;
   }
 
   private computeOutputSchemaFromExpectedSample(
@@ -293,6 +434,33 @@ export class WorkflowSchemaWorkspaceService {
     return this.computeOutputSchemaFromExpectedSample(expectedOutputSchema);
   }
 
+  private async computeAppEventTriggerOutputSchema({
+    eventUniversalIdentifier,
+    workspaceId,
+  }: {
+    eventUniversalIdentifier: string;
+    workspaceId: string;
+  }): Promise<OutputSchema> {
+    const { flatEventMetadataMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatEventMetadataMaps'],
+        },
+      );
+
+    const flatEventMetadata = findFlatEntityByUniversalIdentifier({
+      flatEntityMaps: flatEventMetadataMaps,
+      universalIdentifier: eventUniversalIdentifier,
+    });
+
+    if (!isDefined(flatEventMetadata)) {
+      return {};
+    }
+
+    return buildAppEventTriggerOutputSchema(flatEventMetadata);
+  }
+
   private async getLogicFunctionDeclaredOutputSchema({
     logicFunctionId,
     workspaceId,
@@ -317,20 +485,9 @@ export class WorkflowSchemaWorkspaceService {
       flatEntityMaps: flatLogicFunctionMaps,
     });
 
-    const declaredInputSchema =
-      flatLogicFunction?.workflowActionTriggerSettings?.outputSchema;
-
-    if (!isDefined(declaredInputSchema)) {
-      return undefined;
-    }
-
-    const declaredOutputSchema = inputSchemaToOutputSchema(declaredInputSchema);
-
-    if (Object.keys(declaredOutputSchema).length === 0) {
-      return undefined;
-    }
-
-    return declaredOutputSchema;
+    return getDeclaredOutputSchema(
+      flatLogicFunction?.workflowActionTriggerSettings?.outputSchema,
+    );
   }
 
   private async computeDatabaseEventTriggerOutputSchema({
@@ -347,7 +504,7 @@ export class WorkflowSchemaWorkspaceService {
     }
 
     const objectMetadataInfo =
-      await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+      await this.workflowMetadataReadService.getObjectMetadataInfo(
         nameSingular,
         workspaceId,
       );
@@ -371,7 +528,7 @@ export class WorkflowSchemaWorkspaceService {
     });
 
     const objectMetadataInfo =
-      await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+      await this.workflowMetadataReadService.getObjectMetadataInfo(
         objectType,
         workspaceId,
       );
@@ -390,6 +547,7 @@ export class WorkflowSchemaWorkspaceService {
       type: 'array',
       icon: 'IconListDetails',
       value: 'Returns an array of records',
+      objectMetadataId: objectMetadataInfo.flatObjectMetadata.id,
     };
 
     const totalCount: Leaf = {
@@ -411,7 +569,7 @@ export class WorkflowSchemaWorkspaceService {
     workspaceId: string;
   }): Promise<OutputSchema> {
     const objectMetadataInfo =
-      await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+      await this.workflowMetadataReadService.getObjectMetadataInfo(
         objectType,
         workspaceId,
       );
@@ -434,7 +592,7 @@ export class WorkflowSchemaWorkspaceService {
     const [objectType, action] = eventName.split('.');
 
     const objectMetadataInfo =
-      await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+      await this.workflowMetadataReadService.getObjectMetadataInfo(
         objectType,
         workspaceId,
       );
@@ -563,8 +721,7 @@ export class WorkflowSchemaWorkspaceService {
       flatObjectMetadataMaps,
       flatFieldMetadataMaps,
       objectIdByNameSingular,
-    } =
-      await this.workflowCommonWorkspaceService.getFlatEntityMaps(workspaceId);
+    } = await this.workflowMetadataReadService.getFlatEntityMaps(workspaceId);
 
     return generateFakeFormResponse({
       formFieldMetadataItems,
@@ -611,7 +768,7 @@ export class WorkflowSchemaWorkspaceService {
 
     if (availability.type === 'BULK_RECORDS') {
       const objectMetadataInfo =
-        await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+        await this.workflowMetadataReadService.getObjectMetadataInfo(
           availability.objectNameSingular,
           workspaceId,
         );
@@ -627,6 +784,7 @@ export class WorkflowSchemaWorkspaceService {
             type: 'array',
             value:
               'Array of ' + objectMetadataInfo.flatObjectMetadata.labelPlural,
+            objectMetadataId: objectMetadataInfo.flatObjectMetadata.id,
           },
         },
       };
@@ -700,7 +858,7 @@ export class WorkflowSchemaWorkspaceService {
         case WorkflowTriggerType.MANUAL: {
           if (trigger.settings.availability?.type === 'BULK_RECORDS') {
             const objectMetadataInfo =
-              await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+              await this.workflowMetadataReadService.getObjectMetadataInfo(
                 trigger.settings.availability.objectNameSingular,
                 workspaceId,
               );
@@ -749,7 +907,7 @@ export class WorkflowSchemaWorkspaceService {
     switch (step.type) {
       case WorkflowActionType.FIND_RECORDS: {
         const objectMetadataInfo =
-          await this.workflowCommonWorkspaceService.getObjectMetadataInfo(
+          await this.workflowMetadataReadService.getObjectMetadataInfo(
             step.settings.input.objectName,
             workspaceId,
           );
@@ -769,7 +927,8 @@ export class WorkflowSchemaWorkspaceService {
       }
       case WorkflowActionType.CODE:
       case WorkflowActionType.HTTP_REQUEST:
-      case WorkflowActionType.LOGIC_FUNCTION: {
+      case WorkflowActionType.LOGIC_FUNCTION:
+      case WorkflowActionType.MCP_TOOL: {
         const propertyPath = extractPropertyPathFromVariable(items);
         const outputSchema = this.getOutputSchemaWithExpectedFallback(
           step.settings,

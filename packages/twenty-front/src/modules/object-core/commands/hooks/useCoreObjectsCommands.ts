@@ -1,23 +1,26 @@
 import { useLingui } from '@lingui/react/macro';
 import { useContext } from 'react';
-import {
-  ContextStorePageType,
-  CoreObjectNameSingular,
-} from 'twenty-shared/types';
-import { isNonEmptyArray } from 'twenty-shared/utils';
+import { ContextStorePageType } from 'twenty-shared/types';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 
 import { CommandMenuContext } from '@/command-menu-item/contexts/CommandMenuContext';
 import { getSelectedRecordsCountLabel } from '@/command-menu-item/utils/getSelectedRecordsCountLabel';
+import { useCoreAgentEditionCommands } from '@/object-core/commands/hooks/useCoreAgentEditionCommands';
+import { useCoreAgentPageCommands } from '@/object-core/commands/hooks/useCoreAgentPageCommands';
+import { useCoreAgentSectionContexts } from '@/object-core/commands/hooks/useCoreAgentSectionContexts';
+import { useCoreAgentsIndexCommands } from '@/object-core/commands/hooks/useCoreAgentsIndexCommands';
+import { useCoreAgentsSelectionCommands } from '@/object-core/commands/hooks/useCoreAgentsSelectionCommands';
 import { CORE_WORKFLOWS_DELETE_COMMAND_ID } from '@/object-core/commands/constants/CoreWorkflowsDeleteCommandId';
 import { CORE_WORKFLOW_FILTERS_COMMAND_ID } from '@/object-core/commands/constants/CoreWorkflowFiltersCommandId';
+import { isMatchingSidePanelSearch } from '@/object-core/commands/utils/isMatchingSidePanelSearch';
 import { coreWorkflowsFilterSettingsState } from '@/object-core/workflows/states/coreWorkflowsFilterSettingsState';
 import { coreWorkflowsSelectionState } from '@/object-core/workflows/states/coreWorkflowsSelectionState';
 import { getSelectedCoreWorkflowRowIds } from '@/object-core/workflows/utils/getSelectedCoreWorkflowRowIds';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
-import { PermissionFlagType } from 'twenty-shared/constants';
+
 import { sidePanelSearchState } from '@/side-panel/states/sidePanelSearchState';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
-import { normalizeSearchText } from 'twenty-ui/utilities';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 
 export const useCoreObjectsCommands = () => {
   const { t } = useLingui();
@@ -25,27 +28,43 @@ export const useCoreObjectsCommands = () => {
     useContext(CommandMenuContext);
   const sidePanelSearch = useAtomStateValue(sidePanelSearchState);
 
-  const canManageWorkflows = useHasPermissionFlag(PermissionFlagType.WORKFLOWS);
+  const canDeleteWorkflows = useHasPermissionFlag(
+    PermissionFlagType.WORKFLOW_DELETE,
+  );
 
   const coreWorkflowsSelection = useAtomStateValue(coreWorkflowsSelectionState);
   const coreWorkflowsFilterSettings = useAtomStateValue(
     coreWorkflowsFilterSettingsState,
   );
 
-  const selectedCoreWorkflowIds = getSelectedCoreWorkflowRowIds({
-    selection: coreWorkflowsSelection,
-    currentFilterSettings: coreWorkflowsFilterSettings,
-  });
+  const { coreAgentEditionCommandIds } = useCoreAgentEditionCommands();
+  const { coreAgentsIndexCommandIds } = useCoreAgentsIndexCommands();
+  const { coreAgentPageCommandIds } = useCoreAgentPageCommands();
+  const { coreAgentsSelectionCommandIds } = useCoreAgentsSelectionCommands();
+  const { coreAgentsObjectSectionContext, coreAgentSelectionSectionContext } =
+    useCoreAgentSectionContexts();
 
   const isOnCoreWorkflowsIndex =
     commandMenuContextApi.pageType === ContextStorePageType.Index &&
-    commandMenuContextApi.objectMetadataItem.nameSingular ===
-      CoreObjectNameSingular.Workflow;
+    commandMenuContextApi.nativePageKey === 'workflows';
+
+  const isOnCoreWorkflowShowPage =
+    commandMenuContextApi.pageType === ContextStorePageType.Record &&
+    commandMenuContextApi.nativePageKey === 'workflows';
+
+  const openCoreWorkflowIds = commandMenuContextApi.selectedRecords
+    .map(({ id }) => id)
+    .filter(isDefined);
+  const indexSelectedCoreWorkflowIds = getSelectedCoreWorkflowRowIds({
+    selection: coreWorkflowsSelection,
+    currentFilterSettings: coreWorkflowsFilterSettings,
+  });
+  const selectedCoreWorkflowIds = isOnCoreWorkflowShowPage
+    ? openCoreWorkflowIds
+    : indexSelectedCoreWorkflowIds;
 
   const matchesSidePanelSearch = (label: string) =>
-    normalizeSearchText(label).includes(
-      normalizeSearchText(sidePanelSearch.trim()),
-    );
+    isMatchingSidePanelSearch({ label, sidePanelSearch });
 
   const coreWorkflowFiltersCommandLabel = t`Filter workflows`;
 
@@ -60,19 +79,30 @@ export const useCoreObjectsCommands = () => {
       : t`Delete Workflows`;
 
   const shouldDisplayCoreWorkflowsDeleteCommand =
-    isOnCoreWorkflowsIndex &&
+    (isOnCoreWorkflowsIndex || isOnCoreWorkflowShowPage) &&
     !isInPreviewMode &&
     isNonEmptyArray(selectedCoreWorkflowIds) &&
-    canManageWorkflows &&
+    canDeleteWorkflows &&
+    !commandMenuContextApi.selectedRecords.some(
+      ({ recordPermissions }) => recordPermissions?.canSoftDelete === false,
+    ) &&
     matchesSidePanelSearch(coreWorkflowsDeleteCommandLabel);
 
-  const coreObjectCommandIds = shouldDisplayCoreWorkflowFiltersCommand
-    ? [CORE_WORKFLOW_FILTERS_COMMAND_ID]
-    : [];
+  const coreObjectCommandIds = [
+    ...(shouldDisplayCoreWorkflowFiltersCommand
+      ? [CORE_WORKFLOW_FILTERS_COMMAND_ID]
+      : []),
+    ...coreAgentsIndexCommandIds,
+  ];
 
-  const coreSelectionCommandIds = shouldDisplayCoreWorkflowsDeleteCommand
-    ? [CORE_WORKFLOWS_DELETE_COMMAND_ID]
-    : [];
+  const coreSelectionCommandIds = [
+    ...(shouldDisplayCoreWorkflowsDeleteCommand
+      ? [CORE_WORKFLOWS_DELETE_COMMAND_ID]
+      : []),
+    ...coreAgentEditionCommandIds,
+    ...coreAgentPageCommandIds,
+    ...coreAgentsSelectionCommandIds,
+  ];
 
   const coreSelectionSectionContext =
     isOnCoreWorkflowsIndex && isNonEmptyArray(selectedCoreWorkflowIds)
@@ -85,15 +115,18 @@ export const useCoreObjectsCommands = () => {
             numberOfSelectedRecords: selectedCoreWorkflowIds.length,
           }),
         }
-      : undefined;
+      : coreAgentSelectionSectionContext;
 
   return {
     coreObjectCommandIds,
+    coreObjectSectionContext: coreAgentsObjectSectionContext,
     coreSelectionCommandIds,
     coreSelectionSectionContext,
     coreWorkflowFiltersCommandLabel,
     shouldDisplayCoreWorkflowFiltersCommand,
     coreWorkflowsDeleteCommandLabel,
     shouldDisplayCoreWorkflowsDeleteCommand,
+    selectedCoreWorkflowIds,
+    isOnCoreWorkflowShowPage,
   };
 };

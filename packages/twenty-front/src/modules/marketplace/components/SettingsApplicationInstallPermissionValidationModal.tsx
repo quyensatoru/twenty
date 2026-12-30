@@ -2,24 +2,27 @@ import { Dialog, Tooltip } from 'twenty-ui/primitives/surfaces';
 import { DialogInstance } from '@/ui/layout/dialog/components/DialogInstance';
 import { AppConnectionHeader } from '@/applications/components/AppConnectionHeader';
 import { AuthorizeActionButtons } from '@/applications/components/AuthorizeActionButtons';
+import { type ApplicationBillingPrice } from '~/generated-metadata/graphql';
+import { useFormatApplicationBillingPriceAmount } from '@/marketplace/hooks/useFormatApplicationBillingPriceAmount';
+import { type PlanPriceInclusion } from '@/marketplace/types/PlanPriceInclusion';
+import { ApplicationPlanInclusionLine } from '@/marketplace/components/ApplicationPlanInclusionLine';
 import { buildApplicationBillingSummary } from '@/marketplace/utils/buildApplicationBillingSummary';
 import { buildApplicationCapabilitySummary } from '@/marketplace/utils/buildApplicationCapabilitySummary';
-import {
-  buildPermissionSummaryFromRoleManifest,
-  type PermissionSummaryItem,
-} from '@/marketplace/utils/buildPermissionSummaryFromRoleManifest';
-import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
+import { buildApplicationIframeMediaPermissionSummary } from '@/marketplace/utils/buildApplicationIframeMediaPermissionSummary';
+import { type PermissionSummaryItem } from '@/marketplace/types/PermissionSummaryItem';
+import { usePermissionSummary } from '@/marketplace/hooks/usePermissionSummary';
 import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
 import { TooltipDelay } from '@/ui/layout/tooltip/constants/TooltipDelay';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
-import { useMemo } from 'react';
 import { type RoleManifest } from 'twenty-shared/application';
+import { type IframeMediaPermission } from 'twenty-shared/types';
+import { isNonEmptyString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 import { InlineBanner } from 'twenty-ui/components/feedback';
 import { LightButton } from 'twenty-ui/components/input';
 import { IconAlertTriangle, IconChevronLeft } from 'twenty-ui/icon';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 type MarketplaceAppObject = {
   universalIdentifier: string;
@@ -32,8 +35,11 @@ type SettingsApplicationInstallPermissionValidationModalProps = {
   defaultRole?: RoleManifest;
   appObjects?: MarketplaceAppObject[];
   requestedCapabilities?: string[];
+  requestedIframeMediaPermissions?: readonly IframeMediaPermission[];
   billsCredits?: boolean;
-  isVetted?: boolean;
+  billingPrices?: ApplicationBillingPrice[];
+  planPriceInclusions?: PlanPriceInclusion[] | null;
+  isListed?: boolean;
   onAuthorize: () => void;
   isInstalling?: boolean;
 };
@@ -78,7 +84,7 @@ const StyledTitle = styled.div`
   text-align: center;
 `;
 
-const StyledNotVettedBannerContainer = styled.div`
+const StyledNotListedBannerContainer = styled.div`
   margin-bottom: ${themeCssVariables.spacing[4]};
 `;
 
@@ -106,8 +112,14 @@ const StyledPermissionRow = styled.div`
   padding: ${themeCssVariables.spacing[2]} 0;
 `;
 
+const StyledPermissionText = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing['0.5']};
+`;
+
 const StyledPermissionIcon = styled.div`
-  color: ${themeCssVariables.color.blue9};
+  color: ${themeCssVariables.accent.accent9};
   display: flex;
 `;
 
@@ -116,9 +128,30 @@ const StyledPermissionLabel = styled.span`
   cursor: default;
 
   &:focus-visible {
-    outline: 1px solid ${themeCssVariables.color.blue9};
+    outline: 1px solid ${themeCssVariables.accent.accent9};
   }
 `;
+
+const StyledEmphasis = styled.span`
+  color: ${themeCssVariables.font.color.primary};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+`;
+
+const renderPermissionLabel = ({ label, emphasis }: PermissionSummaryItem) => {
+  if (!isNonEmptyString(emphasis) || !label.includes(emphasis)) {
+    return label;
+  }
+
+  const [before, ...after] = label.split(emphasis);
+
+  return (
+    <span>
+      {before}
+      <StyledEmphasis>{emphasis}</StyledEmphasis>
+      {after.join(emphasis)}
+    </span>
+  );
+};
 
 const StyledObjectListTitle = styled.div`
   margin-bottom: ${themeCssVariables.spacing[1]};
@@ -137,56 +170,37 @@ export const SettingsApplicationInstallPermissionValidationModal = ({
   defaultRole,
   appObjects,
   requestedCapabilities = [],
+  requestedIframeMediaPermissions = [],
   billsCredits = false,
-  isVetted = false,
+  billingPrices,
+  planPriceInclusions,
+  isListed = false,
   onAuthorize,
   isInstalling,
 }: SettingsApplicationInstallPermissionValidationModalProps) => {
+  const { t } = useLingui();
+  const { formatApplicationBillingPriceAmount } =
+    useFormatApplicationBillingPriceAmount();
   const { closeDialog } = useDialog();
 
-  const { objectMetadataItems } = useObjectMetadataItems();
+  const rolePermissionItems = usePermissionSummary({
+    role: defaultRole,
+    appObjects,
+  });
 
-  const objectLabelsByUniversalIdentifier = useMemo(
-    (): Record<string, string> =>
-      Object.fromEntries(
-        objectMetadataItems.map(({ universalIdentifier, labelSingular }) => [
-          universalIdentifier,
-          labelSingular,
-        ]),
-      ),
-    [objectMetadataItems],
-  );
-
-  const appObjectUniversalIdentifiers = useMemo(
-    () =>
-      new Set(
-        (appObjects ?? []).map(
-          ({ universalIdentifier }) => universalIdentifier,
-        ),
-      ),
-    [appObjects],
-  );
-
-  const permissionItems: PermissionSummaryItem[] = useMemo(() => {
-    const rolePermissionItems = defaultRole
-      ? buildPermissionSummaryFromRoleManifest(defaultRole, {
-          objectLabelsByUniversalIdentifier,
-          appObjectUniversalIdentifiers,
-        })
-      : [];
-
-    return [
-      ...rolePermissionItems,
-      ...buildApplicationCapabilitySummary(requestedCapabilities),
-      ...buildApplicationBillingSummary(billsCredits),
-    ];
-  }, [
-    requestedCapabilities,
-    defaultRole,
-    objectLabelsByUniversalIdentifier,
-    appObjectUniversalIdentifiers,
-    billsCredits,
-  ]);
+  const permissionItems: PermissionSummaryItem[] = [
+    ...buildApplicationBillingSummary({
+      billsCredits,
+      billingPrices: billingPrices ?? [],
+      planPriceInclusions: planPriceInclusions ?? [],
+      formatAmount: formatApplicationBillingPriceAmount,
+    }),
+    ...rolePermissionItems,
+    ...buildApplicationCapabilitySummary(requestedCapabilities),
+    ...buildApplicationIframeMediaPermissionSummary(
+      requestedIframeMediaPermissions,
+    ),
+  ];
 
   const handleAuthorize = () => {
     closeDialog(modalInstanceId);
@@ -228,14 +242,14 @@ export const SettingsApplicationInstallPermissionValidationModal = ({
                 {t`Install ${appDisplayName} on your workspace`}
               </StyledTitle>
 
-              {!isVetted && (
-                <StyledNotVettedBannerContainer>
+              {!isListed && (
+                <StyledNotListedBannerContainer>
                   <InlineBanner
                     status="warning"
                     layout="compact"
                     icon={<IconAlertTriangle aria-hidden="true" />}
-                  >{t`This application is not vetted by Twenty. Use at your own risk.`}</InlineBanner>
-                </StyledNotVettedBannerContainer>
+                  >{t`This application is not listed on the marketplace and has not been reviewed by Twenty. Use at your own risk.`}</InlineBanner>
+                </StyledNotListedBannerContainer>
               )}
 
               {permissionItems.length > 0 && (
@@ -268,11 +282,19 @@ export const SettingsApplicationInstallPermissionValidationModal = ({
                           positionMethod="fixed"
                         >
                           <StyledPermissionLabel tabIndex={0}>
-                            {item.label}
+                            {renderPermissionLabel(item)}
                           </StyledPermissionLabel>
                         </Tooltip>
                       ) : (
-                        item.label
+                        <StyledPermissionText>
+                          <div>{renderPermissionLabel(item)}</div>
+                          {item.planInclusionLabels?.map((label) => (
+                            <ApplicationPlanInclusionLine
+                              key={label}
+                              label={label}
+                            />
+                          ))}
+                        </StyledPermissionText>
                       )}
                     </StyledPermissionRow>
                   ))}

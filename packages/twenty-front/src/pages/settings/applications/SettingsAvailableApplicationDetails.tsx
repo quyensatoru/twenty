@@ -10,49 +10,58 @@ import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
 import { SettingsApplicationInstallPermissionValidationModal } from '@/marketplace/components/SettingsApplicationInstallPermissionValidationModal';
 import { useCopyMarketplaceAppLink } from '@/marketplace/hooks/useCopyMarketplaceAppLink';
 import { useInstallMarketplaceAppWithPermissionValidation } from '@/marketplace/hooks/useInstallMarketplaceAppWithPermissionValidation';
-import { getMarketplaceAppDefaultRoleManifest } from '@/marketplace/utils/getMarketplaceAppDefaultRoleManifest';
+import { useNavigateToInstalledApplication } from '@/marketplace/hooks/useNavigateToInstalledApplication';
+import { useFormatApplicationBillingPriceAmount } from '@/marketplace/hooks/useFormatApplicationBillingPriceAmount';
+import { buildApplicationPricingLines } from '@/marketplace/utils/buildApplicationPricingLines';
+import { useMarketplaceApplicationContentLink } from '@/settings/applications/hooks/useMarketplaceApplicationContentLink';
 import { SettingsApplicationActionButton } from '@/settings/applications/components/SettingsApplicationActionButton';
+import { SettingsMarketplaceAppConnectButton } from '@/settings/applications/components/SettingsMarketplaceAppConnectButton';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
 import { SettingsSectionSkeletonLoader } from '@/settings/components/SettingsSectionSkeletonLoader';
 import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { isNonEmptyString } from '@sniptt/guards';
 import { useQuery } from '@apollo/client/react';
-import { t } from '@lingui/core/macro';
 import { useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { SettingsPath } from 'twenty-shared/types';
-import { getSettingsPath, isDefined } from 'twenty-shared/utils';
+import {
+  getSettingsPath,
+  isDefined,
+  isNonEmptyArray,
+} from 'twenty-shared/utils';
 import { InlineBanner } from 'twenty-ui/components/feedback';
-import { IconAlertTriangle, IconEyeOff, IconShoppingBag } from 'twenty-ui/icon';
+import { IconEyeOff, IconShoppingBag } from 'twenty-ui/icon';
 import {
   ApplicationRegistrationSourceType,
   FindMarketplaceAppDetailDocument,
   FindOneApplicationByUniversalIdentifierDocument,
   PermissionFlagType,
 } from '~/generated-metadata/graphql';
-import { useNavigateSettings } from '~/hooks/useNavigateSettings';
 import { SettingsApplicationDetailAbout } from '~/pages/settings/applications/components/SettingsApplicationDetailAbout';
 import { SettingsApplicationLoadErrorBanner } from '@/settings/applications/components/SettingsApplicationLoadErrorBanner';
 import { SettingsApplicationNotFound } from '~/pages/settings/applications/components/SettingsApplicationNotFound';
 import { CUSTOM_APPLICATION_ILLUSTRATIONS } from '@/settings/applications/constants/CustomApplicationIllustrations';
+import { SETTINGS_APPLICATIONS_TABS } from '@/settings/applications/constants/SettingsApplicationsTabs';
 import { STANDARD_APPLICATION_ILLUSTRATIONS } from '@/settings/applications/constants/StandardApplicationIllustrations';
 import { getApplicationLookupStatus } from '~/pages/settings/applications/utils/getApplicationLookupStatus';
 import { isUuidFormat } from '~/pages/settings/applications/utils/isUuidFormat';
+import { useLingui } from '@lingui/react/macro';
 
 export const SettingsAvailableApplicationDetails = () => {
+  const { t } = useLingui();
   const { availableApplicationId = '' } = useParams<{
     availableApplicationId: string;
   }>();
 
-  const navigateSettings = useNavigateSettings();
+  const { navigateToInstalledApplication } =
+    useNavigateToInstalledApplication();
   const handleInstallCompleted = useCallback(
     (installedApplication: { id: string }) => {
-      navigateSettings(SettingsPath.ApplicationDetail, {
-        applicationId: installedApplication.id,
-      });
+      void navigateToInstalledApplication(installedApplication.id);
     },
-    [navigateSettings],
+    [navigateToInstalledApplication],
   );
   const {
     requestInstall,
@@ -65,6 +74,8 @@ export const SettingsAvailableApplicationDetails = () => {
     onCompleted: handleInstallCompleted,
   });
   const { copyMarketplaceAppLink } = useCopyMarketplaceAppLink();
+  const { formatApplicationBillingPriceAmount } =
+    useFormatApplicationBillingPriceAmount();
 
   const canInstallMarketplaceApps = useHasPermissionFlag(
     PermissionFlagType.APPLICATIONS,
@@ -89,6 +100,10 @@ export const SettingsAvailableApplicationDetails = () => {
   });
 
   const application = applicationData?.findOneApplication;
+
+  const contentLink = useMarketplaceApplicationContentLink(
+    isUuidFormat(availableApplicationId) ? availableApplicationId : undefined,
+  );
 
   const detail = detailData?.findMarketplaceAppDetail;
 
@@ -142,13 +157,12 @@ export const SettingsAvailableApplicationDetails = () => {
 
   const builtInApplicationContent = getBuiltInApplicationContent();
 
-  const isUnlisted = isDefined(detail) && !detail.isListed;
-  const isNotVetted =
+  const isUnlisted =
     isDefined(detail) &&
-    !detail.isVetted &&
+    !detail.isListed &&
     !isDefined(builtInApplicationContent);
 
-  const defaultRole = getMarketplaceAppDefaultRoleManifest(detail);
+  const defaultRole = detail?.defaultRole ?? undefined;
 
   const renderContent = () => {
     if (isUnavailable) {
@@ -167,7 +181,7 @@ export const SettingsAvailableApplicationDetails = () => {
             SettingsPath.Applications,
             undefined,
             undefined,
-            'marketplace',
+            SETTINGS_APPLICATIONS_TABS.TABS_IDS.MARKETPLACE,
           )}
           linkLabel={t`Browse the marketplace`}
           LinkIcon={IconShoppingBag}
@@ -178,6 +192,13 @@ export const SettingsAvailableApplicationDetails = () => {
     if (!isDefined(detail)) {
       return <SettingsSectionSkeletonLoader />;
     }
+
+    const pricingLines = buildApplicationPricingLines({
+      billsCredits: detail.billsCredits,
+      billingPrices: detail.billingPrices,
+      planPriceInclusions: detail.planPriceInclusions ?? [],
+      formatAmount: formatApplicationBillingPriceAmount,
+    });
 
     return (
       <SettingsApplicationDetailAbout
@@ -195,7 +216,8 @@ export const SettingsAvailableApplicationDetails = () => {
           undefined
         }
         pricingDescription={detail.pricingDescription ?? undefined}
-        billsCredits={detail.billsCredits}
+        pricingLines={pricingLines}
+        isPaid={detail.billsCredits || isNonEmptyArray(detail.billingPrices)}
         screenshots={
           builtInApplicationContent?.illustrations ?? detail.galleryImages
         }
@@ -210,7 +232,30 @@ export const SettingsAvailableApplicationDetails = () => {
           issueReportUrl: detail.issueReportUrl ?? undefined,
           sourcePackageUrl,
         }}
+        contentLink={contentLink}
         onShare={() => copyMarketplaceAppLink(detail.universalIdentifier)}
+      />
+    );
+  };
+
+  const renderActionButton = () => {
+    if (!isDefined(detail)) {
+      return undefined;
+    }
+
+    if (isNonEmptyString(detail.connectUrl)) {
+      return (
+        <SettingsMarketplaceAppConnectButton connectUrl={detail.connectUrl} />
+      );
+    }
+
+    return (
+      <SettingsApplicationActionButton
+        installedApplicationId={application?.id}
+        canInstallMarketplaceApps={canInstallMarketplaceApps}
+        onInstall={requestInstall}
+        isInstalling={isInstalling}
+        installProgress={installProgress}
       />
     );
   };
@@ -243,29 +288,14 @@ export const SettingsAvailableApplicationDetails = () => {
             />
           ) : undefined
         }
-        actionButton={
-          isDefined(detail) ? (
-            <SettingsApplicationActionButton
-              installedApplicationId={application?.id}
-              canInstallMarketplaceApps={canInstallMarketplaceApps}
-              onInstall={requestInstall}
-              isInstalling={isInstalling}
-              installProgress={installProgress}
-            />
-          ) : undefined
-        }
+        actionButton={renderActionButton()}
       >
         <SettingsPageContainer overflow="visible">
           {isUnlisted && (
             <InlineBanner
-              icon={<IconEyeOff aria-hidden="true" />}
-            >{t`Application not listed on the marketplace. It was shared via a direct link`}</InlineBanner>
-          )}
-          {isNotVetted && (
-            <InlineBanner
               status="warning"
-              icon={<IconAlertTriangle aria-hidden="true" />}
-            >{t`This application is not vetted by Twenty. Use at your own risk.`}</InlineBanner>
+              icon={<IconEyeOff aria-hidden="true" />}
+            >{t`This application is not listed on the marketplace and has not been reviewed by Twenty. Use at your own risk.`}</InlineBanner>
           )}
           {renderContent()}
         </SettingsPageContainer>
@@ -277,8 +307,13 @@ export const SettingsAvailableApplicationDetails = () => {
         defaultRole={defaultRole}
         appObjects={detail?.objects ?? undefined}
         requestedCapabilities={detail?.requestedCapabilities}
+        requestedIframeMediaPermissions={
+          detail?.requestedIframeMediaPermissions
+        }
         billsCredits={detail?.billsCredits}
-        isVetted={detail?.isVetted}
+        billingPrices={detail?.billingPrices}
+        planPriceInclusions={detail?.planPriceInclusions}
+        isListed={detail?.isListed}
         onAuthorize={install}
         isInstalling={isInstalling}
       />

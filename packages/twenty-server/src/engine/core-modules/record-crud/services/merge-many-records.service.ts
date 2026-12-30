@@ -9,7 +9,6 @@ import {
 } from 'src/engine/core-modules/record-crud/exceptions/record-crud.exception';
 import { CommonApiContextBuilderService } from 'src/engine/core-modules/record-crud/services/common-api-context-builder.service';
 import { type MergeManyRecordsParams } from 'src/engine/core-modules/record-crud/types/merge-many-records-params.type';
-import { getRecordDisplayName } from 'src/engine/core-modules/record-crud/utils/get-record-display-name.util';
 import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.type';
 
 @Injectable()
@@ -22,26 +21,15 @@ export class MergeManyRecordsService {
   ) {}
 
   async execute(params: MergeManyRecordsParams): Promise<ToolOutput> {
-    const {
-      objectName,
-      ids,
-      conflictPriorityIndex,
-      dryRun,
-      authContext,
-      rolePermissionConfig,
-    } = params;
+    const { objectName, ids, conflictPriorityIndex, dryRun, authContext } =
+      params;
 
     try {
-      const {
-        queryRunnerContext,
-        selectedFields,
-        flatObjectMetadata,
-        flatFieldMetadataMaps,
-      } = await this.commonApiContextBuilder.build({
-        authContext,
-        objectName,
-        rolePermissionConfig,
-      });
+      const { queryRunnerContext, selectedFields, flatObjectMetadata } =
+        await this.commonApiContextBuilder.build({
+          authContext,
+          objectName,
+        });
 
       if (
         !canObjectBeManagedByAutomation({
@@ -78,17 +66,6 @@ export class MergeManyRecordsService {
         success: true,
         message: `Merged ${ids.length} records from ${objectName} into ${keptRecordId}`,
         result: mergedRecord,
-        recordReferences: [
-          {
-            objectNameSingular: objectName,
-            recordId: mergedRecord.id,
-            displayName: getRecordDisplayName(
-              mergedRecord,
-              flatObjectMetadata,
-              flatFieldMetadataMaps,
-            ),
-          },
-        ],
       };
     } catch (error) {
       if (error instanceof RecordCrudException) {

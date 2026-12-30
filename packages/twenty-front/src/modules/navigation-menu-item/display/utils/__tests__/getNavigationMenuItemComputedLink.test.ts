@@ -1,3 +1,5 @@
+import { StandardObjectNameSingular } from 'twenty-shared/types';
+
 import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { type View } from '@/views/types/View';
 import {
@@ -12,6 +14,11 @@ import { getNavigationMenuItemComputedLink } from '@/navigation-menu-item/displa
 const objectMetadataItems = [
   { id: 'obj-1', namePlural: 'people' },
   { id: 'obj-2', namePlural: 'companies' },
+  {
+    id: 'obj-3',
+    namePlural: 'inboxThreads',
+    nameSingular: StandardObjectNameSingular.InboxThread,
+  },
 ] as EnrichedObjectMetadataItem[];
 
 const views: Pick<
@@ -25,6 +32,13 @@ const views: Pick<
     type: ViewType.TABLE,
     position: 0,
   },
+  {
+    id: 'view-inbox',
+    objectMetadataId: 'obj-3',
+    key: null,
+    type: ViewType.TABLE,
+    position: 0,
+  },
 ];
 
 const objectItem: NavigationMenuItem = {
@@ -32,6 +46,7 @@ const objectItem: NavigationMenuItem = {
   type: NavigationMenuItemType.OBJECT,
   targetObjectMetadataId: 'obj-1',
   position: 0,
+  isActive: true,
   createdAt: '',
   updatedAt: '',
 };
@@ -42,6 +57,7 @@ describe('getNavigationMenuItemComputedLink', () => {
       item: objectItem,
       objectMetadataItems,
       views,
+      isAllViewsEnabled: false,
       lastVisitedViewPerObjectMetadataItem: { 'obj-1': 'view-custom' },
     });
 
@@ -56,6 +72,7 @@ describe('getNavigationMenuItemComputedLink', () => {
       item: objectItem,
       objectMetadataItems,
       views,
+      isAllViewsEnabled: false,
       lastVisitedViewPerObjectMetadataItem: null,
     });
 
@@ -67,9 +84,46 @@ describe('getNavigationMenuItemComputedLink', () => {
       item: objectItem,
       objectMetadataItems,
       views,
+      isAllViewsEnabled: false,
       lastVisitedViewPerObjectMetadataItem: { 'obj-2': 'view-other' },
     });
 
     expect(link).toBe('/objects/people?viewId=view-index');
+  });
+
+  it.each([
+    [false, '/objects/people?viewId=view-index'],
+    [true, '/objects/people?viewId=view-index&singleView=true'],
+  ])(
+    'should open a view item on its own page only with All views on (%s)',
+    (isAllViewsEnabled, expectedLink) => {
+      const link = getNavigationMenuItemComputedLink({
+        item: {
+          ...objectItem,
+          type: NavigationMenuItemType.VIEW,
+          viewId: 'view-index',
+        },
+        objectMetadataItems,
+        views,
+        isAllViewsEnabled,
+      });
+
+      expect(link).toBe(expectedLink);
+    },
+  );
+
+  it('should keep the link of an inbox view with All views on', () => {
+    const link = getNavigationMenuItemComputedLink({
+      item: {
+        ...objectItem,
+        type: NavigationMenuItemType.VIEW,
+        viewId: 'view-inbox',
+      },
+      objectMetadataItems,
+      views,
+      isAllViewsEnabled: true,
+    });
+
+    expect(link).toBe('/objects/inboxThreads?viewId=view-inbox');
   });
 });

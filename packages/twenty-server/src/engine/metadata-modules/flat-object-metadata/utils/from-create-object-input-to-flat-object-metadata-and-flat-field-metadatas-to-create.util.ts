@@ -1,16 +1,11 @@
 import { getFieldUniversalIdentifier } from 'twenty-shared/application';
-import {
-  MetadataReadability,
-  MetadataWritability,
-  ObjectOpenRecordIn,
-  ObjectSharingReach,
-} from 'twenty-shared/types';
+import { ObjectOpenRecordIn } from 'twenty-shared/types';
 import {
   capitalize,
   isDefined,
   trimAndRemoveDuplicatedWhitespacesFromObjectStringProperties,
 } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { v4, v7 } from 'uuid';
 
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { type CreateObjectInput } from 'src/engine/metadata-modules/object-metadata/dtos/create-object.input';
@@ -46,7 +41,7 @@ export const fromCreateObjectInputToFlatObjectMetadataAndFlatFieldMetadatasToCre
         ],
       );
 
-    const objectMetadataId = v4();
+    const objectMetadataId = v7();
     const universalIdentifier = createObjectInput.universalIdentifier ?? v4();
     const createdAt = new Date().toISOString();
 
@@ -76,11 +71,7 @@ export const fromCreateObjectInputToFlatObjectMetadataAndFlatFieldMetadatasToCre
       isSearchable: true,
       isUIEditable: true,
       isUICreatable: true,
-      writability: MetadataWritability.OPEN,
-      readability: MetadataReadability.OPEN,
-      readabilityParentFieldUniversalIdentifiers: null,
       disabledObjectPermissionActions: null,
-      sharingReach: ObjectSharingReach.WORKSPACE,
       isSystem: false,
       labelPlural: capitalize(createObjectInput.labelPlural),
       labelSingular: capitalize(createObjectInput.labelSingular),
@@ -93,6 +84,7 @@ export const fromCreateObjectInputToFlatObjectMetadataAndFlatFieldMetadatasToCre
       fieldUniversalIdentifiers: [],
       objectPermissionUniversalIdentifiers: [],
       fieldPermissionUniversalIdentifiers: [],
+      rowLevelPermissionRuleUniversalIdentifiers: [],
       viewUniversalIdentifiers: [],
       indexMetadataUniversalIdentifiers: [],
       searchFieldMetadataUniversalIdentifiers: [],
@@ -103,16 +95,14 @@ export const fromCreateObjectInputToFlatObjectMetadataAndFlatFieldMetadatasToCre
       imageIdentifierFieldMetadataUniversalIdentifier: null,
     };
 
-    const nameFlatFieldMetadata =
-      createObjectInput.skipNameField === true
-        ? null
-        : buildNameFlatFieldMetadataForCustomObject({
-            flatObjectMetadata: {
-              applicationUniversalIdentifier:
-                flatApplication.universalIdentifier,
-              universalIdentifier,
-            },
-          });
+    const nameFlatFieldMetadata = createObjectInput.skipNameField
+      ? null
+      : buildNameFlatFieldMetadataForCustomObject({
+          flatObjectMetadata: {
+            applicationUniversalIdentifier: flatApplication.universalIdentifier,
+            universalIdentifier,
+          },
+        });
 
     const flatFieldMetadataToCreateOnObject: UniversalFlatFieldMetadata[] =
       isDefined(nameFlatFieldMetadata) ? [nameFlatFieldMetadata] : [];

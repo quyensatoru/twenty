@@ -38,7 +38,47 @@ export type ThemeType = {
       };
     };
   };
+  heading: {
+    display: {
+      size: string;
+      weight: number;
+      lineHeight: string;
+    };
+    title: {
+      size: string;
+      weight: number;
+      lineHeight: string;
+    };
+    page: {
+      size: string;
+      weight: number;
+      lineHeight: string;
+    };
+    section: {
+      size: string;
+      weight: number;
+      lineHeight: string;
+    };
+  };
   text: {
+    body: {
+      size: string;
+      lineHeight: string;
+      lineHeightParagraph: string;
+      lineHeightReading: string;
+    };
+    description: {
+      size: string;
+      lineHeight: string;
+    };
+    caption: {
+      size: string;
+      lineHeight: string;
+    };
+    micro: {
+      size: string;
+      lineHeight: string;
+    };
     lineHeight: {
       lg: number;
       md: number;
@@ -131,9 +171,9 @@ export type ThemeType = {
     accent10: string;
     accent11: string;
     accent12: string;
+    transparent: string;
   };
   background: {
-    noisy: string;
     primary: string;
     secondary: string;
     tertiary: string;
@@ -141,6 +181,7 @@ export type ThemeType = {
     invertedPrimary: string;
     invertedSecondary: string;
     danger: string;
+    dangerSolid: string;
     transparent: {
       primary: string;
       secondary: string;

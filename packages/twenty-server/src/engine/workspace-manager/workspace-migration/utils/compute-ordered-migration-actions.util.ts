@@ -10,12 +10,16 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.searchFieldMetadata.update,
 
     ...aggregatedOrchestratorActionsReport.index.delete,
+    ...aggregatedOrchestratorActionsReport.fieldMetadataOption.delete,
+    ...aggregatedOrchestratorActionsReport.pageLayoutFilterBinding.delete,
     ...aggregatedOrchestratorActionsReport.fieldMetadata.delete,
     ...aggregatedOrchestratorActionsReport.objectMetadata.delete,
     ...aggregatedOrchestratorActionsReport.objectMetadata.create,
     ...aggregatedOrchestratorActionsReport.objectMetadata.update,
     ...aggregatedOrchestratorActionsReport.fieldMetadata.create,
     ...aggregatedOrchestratorActionsReport.fieldMetadata.update,
+    ...aggregatedOrchestratorActionsReport.fieldMetadataOption.create,
+    ...aggregatedOrchestratorActionsReport.fieldMetadataOption.update,
     ...aggregatedOrchestratorActionsReport.index.create,
     ...aggregatedOrchestratorActionsReport.index.update.flat(),
 
@@ -42,6 +46,9 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.viewSort.update,
     ...aggregatedOrchestratorActionsReport.view.delete,
 
+    // Triggers delete before workflows, logic functions and agents (trigger FKs to one of them)
+    ...aggregatedOrchestratorActionsReport.trigger.delete,
+
     ...aggregatedOrchestratorActionsReport.workflowVersion.delete,
     ...aggregatedOrchestratorActionsReport.workflow.delete,
     ...aggregatedOrchestratorActionsReport.workflow.create,
@@ -55,16 +62,21 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.logicFunction.update,
 
     ...aggregatedOrchestratorActionsReport.agentChatChannelRole.delete,
+    ...aggregatedOrchestratorActionsReport.roleApplication.delete,
     ...aggregatedOrchestratorActionsReport.role.delete,
     ...aggregatedOrchestratorActionsReport.role.create,
     ...aggregatedOrchestratorActionsReport.role.update,
 
-    // Role targets delete before agents (roleTarget may FK to agent)
+    // Role targets delete before agents and webhooks (roleTarget may FK to either)
     ...aggregatedOrchestratorActionsReport.roleTarget.delete,
 
     ...aggregatedOrchestratorActionsReport.agent.delete,
     ...aggregatedOrchestratorActionsReport.agent.create,
     ...aggregatedOrchestratorActionsReport.agent.update,
+
+    ...aggregatedOrchestratorActionsReport.webhook.delete,
+    ...aggregatedOrchestratorActionsReport.webhook.create,
+    ...aggregatedOrchestratorActionsReport.webhook.update,
 
     ...aggregatedOrchestratorActionsReport.roleTarget.create,
     ...aggregatedOrchestratorActionsReport.roleTarget.update,
@@ -73,9 +85,9 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.objectPermission.create,
     ...aggregatedOrchestratorActionsReport.objectPermission.update,
 
-    ...aggregatedOrchestratorActionsReport.fieldPermission.delete,
-    ...aggregatedOrchestratorActionsReport.fieldPermission.create,
-    ...aggregatedOrchestratorActionsReport.fieldPermission.update,
+    // Field permissions and predicate groups point to rules, so rules exist before either is written
+    ...aggregatedOrchestratorActionsReport.rowLevelPermissionRule.create,
+    ...aggregatedOrchestratorActionsReport.rowLevelPermissionRule.update,
 
     ...aggregatedOrchestratorActionsReport.rolePermissionFlag.delete,
     ...aggregatedOrchestratorActionsReport.permissionFlag.delete,
@@ -83,6 +95,9 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.rolePermissionFlag.create,
     ...aggregatedOrchestratorActionsReport.permissionFlag.update,
     ...aggregatedOrchestratorActionsReport.rolePermissionFlag.update,
+
+    ...aggregatedOrchestratorActionsReport.roleApplication.create,
+    ...aggregatedOrchestratorActionsReport.roleApplication.update,
 
     ...aggregatedOrchestratorActionsReport.skill.delete,
     ...aggregatedOrchestratorActionsReport.skill.create,
@@ -118,9 +133,15 @@ export const computeOrderedMigrationActions = (
 
     ...aggregatedOrchestratorActionsReport.pageLayout.update,
 
+    ...aggregatedOrchestratorActionsReport.pageLayoutFilter.delete,
+    ...aggregatedOrchestratorActionsReport.pageLayoutFilter.create,
+    ...aggregatedOrchestratorActionsReport.pageLayoutFilter.update,
+
     ...aggregatedOrchestratorActionsReport.pageLayoutWidget.delete,
     ...aggregatedOrchestratorActionsReport.pageLayoutWidget.create,
     ...aggregatedOrchestratorActionsReport.pageLayoutWidget.update,
+    ...aggregatedOrchestratorActionsReport.pageLayoutFilterBinding.create,
+    ...aggregatedOrchestratorActionsReport.pageLayoutFilterBinding.update,
 
     // Widgets CASCADE on their tab, and tabs on their layout, so a widget moved off a dropped tab must be repointed before that tab or layout goes
     ...aggregatedOrchestratorActionsReport.pageLayoutTab.delete,
@@ -136,6 +157,10 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.rowLevelPermissionPredicateGroup
       .update,
 
+    ...aggregatedOrchestratorActionsReport.fieldPermission.delete,
+    ...aggregatedOrchestratorActionsReport.fieldPermission.create,
+    ...aggregatedOrchestratorActionsReport.fieldPermission.update,
+
     ...aggregatedOrchestratorActionsReport.rowLevelPermissionPredicate.delete,
     ...aggregatedOrchestratorActionsReport.rowLevelPermissionPredicate.create,
     ...aggregatedOrchestratorActionsReport.rowLevelPermissionPredicate.update,
@@ -143,10 +168,7 @@ export const computeOrderedMigrationActions = (
     // Predicates and child groups CASCADE on their group, so one moved out of a dropped group must be repointed before that group goes
     ...aggregatedOrchestratorActionsReport.rowLevelPermissionPredicateGroup
       .delete,
-
-    ...aggregatedOrchestratorActionsReport.webhook.delete,
-    ...aggregatedOrchestratorActionsReport.webhook.create,
-    ...aggregatedOrchestratorActionsReport.webhook.update,
+    ...aggregatedOrchestratorActionsReport.rowLevelPermissionRule.delete,
 
     ...aggregatedOrchestratorActionsReport.mcpServer.delete,
 
@@ -162,11 +184,19 @@ export const computeOrderedMigrationActions = (
     ...aggregatedOrchestratorActionsReport.messagingProvider.update,
     ...aggregatedOrchestratorActionsReport.mcpServer.create,
     ...aggregatedOrchestratorActionsReport.mcpServer.update,
+    ...aggregatedOrchestratorActionsReport.eventMetadata.delete,
+    ...aggregatedOrchestratorActionsReport.eventMetadata.create,
+    ...aggregatedOrchestratorActionsReport.eventMetadata.update,
+    ...aggregatedOrchestratorActionsReport.trigger.create,
+    ...aggregatedOrchestratorActionsReport.trigger.update,
     ...aggregatedOrchestratorActionsReport.timelineActivityType.delete,
     ...aggregatedOrchestratorActionsReport.timelineActivityType.create,
     ...aggregatedOrchestratorActionsReport.timelineActivityType.update,
+    ...aggregatedOrchestratorActionsReport.relatedRecordPath.delete,
     ...aggregatedOrchestratorActionsReport.validationRule.delete,
+    ...aggregatedOrchestratorActionsReport.relatedRecordPath.create,
     ...aggregatedOrchestratorActionsReport.validationRule.create,
+    ...aggregatedOrchestratorActionsReport.relatedRecordPath.update,
     ...aggregatedOrchestratorActionsReport.validationRule.update,
   ];
 };

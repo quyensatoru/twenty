@@ -1,23 +1,32 @@
+import { getFieldMetadataItemCategories } from '@/object-metadata/utils/getFieldMetadataItemCategories';
+import { getCategoryFilterDisplayValue } from '@/object-record/object-filter-dropdown/utils/getCategoryFilterDisplayValue';
+import { isCategoryCompositeSubField } from '@/object-metadata/utils/isCategoryCompositeSubField';
+import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
 import { Temporal } from 'temporal-polyfill';
 
 import { useGetFieldMetadataItemByIdOrThrow } from '@/object-metadata/hooks/useGetFieldMetadataItemById';
 import { useGetDateFilterDisplayValue } from '@/object-record/object-filter-dropdown/hooks/useGetDateFilterDisplayValue';
+import { useGetDateRangeFilterDisplayValue } from '@/object-record/object-filter-dropdown/hooks/useGetDateRangeFilterDisplayValue';
 import { useGetDateTimeFilterDisplayValue } from '@/object-record/object-filter-dropdown/hooks/useGetDateTimeFilterDisplayValue';
 import { getActorSourceFilterDisplayValue } from '@/object-record/object-filter-dropdown/utils/getActorSourceFilterDisplayValue';
 import { getActorSourceMultiSelectOptions } from '@/object-record/object-filter-dropdown/utils/getActorSourceMultiSelectOptions';
+import { getCountryFilterDisplayValue } from '@/object-record/object-filter-dropdown/utils/getCountryFilterDisplayValue';
 import { getCurrencyFilterDisplayValue } from '@/object-record/object-filter-dropdown/utils/getCurrencyFilterDisplayValue';
 import { getRelativeDateDisplayValue } from '@/object-record/object-filter-dropdown/utils/getRelativeDateDisplayValue';
 import { isFilterOnActorSourceSubField } from '@/object-record/object-filter-dropdown/utils/isFilterOnActorSourceSubField';
 import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
-import { RecordFilterOperand } from '@/object-record/record-filter/types/RecordFilterOperand';
 import { isRecordFilterConsideredEmpty } from '@/object-record/record-filter/utils/isRecordFilterConsideredEmpty';
 import { useUserTimezone } from '@/ui/input/components/internal/date/hooks/useUserTimezone';
 import { getTimezoneAbbreviationForZonedDateTime } from '@/ui/input/components/internal/date/utils/getTimeZoneAbbreviationForZonedDateTime';
 import { useCurrencies } from '@/ui/input/components/internal/hooks/useCurrencies';
 import { isStandaloneVariableString } from 'twenty-shared/workflow';
 
-import { FieldMetadataType, type Nullable } from 'twenty-shared/types';
+import {
+  RecordFilterOperand,
+  FieldMetadataType,
+  type Nullable,
+} from 'twenty-shared/types';
 import {
   isDefined,
   isEmptinessOperand,
@@ -29,10 +38,13 @@ import { doNotTranslate } from 'twenty-shared/i18n';
 
 // TODO: finish the implementation of this hook to obtain filter display value and remove deprecated display value property
 export const useGetRecordFilterDisplayValue = () => {
+  const { t } = useLingui();
   const { isSystemTimezone, userTimezone } = useUserTimezone();
 
   const { getDateTimeFilterDisplayValue } = useGetDateTimeFilterDisplayValue();
   const { getDateFilterDisplayValue } = useGetDateFilterDisplayValue();
+  const { getDateRangeFilterDisplayValue } =
+    useGetDateRangeFilterDisplayValue();
 
   const { getFieldMetadataItemByIdOrThrow } =
     useGetFieldMetadataItemByIdOrThrow();
@@ -65,7 +77,9 @@ export const useGetRecordFilterDisplayValue = () => {
 
     if (filterType === 'DATE') {
       switch (recordFilter.operand) {
-        case RecordFilterOperand.IS: {
+        case RecordFilterOperand.IS:
+        case RecordFilterOperand.IS_AFTER:
+        case RecordFilterOperand.IS_BEFORE: {
           if (!isDefined(recordFilter.value)) {
             return '';
           }
@@ -78,6 +92,8 @@ export const useGetRecordFilterDisplayValue = () => {
 
           return `${displayValue}`;
         }
+        case RecordFilterOperand.IS_BETWEEN:
+          return getDateRangeFilterDisplayValue(recordFilter.value);
         case RecordFilterOperand.IS_RELATIVE: {
           const relativeDateFilter =
             relativeDateFilterStringifiedSchema.safeParse(recordFilter.value);
@@ -136,6 +152,8 @@ export const useGetRecordFilterDisplayValue = () => {
 
           return `${displayValue}`;
         }
+        case RecordFilterOperand.IS_BETWEEN:
+          return getDateRangeFilterDisplayValue(recordFilter.value);
         case RecordFilterOperand.IS_RELATIVE: {
           const relativeDateFilter =
             relativeDateFilterStringifiedSchema.safeParse(recordFilter.value);
@@ -178,10 +196,11 @@ export const useGetRecordFilterDisplayValue = () => {
 
       const fieldMetadataItemOptions = fieldMetadataItem.options;
 
-      const optionLabels = valueArray.map(
-        (value) =>
-          fieldMetadataItemOptions?.find((option) => option.value === value)
-            ?.label,
+      const optionLabels = valueArray.map((value) =>
+        value === ''
+          ? t`No value`
+          : fieldMetadataItemOptions?.find((option) => option.value === value)
+              ?.label,
       );
 
       return `${optionLabels.join(', ')}`;
@@ -227,6 +246,51 @@ export const useGetRecordFilterDisplayValue = () => {
             .map((currency) => currency.label),
         );
       }
+    }
+
+    const selectedCategoryValues = isCategoryCompositeSubField({
+      fieldType: filterType,
+      subFieldName: recordFilter.subFieldName,
+    })
+      ? parseJson<string[]>(recordFilter.value)
+      : null;
+
+    if (
+      !operandIsEmptiness &&
+      !recordFilterIsEmpty &&
+      Array.isArray(selectedCategoryValues)
+    ) {
+      return getCategoryFilterDisplayValue({
+        categories: getFieldMetadataItemCategories(
+          getFieldMetadataItemByIdOrThrow(recordFilter.fieldMetadataId)
+            .fieldMetadataItem,
+        ),
+        selectedCategoryValues,
+      });
+    }
+
+    const countryNames = isExpectedSubFieldName(
+      FieldMetadataType.ADDRESS,
+      'addressCountry',
+      recordFilter.subFieldName,
+    )
+      ? parseJson<string[]>(recordFilter.value)
+      : null;
+
+    if (
+      !operandIsEmptiness &&
+      !recordFilterIsEmpty &&
+      Array.isArray(countryNames)
+    ) {
+      return getCountryFilterDisplayValue(countryNames);
+    }
+
+    if (filterType === 'BOOLEAN' && filterValue === 'true') {
+      return t`True`;
+    }
+
+    if (filterType === 'BOOLEAN' && filterValue === 'false') {
+      return t`False`;
     }
 
     if (!operandIsEmptiness && !recordFilterIsEmpty) {

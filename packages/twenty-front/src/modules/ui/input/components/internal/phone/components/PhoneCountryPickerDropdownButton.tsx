@@ -1,10 +1,11 @@
-import { t } from '@lingui/core/macro';
-import { type KeyboardEvent, useId, useMemo } from 'react';
+import { useId } from 'react';
 import { PhoneCountryPicker } from 'twenty-ui/components/input';
 
-import { useCountries } from '@/ui/input/components/internal/hooks/useCountries';
+import { usePhoneCountryPickerCountries } from '@/ui/input/components/internal/phone/hooks/usePhoneCountryPickerCountries';
+import { keepEnterAwayFromFieldHotkeys } from '@/ui/input/utils/keepEnterAwayFromFieldHotkeys';
 import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
 import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
+import { useLingui } from '@lingui/react/macro';
 
 type PhoneCountryPickerDropdownButtonProps = {
   value?: string;
@@ -13,36 +14,15 @@ type PhoneCountryPickerDropdownButtonProps = {
   readOnly?: boolean;
 };
 
-const keepEnterAwayFromFieldHotkeys = (
-  event: KeyboardEvent<HTMLButtonElement>,
-) => {
-  if (event.key !== 'Enter') {
-    return;
-  }
-
-  event.stopPropagation();
-};
-
 export const PhoneCountryPickerDropdownButton = ({
   value,
   onChange,
   disabled,
   readOnly,
 }: PhoneCountryPickerDropdownButtonProps) => {
+  const { t } = useLingui();
   const dropdownId = useId();
-  const availableCountries = useCountries();
-  const countries = useMemo(
-    () =>
-      availableCountries.map(
-        ({ countryCode, countryName, callingCode, Flag }) => ({
-          value: countryCode,
-          label: countryName,
-          callingCode,
-          flag: <Flag />,
-        }),
-      ),
-    [availableCountries],
-  );
+  const countries = usePhoneCountryPickerCountries();
 
   return (
     <PhoneCountryPicker.Root

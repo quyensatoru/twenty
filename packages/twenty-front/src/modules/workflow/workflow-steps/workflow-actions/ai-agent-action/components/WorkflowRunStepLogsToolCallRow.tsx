@@ -8,10 +8,11 @@ import { getToolDisplayMessage } from '@/ai/utils/tool-display/getToolDisplayMes
 import { useLingui } from '@lingui/react/macro';
 import { isDefined } from 'twenty-shared/utils';
 import { JsonTree } from 'twenty-ui/components/data-display';
-import { IconCheck, IconChevronDown, IconCircleX } from 'twenty-ui/icon';
+import { IconCheck, ExpansionChevron, IconCircleX } from 'twenty-ui/icon';
 import { Badge } from 'twenty-ui/primitives/data-display';
 import { Collapsible } from 'twenty-ui/primitives/layout';
 import { Tabs } from 'twenty-ui/primitives/navigation';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 import { type JsonValue } from 'type-fest';
 import { useCopyToClipboard } from '~/hooks/useCopyToClipboard';
@@ -74,15 +75,6 @@ const StyledDisplayMessage = styled.span`
   white-space: nowrap;
 `;
 
-const StyledChevron = styled.span`
-  display: flex;
-  transform: rotate(0deg);
-
-  [data-panel-open] & {
-    transform: rotate(180deg);
-  }
-`;
-
 const StyledContentContainer = styled.div`
   background: ${themeCssVariables.background.transparent.lighter};
   border: 1px solid ${themeCssVariables.border.color.light};
@@ -129,13 +121,19 @@ export const WorkflowRunStepLogsToolCallRow = ({
     { value: 'input', content: toolCall.input ?? t`No input` },
   ];
 
-  const ToolIcon = getToolIcon(toolCall.toolName);
+  const displayContext = useToolDisplayContext();
+  const { getIcons } = useIcons();
+  const ToolIcon = getToolIcon({
+    input: toolCall.input ?? {},
+    toolName: toolCall.toolName,
+    indexByName: displayContext.indexByName,
+    icons: getIcons(),
+  });
   const StatusIcon = hasError ? IconCircleX : IconCheck;
   const statusColor = hasError
     ? themeCssVariables.color.red
     : themeCssVariables.color.green;
 
-  const displayContext = useToolDisplayContext();
   const displayMessage = getToolDisplayMessage({
     input: toolCall.input ?? {},
     toolName: toolCall.toolName,
@@ -158,9 +156,7 @@ export const WorkflowRunStepLogsToolCallRow = ({
           <StatusIcon size={theme.icon.size.sm} />
         </StyledIconContainer>
         {isExpandable && (
-          <StyledChevron>
-            <IconChevronDown size={theme.icon.size.sm} />
-          </StyledChevron>
+          <ExpansionChevron isExpanded={isExpanded} size={theme.icon.size.sm} />
         )}
       </StyledRightContent>
     </>

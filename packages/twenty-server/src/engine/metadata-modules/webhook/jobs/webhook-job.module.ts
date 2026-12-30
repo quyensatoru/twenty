@@ -8,14 +8,14 @@ import { CallWebhookJobsForMetadataJob } from 'src/engine/metadata-modules/webho
 import { CallWebhookJobsJob } from 'src/engine/metadata-modules/webhook/jobs/call-webhook-jobs.job';
 import { CallWebhookJob } from 'src/engine/metadata-modules/webhook/jobs/call-webhook.job';
 import { WebhookRateLimitService } from 'src/engine/metadata-modules/webhook/jobs/webhook-rate-limit.service';
-import { RecordShareModule } from 'src/engine/core-modules/record-share/record-share.module';
+import { PermissionsModule } from 'src/engine/permissions/permissions.module';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
 
 @Module({
   imports: [
     EventLogEmitterModule,
     MetricsModule,
-    RecordShareModule,
+    PermissionsModule,
     SecureHttpClientModule,
     UsageLimitModule,
     WorkspaceCacheModule,

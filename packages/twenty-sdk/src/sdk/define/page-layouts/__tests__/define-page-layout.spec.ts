@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { definePageLayout } from '@/sdk/define';
+import { definePageLayout, ruleExpression } from '@/sdk/define';
 
 const makePageLayoutConfig = (
   headerCommandMenuItemUniversalIdentifiers?: string[],
@@ -31,6 +31,75 @@ const makePageLayoutConfig = (
 });
 
 describe('definePageLayout', () => {
+  it('reports an invalid visibility rule on both a tab and its widget', () => {
+    const config = makePageLayoutConfig();
+    const [tab] = config.tabs;
+    const conditionalAvailability = 'unknownVariable == "value"';
+
+    const result = definePageLayout({
+      ...config,
+      tabs: [
+        {
+          ...tab,
+          conditionalAvailability,
+          widgets: tab.widgets.map((widget) => ({
+            ...widget,
+            conditionalAvailability,
+          })),
+        },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.errors).toEqual([
+      expect.stringContaining('pageLayoutTab "Preview"'),
+      expect.stringContaining('pageLayoutWidget "Post card preview"'),
+    ]);
+  });
+
+  it('writes ruleExpression visibility rules of a tab and its widget as text', () => {
+    const { and, eq, everyEquals, field } = ruleExpression;
+    const config = makePageLayoutConfig();
+    const [tab] = config.tabs;
+
+    const result = definePageLayout({
+      ...config,
+      tabs: [
+        {
+          ...tab,
+          conditionalAvailability: and(
+            eq(field('currentRecord.stage'), 'PROPOSAL'),
+            eq(field('device'), 'DESKTOP'),
+          ),
+          widgets: tab.widgets.map((widget) => ({
+            ...widget,
+            conditionalAvailability: everyEquals(
+              field('selectedRecords'),
+              'stage',
+              'PROPOSAL',
+            ),
+          })),
+        },
+      ],
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result.config.tabs).toEqual([
+      {
+        ...tab,
+        conditionalAvailability:
+          '(currentRecord.stage == "PROPOSAL") and (device == "DESKTOP")',
+        widgets: [
+          {
+            ...tab.widgets[0],
+            conditionalAvailability:
+              'everyEquals(selectedRecords, "stage", "PROPOSAL")',
+          },
+        ],
+      },
+    ]);
+  });
+
   it('accepts widget header command menu item references', () => {
     const result = definePageLayout(
       makePageLayoutConfig([
@@ -58,6 +127,41 @@ describe('definePageLayout', () => {
     );
     expect(result.errors).toContain(
       'PageLayoutWidget header command menu item universalIdentifiers must be unique',
+    );
+  });
+
+  it('accepts width on a standalone page', () => {
+    const result = definePageLayout({
+      ...makePageLayoutConfig(),
+      type: 'STANDALONE_PAGE',
+      width: 'NARROW',
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects an unknown width', () => {
+    const result = definePageLayout({
+      ...makePageLayoutConfig(),
+      type: 'STANDALONE_PAGE',
+      width: 'FULLL' as 'FULL',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.errors).toContain(
+      'PageLayout width must be one of NARROW, WIDE, FULL',
+    );
+  });
+
+  it('rejects width on other page layout types', () => {
+    const result = definePageLayout({
+      ...makePageLayoutConfig(),
+      width: 'NARROW',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.errors).toContain(
+      'PageLayout width is only supported on STANDALONE_PAGE',
     );
   });
 });

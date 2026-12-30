@@ -17,6 +17,8 @@ const FLAT_NAVIGATION_MENU_ITEM_ROWS_REQUIREMENT = {
   view: ['id', 'universalIdentifier'],
   pageLayout: ['id', 'universalIdentifier'],
   agentChatChannel: ['id', 'universalIdentifier'],
+  workflow: ['id', 'universalIdentifier'],
+  agent: ['id', 'universalIdentifier'],
 } as const;
 
 @Injectable()
@@ -36,7 +38,9 @@ export class WorkspaceFlatNavigationMenuItemMapCacheService extends MetadataFlat
       objectMetadata: objectMetadatas,
       view: views,
       pageLayout: pageLayouts,
-      agentChatChannel: agentChatChannels,
+      agentChatChannel: inboxChannels,
+      workflow: workflows,
+      agent: agents,
     } = rows;
 
     const applicationIdToUniversalIdentifierMap =
@@ -50,11 +54,15 @@ export class WorkspaceFlatNavigationMenuItemMapCacheService extends MetadataFlat
     const pageLayoutIdToUniversalIdentifierMap =
       createIdToUniversalIdentifierMap(pageLayouts);
     const agentChatChannelIdToUniversalIdentifierMap =
-      createIdToUniversalIdentifierMap(agentChatChannels);
+      createIdToUniversalIdentifierMap(inboxChannels);
+    const workflowIdToUniversalIdentifierMap =
+      createIdToUniversalIdentifierMap(workflows);
+    const agentIdToUniversalIdentifierMap =
+      createIdToUniversalIdentifierMap(agents);
 
     const flatNavigationMenuItemMaps = {
       ...createEmptyFlatEntityMaps(),
-      byUserWorkspaceIdAndFolderId: {},
+      byUserWorkspaceIdAndParentId: {},
     };
 
     for (const navigationMenuItemEntity of navigationMenuItems) {
@@ -67,6 +75,8 @@ export class WorkspaceFlatNavigationMenuItemMapCacheService extends MetadataFlat
           viewIdToUniversalIdentifierMap,
           pageLayoutIdToUniversalIdentifierMap,
           agentChatChannelIdToUniversalIdentifierMap,
+          workflowIdToUniversalIdentifierMap,
+          agentIdToUniversalIdentifierMap,
         });
 
       addFlatNavigationMenuItemToMapsAndUpdateIndex({

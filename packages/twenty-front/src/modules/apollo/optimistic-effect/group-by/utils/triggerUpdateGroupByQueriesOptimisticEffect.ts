@@ -15,10 +15,10 @@ import { getGroupByConnectionTypename, isDefined } from 'twenty-shared/utils';
 import { parseApolloStoreFieldName } from '~/utils/parseApolloStoreFieldName';
 
 type TriggerUpdateGroupByQueriesOptimisticEffectArgs = {
-  cache: ApolloCache;
+  cache: Pick<ApolloCache, 'modify'>;
   objectMetadataItem: EnrichedObjectMetadataItem;
   objectMetadataItems: EnrichedObjectMetadataItem[];
-  operation: 'create' | 'update' | 'delete';
+  operation: 'create' | 'update' | 'detach' | 'delete';
   records: RecordGqlNode[];
   shouldMatchRootQueryFilter?: boolean;
 };
@@ -111,7 +111,7 @@ export const triggerUpdateGroupByQueriesOptimisticEffect = ({
           },
         );
 
-        if (operation === 'create' || operation === 'update') {
+        if (operation !== 'delete') {
           const recordsToAddToNewGroups: Map<
             string,
             {
@@ -121,17 +121,15 @@ export const triggerUpdateGroupByQueriesOptimisticEffect = ({
           > = new Map();
 
           for (const record of records) {
-            const recordMatchesFilter = isRecordMatchingFilter({
-              record,
-              filter: queryFilter ?? {},
-              objectMetadataItem,
-              objectMetadataItems,
-            });
-
             if (
+              operation === 'create' &&
               shouldMatchRootQueryFilter &&
-              !recordMatchesFilter &&
-              operation === 'create'
+              !isRecordMatchingFilter({
+                record,
+                filter: queryFilter ?? {},
+                objectMetadataItem,
+                objectMetadataItems,
+              })
             ) {
               continue;
             }
@@ -153,7 +151,7 @@ export const triggerUpdateGroupByQueriesOptimisticEffect = ({
 
             for (let i = 0; i < groupByFieldNames.length; i++) {
               const fieldName = groupByFieldNames[i];
-              let recordValue = record[fieldName];
+              const recordValue = record[fieldName];
 
               if (!isDefined(recordValue)) {
                 break;

@@ -47,19 +47,22 @@ describe('useCachedMetadata', () => {
 
   const createPlugin = ({
     cacheGetter = jest.fn().mockResolvedValue(undefined),
-    cacheSetter = jest.fn(),
+    cacheSetter = jest.fn().mockResolvedValue(undefined),
     dependencyHashGetter = jest.fn().mockResolvedValue('dependency-hash'),
+    onCacheMiss = jest.fn().mockResolvedValue(undefined),
+    cacheVersion = '1.0.0',
   } = {}) =>
     useCachedMetadata({
+      cacheVersion,
       cacheGetter,
       cacheSetter,
       operationsToCache: {
         FindAllViews: {
-          scope: 'userWorkspace',
           dependencies: ['flatViewMaps'],
         },
       },
       dependencyHashGetter,
+      onCacheMiss,
     });
 
   beforeEach(() => {
@@ -73,7 +76,7 @@ describe('useCachedMetadata', () => {
   it('reads the cache once when returning a cached response', async () => {
     const cachedResponse = { data: { views: [{ id: 'view-id' }] } };
     const cacheGetter = jest.fn().mockResolvedValue(cachedResponse);
-    const cacheSetter = jest.fn();
+    const cacheSetter = jest.fn().mockResolvedValue(undefined);
     const plugin = createPlugin({ cacheGetter, cacheSetter });
     const request = createRequest();
     const serverContext = { req: request };
@@ -109,7 +112,7 @@ describe('useCachedMetadata', () => {
       .fn()
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(responseCachedByAnotherRequest);
-    const cacheSetter = jest.fn();
+    const cacheSetter = jest.fn().mockResolvedValue(undefined);
     const plugin = createPlugin({ cacheGetter, cacheSetter });
     const request = createRequest();
     const serverContext = { req: request };
@@ -143,7 +146,7 @@ describe('useCachedMetadata', () => {
 
   it('resolves dependency hashes once per request and caches the response under that key', async () => {
     const cacheGetter = jest.fn().mockResolvedValue(undefined);
-    const cacheSetter = jest.fn();
+    const cacheSetter = jest.fn().mockResolvedValue(undefined);
     const dependencyHashGetter = jest.fn().mockResolvedValue('dependency-hash');
     const plugin = createPlugin({
       cacheGetter,
@@ -171,20 +174,48 @@ describe('useCachedMetadata', () => {
     const cacheKey = cacheGetter.mock.calls[0][0];
 
     expect(cacheKey).toContain('dependency-hash');
-    expect(cacheKey).toContain('user-workspace-id');
     expect(cacheSetter).toHaveBeenCalledWith(cacheKey, responseBody);
   });
 
-  it('shares cache entries across users for workspace-scoped operations', async () => {
+  it('does not share cached responses between releases', async () => {
+    const cacheGetter = jest.fn().mockResolvedValue({ data: { views: [] } });
+
+    for (const cacheVersion of ['2.76.0', '2.77.0']) {
+      await createPlugin({ cacheGetter, cacheVersion }).onRequest?.({
+        endResponse: jest.fn(),
+        serverContext: { req: createRequest() },
+      } as never);
+    }
+
+    const [[previousReleaseKey], [nextReleaseKey]] = cacheGetter.mock.calls;
+
+    expect(previousReleaseKey).not.toBe(nextReleaseKey);
+  });
+
+  it.each([
+    { cachedResponse: undefined, expectedCalls: [['workspace-id']] },
+    { cachedResponse: { data: { views: [] } }, expectedCalls: [] },
+  ])(
+    'calls onCacheMiss only when no response is cached',
+    async ({ cachedResponse, expectedCalls }) => {
+      const onCacheMiss = jest.fn().mockResolvedValue(undefined);
+      const plugin = createPlugin({
+        cacheGetter: jest.fn().mockResolvedValue(cachedResponse),
+        onCacheMiss,
+      });
+
+      await plugin.onRequest?.({
+        endResponse: jest.fn(),
+        serverContext: { req: createRequest() },
+      } as never);
+
+      expect(onCacheMiss.mock.calls).toEqual(expectedCalls);
+    },
+  );
+
+  it('shares cache entries across users of a workspace', async () => {
     const cacheGetter = jest.fn().mockResolvedValue(undefined);
-    const plugin = useCachedMetadata({
-      cacheGetter,
-      cacheSetter: jest.fn(),
-      operationsToCache: {
-        FindAllViews: { scope: 'workspace', dependencies: ['flatViewMaps'] },
-      },
-      dependencyHashGetter: jest.fn().mockResolvedValue('dependency-hash'),
-    });
+    const plugin = createPlugin({ cacheGetter });
     const request = createRequest();
     const serverContext = { req: request };
 
@@ -201,7 +232,7 @@ describe('useCachedMetadata', () => {
 
   it('serves the request uncached when dependency hashes cannot be resolved', async () => {
     const cacheGetter = jest.fn();
-    const cacheSetter = jest.fn();
+    const cacheSetter = jest.fn().mockResolvedValue(undefined);
     const dependencyHashGetter = jest
       .fn()
       .mockRejectedValue(new Error('cache storage unavailable'));

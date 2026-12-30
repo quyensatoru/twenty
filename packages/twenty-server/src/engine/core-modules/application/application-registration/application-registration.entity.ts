@@ -15,14 +15,20 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+import { ADD_APPLICATION_BILLING_COLUMNS_UPGRADE_COMMAND_NAME } from 'src/database/commands/upgrade-version-command/2-75/add-application-billing-columns-upgrade-command-name.constant';
 import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
-import { type Manifest } from 'twenty-shared/application';
+import {
+  type ApplicationBillingPrice,
+  type Manifest,
+} from 'twenty-shared/application';
 import { ApplicationRegistrationVariableEntity } from 'src/engine/core-modules/application/application-registration-variable/application-registration-variable.entity';
 import { ApplicationRegistrationVersionEntity } from 'src/engine/core-modules/application/application-registration-version/application-registration-version.entity';
+import { type ApplicationBillingOperationAmount } from 'src/engine/core-modules/application/types/application-billing-operation-amount.type';
 import { type ApplicationRegistrationGalleryImage } from 'src/engine/core-modules/application/application-registration/types/application-registration-gallery-image.type';
 import { ApplicationRegistrationSourceType } from 'src/engine/core-modules/application/application-registration/enums/application-registration-source-type.enum';
 import { FileEntity } from 'src/engine/core-modules/file/entities/file.entity';
 import { WasIntroducedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-introduced-in-upgrade.decorator';
+import { type WasRemovedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-removed-in-upgrade.decorator';
 import { WasRenamedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-renamed-in-upgrade.decorator';
 import { UserEntity } from 'src/engine/core-modules/user/user.entity';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
@@ -121,7 +127,6 @@ export class ApplicationRegistrationEntity {
   @Column({ type: 'boolean', default: false })
   isListed: boolean;
 
-  @Field(() => Boolean)
   @Column({ name: 'isVetted', type: 'boolean', default: false })
   @WasRenamedInUpgrade([
     {
@@ -130,7 +135,7 @@ export class ApplicationRegistrationEntity {
         '2.20.0_RenameIsFeaturedToIsVettedOnApplicationRegistrationFastInstanceCommand_1783527064000',
     },
   ])
-  isVetted: boolean;
+  isVetted: WasRemovedInUpgrade<boolean>;
 
   // Auto-installed on new workspaces; existing ones are backfilled by the `install-pre-installed-apps` command
   @Field(() => Boolean)
@@ -200,6 +205,21 @@ export class ApplicationRegistrationEntity {
       '2.38.0_AddPricingDescriptionToApplicationRegistrationFastInstanceCommand_1788340844000',
   })
   pricingDescription: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  @WasIntroducedInUpgrade({
+    upgradeCommandName: ADD_APPLICATION_BILLING_COLUMNS_UPGRADE_COMMAND_NAME,
+  })
+  billingPrices: ApplicationBillingPrice[] | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  @WasIntroducedInUpgrade({
+    upgradeCommandName: ADD_APPLICATION_BILLING_COLUMNS_UPGRADE_COMMAND_NAME,
+  })
+  billingOperationAmounts: Record<
+    string,
+    ApplicationBillingOperationAmount
+  > | null;
 
   @Column({ nullable: true, type: 'text' })
   @WasIntroducedInUpgrade({

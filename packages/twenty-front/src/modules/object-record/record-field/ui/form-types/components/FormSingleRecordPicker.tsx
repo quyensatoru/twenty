@@ -1,3 +1,4 @@
+import { useIdentifierGqlFields } from '@/object-record/graphql/record-gql-fields/hooks/useIdentifierGqlFields';
 import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
 import { FormFieldInputContainer } from '@/ui/input/components/FormFieldInputContainer';
 import { FormFieldInputInnerContainer } from '@/object-record/record-field/ui/form-types/components/FormFieldInputInnerContainer';
@@ -22,13 +23,13 @@ import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSe
 import { isStandaloneVariableString } from 'twenty-shared/workflow';
 import { hasFullFormFieldBorder } from '@/ui/input/utils/hasFullFormFieldBorder';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { type KeyboardEvent, useCallback, useId, useState } from 'react';
 import { CustomError, isDefined, isValidUuid } from 'twenty-shared/utils';
 import { Key } from 'ts-key-enum';
 import { doNotTranslate } from 'twenty-shared/i18n';
 import { IconChevronDown, IconForbid } from 'twenty-ui/icon';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledFormSelectContainerWrapper = styled.div<{
   readonly?: boolean;
@@ -114,6 +115,7 @@ export const FormSingleRecordPicker = ({
   dropdownId: dropdownIdFromProps,
   variant,
 }: FormSingleRecordPickerProps) => {
+  const { t } = useLingui();
   const theme = useTheme();
 
   const resolvedObjectNameSingular =
@@ -135,12 +137,17 @@ export const FormSingleRecordPicker = ({
     );
   }
 
+  const recordChipGqlFields = useIdentifierGqlFields({
+    objectNameSingular: resolvedObjectNameSingular,
+  });
+
   const { record: selectedRecord } = useFindOneRecord({
     objectRecordId:
       isDefined(defaultValue) && !isStandaloneVariableString(defaultValue)
         ? defaultValue
         : '',
     objectNameSingular: resolvedObjectNameSingular,
+    recordGqlFields: recordChipGqlFields,
     withSoftDeleted: true,
     skip: !isDefined(defaultValue) || !isValidUuid(defaultValue),
   });

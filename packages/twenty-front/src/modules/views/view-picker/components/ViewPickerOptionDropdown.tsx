@@ -13,19 +13,16 @@ import { viewPickerReferenceViewIdComponentState } from '@/views/view-picker/sta
 import { useLingui } from '@lingui/react/macro';
 import { NavigationMenuItemType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { v4 as uuidv4 } from 'uuid';
+import { v7 } from 'uuid';
 import {
   IconHeart,
   IconHeartOff,
   IconLock,
   IconPencil,
   IconTrash,
-  useIcons,
 } from 'twenty-ui/icon';
-import {
-  PermissionFlagType,
-  ViewVisibility,
-} from '~/generated-metadata/graphql';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 
 type ViewPickerOptionDropdownProps = {
   isIndexView: boolean;
@@ -35,7 +32,7 @@ type ViewPickerOptionDropdownProps = {
     | 'id'
     | 'name'
     | 'icon'
-    | 'visibility'
+    | 'isPrivate'
     | 'createdByUserWorkspaceId'
     | 'applicationId'
   >;
@@ -44,6 +41,7 @@ type ViewPickerOptionDropdownProps = {
   isCurrentView: boolean;
 };
 
+import { useCanDeleteView } from '@/views/hooks/useCanDeleteView';
 export const ViewPickerOptionDropdown = ({
   isIndexView,
   isLastView,
@@ -60,7 +58,8 @@ export const ViewPickerOptionDropdown = ({
   const setViewPickerReferenceViewId = useSetAtomComponentState(
     viewPickerReferenceViewIdComponentState,
   );
-  const hasViewsPermission = useHasPermissionFlag(PermissionFlagType.VIEWS);
+  const canUpdateViews = useHasPermissionFlag(PermissionFlagType.VIEW_UPDATE);
+  const canDeleteView = useCanDeleteView(view);
 
   const { createManyNavigationMenuItems } = useCreateManyNavigationMenuItems();
   const { navigationMenuItems, currentUserWorkspaceId } =
@@ -68,9 +67,8 @@ export const ViewPickerOptionDropdown = ({
 
   const { deleteManyNavigationMenuItems } = useDeleteManyNavigationMenuItems();
 
-  // Users without VIEWS permission can only edit unlisted views (which are always their own, filtered by backend)
-  const canEditView =
-    hasViewsPermission || view.visibility === ViewVisibility.UNLISTED;
+  // Unlisted views are always the member's own, filtered by the server
+  const canEditView = canUpdateViews || view.isPrivate;
 
   const currentNavigationMenuItem = navigationMenuItems.find(
     (item) =>
@@ -92,7 +90,7 @@ export const ViewPickerOptionDropdown = ({
 
     createManyNavigationMenuItems([
       {
-        id: uuidv4(),
+        id: v7(),
         type: NavigationMenuItemType.VIEW,
         viewId: view.id,
         userWorkspaceId: currentUserWorkspaceId,
@@ -136,21 +134,19 @@ export const ViewPickerOptionDropdown = ({
               {isFavorite ? t`Remove Favorite` : t`Add to Favorite`}
             </Dropdown.ActionItem>
             {!isIndexView && canEditView && (
-              <>
-                <Dropdown.ActionItem
-                  startIcon={<IconPencil />}
-                  onClick={(event) => {
-                    onEdit(event, view.id);
-                  }}
-                >{t`Edit`}</Dropdown.ActionItem>
-                {!isLastView && (
-                  <Dropdown.ActionItem
-                    startIcon={<IconTrash />}
-                    onClick={handleDelete}
-                    color="danger"
-                  >{t`Delete`}</Dropdown.ActionItem>
-                )}
-              </>
+              <Dropdown.ActionItem
+                startIcon={<IconPencil />}
+                onClick={(event) => {
+                  onEdit(event, view.id);
+                }}
+              >{t`Edit`}</Dropdown.ActionItem>
+            )}
+            {!isIndexView && !isLastView && canDeleteView && (
+              <Dropdown.ActionItem
+                startIcon={<IconTrash />}
+                onClick={handleDelete}
+                color="danger"
+              >{t`Delete`}</Dropdown.ActionItem>
             )}
           </Dropdown.Section>
         }

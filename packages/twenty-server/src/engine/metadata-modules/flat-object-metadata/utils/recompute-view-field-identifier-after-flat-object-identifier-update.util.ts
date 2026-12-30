@@ -1,6 +1,6 @@
 import { ViewType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { findFlatEntityByIdInFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps-or-throw.util';
@@ -54,6 +54,7 @@ export const recomputeViewFieldIdentifierAfterFlatObjectIdentifierUpdate = ({
     });
     const labelMetadataIdentifierViewField = flatViewFields.find(
       (viewField) =>
+        viewField.isCanonical &&
         viewField.fieldMetadataId === updatedLabelIdentifierFieldMetadataId,
     );
 
@@ -66,7 +67,7 @@ export const recomputeViewFieldIdentifierAfterFlatObjectIdentifierUpdate = ({
         : 0;
 
     if (!isDefined(labelMetadataIdentifierViewField)) {
-      const viewFieldId = v4();
+      const viewFieldId = v7();
       const createdAt = new Date().toISOString();
       const flatViewFieldToCreate: FlatViewField = {
         fieldMetadataId: updatedLabelIdentifierFieldMetadataId,
@@ -76,6 +77,7 @@ export const recomputeViewFieldIdentifierAfterFlatObjectIdentifierUpdate = ({
         isVisible: true,
         isActive: true,
         isSystemSideEffect: flatView.isSystemSideEffect,
+        isCanonical: true,
         size: DEFAULT_VIEW_FIELD_SIZE,
         viewId: flatView.id,
         viewUniversalIdentifier: flatView.universalIdentifier,
@@ -86,6 +88,12 @@ export const recomputeViewFieldIdentifierAfterFlatObjectIdentifierUpdate = ({
         deletedAt: null,
         universalIdentifier: viewFieldId,
         aggregateOperation: null,
+        relationTargetFieldMetadataId: null,
+        relationScope: null,
+        relationTargetFieldMetadataUniversalIdentifier: null,
+        universalRelationScope: null,
+        label: null,
+        conditionalAvailability: null,
         viewFieldGroupId: null,
         viewFieldGroupUniversalIdentifier: null,
         overrides: null,

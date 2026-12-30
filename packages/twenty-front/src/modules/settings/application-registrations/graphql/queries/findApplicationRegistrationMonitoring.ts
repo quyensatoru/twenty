@@ -36,7 +36,23 @@ export const FIND_APPLICATION_REGISTRATION_MONITORING = gql`
       creditUsage {
         bucketStart
         operationType
+        operationLabel
         creditsUsed
+      }
+      subscriptions {
+        activeSubscriptionCount
+        trialingSubscriptionCount
+        monthlyRecurringRevenueCents
+        prices {
+          priceUniversalIdentifier
+          label
+          amountCents
+          per
+          activeSubscriptionCount
+          trialingSubscriptionCount
+          billedQuantity
+          monthlyRecurringRevenueCents
+        }
       }
       issues {
         level

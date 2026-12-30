@@ -1,0 +1,119 @@
+import { Injectable } from '@nestjs/common';
+
+import { type MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+
+import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
+import { type TestMcpToolStepDTO } from 'src/engine/core-modules/workflow/dtos/test-mcp-tool-step.dto';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { ApplicationAccessService } from 'src/engine/permissions/application-access/application-access.service';
+import { isDestructiveMcpServerTool } from 'twenty-shared/ai';
+import {
+  WorkflowVersionStepException,
+  WorkflowVersionStepExceptionCode,
+} from 'src/modules/workflow/common/exceptions/workflow-version-step.exception';
+import { McpToolCallService } from 'src/modules/workflow/workflow-executor/workflow-actions/mcp-tool/services/mcp-tool-call.service';
+import { type WorkflowMcpServerToolLookup } from 'src/modules/workflow/workflow-executor/workflow-actions/mcp-tool/types/workflow-mcp-server-tool-lookup.type';
+
+const LOOKUP_FAILURES: Record<
+  Exclude<WorkflowMcpServerToolLookup['status'], 'found'>,
+  {
+    code: WorkflowVersionStepExceptionCode;
+    userFriendlyMessage: MessageDescriptor;
+  }
+> = {
+  server_not_found: {
+    code: WorkflowVersionStepExceptionCode.NOT_FOUND,
+    userFriendlyMessage: msg`This MCP server is not available to this workflow.`,
+  },
+  server_inactive: {
+    code: WorkflowVersionStepExceptionCode.INVALID_REQUEST,
+    userFriendlyMessage: msg`This MCP server is inactive. Activate it before testing its tools.`,
+  },
+  tool_not_found: {
+    code: WorkflowVersionStepExceptionCode.NOT_FOUND,
+    userFriendlyMessage: msg`This tool is no longer offered by its MCP server.`,
+  },
+};
+
+@Injectable()
+export class McpToolStepTestService {
+  constructor(
+    private readonly mcpToolCallService: McpToolCallService,
+    private readonly applicationAccessService: ApplicationAccessService,
+  ) {}
+
+  async testTool({
+    mcpServerId,
+    toolName,
+    toolArguments,
+    isDestructiveToolConfirmed = false,
+    workspace: { id: workspaceId },
+    workflowApplication,
+    userWorkspaceId,
+    authContext,
+  }: {
+    mcpServerId: string;
+    toolName: string;
+    toolArguments: Record<string, unknown> | undefined;
+    isDestructiveToolConfirmed: boolean | undefined;
+    workspace: Pick<WorkspaceEntity, 'id'>;
+    workflowApplication: FlatApplication;
+    userWorkspaceId: string;
+    authContext: WorkspaceAuthContext;
+  }): Promise<TestMcpToolStepDTO> {
+    const lookup = await this.mcpToolCallService.findServerTool({
+      workspaceId,
+      mcpServerId,
+      toolName,
+    });
+
+    if (lookup.status !== 'found') {
+      const { code, userFriendlyMessage } = LOOKUP_FAILURES[lookup.status];
+
+      throw new WorkflowVersionStepException(lookup.message, code, {
+        userFriendlyMessage,
+      });
+    }
+
+    await this.applicationAccessService.assertApplicationsAreReachableOrThrow({
+      authContext,
+      callingApplication: workflowApplication,
+      operation: 'trigger',
+      applicationIds: [lookup.mcpServer.applicationId],
+    });
+
+    if (
+      isDestructiveMcpServerTool(lookup.tool) &&
+      !isDestructiveToolConfirmed
+    ) {
+      throw new WorkflowVersionStepException(
+        `Tool ${toolName} may change data and the test was not confirmed`,
+        WorkflowVersionStepExceptionCode.INVALID_REQUEST,
+        {
+          userFriendlyMessage: msg`This tool may change data. Confirm the test before running it.`,
+        },
+      );
+    }
+
+    const callResult = await this.mcpToolCallService.callTool({
+      mcpServer: lookup.mcpServer,
+      tool: lookup.tool,
+      toolArguments: toolArguments ?? {},
+      userWorkspaceId,
+    });
+
+    switch (callResult.status) {
+      case 'invalid_arguments':
+        throw new WorkflowVersionStepException(
+          callResult.message,
+          WorkflowVersionStepExceptionCode.INVALID_REQUEST,
+        );
+      case 'failed':
+        return { success: false, error: callResult.error };
+      case 'succeeded':
+        return { success: true, result: callResult.result };
+    }
+  }
+}

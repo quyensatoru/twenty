@@ -1,42 +1,31 @@
-import { agentResponseSchemaToOutputSchema } from '@/ai/utils/agentResponseSchemaToOutputSchema';
+import { agentResponseSchemaToOutputSchema } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/utils/agentResponseSchemaToOutputSchema';
 import { TabListRoot } from '@/ui/layout/tab-list/components/TabListRoot';
 import { WorkflowStepTabPanel } from '@/workflow/workflow-steps/components/WorkflowStepTabPanel';
 import { TabList } from '@/ui/layout/tab-list/components/TabList';
 import { activeTabIdComponentState } from '@/ui/layout/tab-list/states/activeTabIdComponentState';
 import { type SingleTabProps } from '@/ui/layout/tab-list/types/SingleTabProps';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
-import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 import { type WorkflowAiAgentAction } from '@/workflow/types/Workflow';
 import { WorkflowStepBody } from '@/workflow/workflow-steps/components/WorkflowStepBody';
-import { WorkflowStepCmdEnterButton } from '@/workflow/workflow-steps/components/WorkflowStepCmdEnterButton';
 import { WorkflowStepFooter } from '@/workflow/workflow-steps/components/WorkflowStepFooter';
-import { WorkflowAiAgentPermissionsTab } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/components/WorkflowAiAgentPermissionsTab';
+import { WorkflowAiAgentAgentStepPromptTab } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/components/WorkflowAiAgentAgentStepPromptTab';
+import { WorkflowAiAgentGenerateStepPromptTab } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/components/WorkflowAiAgentGenerateStepPromptTab';
+import { AiPermissionsPanel } from '@/ai/permissions/components/AiPermissionsPanel';
 import { WORKFLOW_AI_AGENT_TAB_LIST_COMPONENT_ID } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/constants/WorkflowAiAgentTabListComponentId';
 import { WORKFLOW_AI_AGENT_TABS } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/constants/WorkflowAiAgentTabs';
-import { useResetWorkflowAiAgentPermissionsStateOnSidePanelClose } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/hooks/useResetWorkflowAiAgentPermissionsStateOnSidePanelClose';
-import { workflowAiAgentActionAgentState } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/states/workflowAiAgentActionAgentState';
-import { workflowAiAgentPermissionsIsAddingPermissionState } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/states/workflowAiAgentPermissionsIsAddingPermissionState';
+import { type WorkflowAiAgentStepInput } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/types/WorkflowAiAgentStepInput';
+import { normalizeWorkflowAiAgentStepInputScope } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/utils/normalizeWorkflowAiAgentStepInputScope';
 import { useQuery } from '@apollo/client/react';
 import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
-import { type AgentResponseSchema } from 'twenty-shared/ai';
-import { SettingsPath } from 'twenty-shared/types';
+import { useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { type WorkflowConversation } from 'twenty-shared/workflow';
-import { IconLock, IconSparkles } from 'twenty-ui/icon';
+import { isWorkflowAiAgentGenerateStep } from 'twenty-shared/workflow';
+import { IconAlertTriangle, IconLock, IconSparkles } from 'twenty-ui/icon';
 import { themeCssVariables } from 'twenty-ui/theme';
 import { useDebouncedCallback } from 'use-debounce';
-import {
-  FindOneAgentDocument,
-  GetRoleDocument,
-} from '~/generated-metadata/graphql';
-import { useNavigateSettings } from '~/hooks/useNavigateSettings';
+import { FindOneAgentDocument } from '~/generated-metadata/graphql';
 import { SidePanelSkeletonLoader } from '~/loading/components/SidePanelSkeletonLoader';
-import { WorkflowAiAgentPromptTab } from './WorkflowAiAgentPromptTab';
-
-export type WorkflowAiAgentTabId =
-  (typeof WORKFLOW_AI_AGENT_TABS)[keyof typeof WORKFLOW_AI_AGENT_TABS];
 
 type WorkflowEditActionAiAgentProps = {
   action: WorkflowAiAgentAction;
@@ -53,48 +42,43 @@ const StyledTabListContainer = styled.div`
   padding-left: ${themeCssVariables.spacing[2]};
 `;
 
+const StyledMissingAgentState = styled.div`
+  align-items: center;
+  color: ${themeCssVariables.font.color.tertiary};
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  font-size: ${themeCssVariables.font.size.sm};
+  gap: ${themeCssVariables.spacing[2]};
+  padding: ${themeCssVariables.spacing[8]} ${themeCssVariables.spacing[3]};
+  text-align: center;
+`;
+
 export const WorkflowEditActionAiAgent = ({
   action,
   actionOptions,
 }: WorkflowEditActionAiAgentProps) => {
   const { t } = useLingui();
   const componentInstanceId = `${WORKFLOW_AI_AGENT_TAB_LIST_COMPONENT_ID}-${action.id}`;
-  const agentId = action.settings.input.agentId;
-  const [workflowAiAgentActionAgent, setWorkflowAiAgentActionAgent] =
-    useAtomState(workflowAiAgentActionAgentState);
-  const {
-    data: agentData,
-    loading: agentLoading,
-    refetch: refetchAgent,
-  } = useQuery(FindOneAgentDocument, {
-    variables: { id: agentId || '' },
-    skip: !agentId,
-  });
+  const readonly = actionOptions.readonly ?? false;
+  const isGenerateStep = isWorkflowAiAgentGenerateStep(action.settings.input);
 
-  useEffect(() => {
-    if (agentData?.findOneAgent) {
-      setWorkflowAiAgentActionAgent(agentData.findOneAgent);
-    }
-  }, [agentData, setWorkflowAiAgentActionAgent]);
-  useResetWorkflowAiAgentPermissionsStateOnSidePanelClose();
+  const { data: agentData, loading: agentLoading } = useQuery(
+    FindOneAgentDocument,
+    {
+      variables: { id: action.settings.input.agentId ?? '' },
+      skip: isGenerateStep,
+    },
+  );
+  const agent = agentData?.findOneAgent;
 
-  const [prompt, setPrompt] = useState(action.settings.input.prompt ?? '');
-  const [humanInputInstructions, setHumanInputInstructions] = useState(
-    action.settings.input.humanInputInstructions ?? '',
+  const [input, setInput] = useState<WorkflowAiAgentStepInput>(() =>
+    normalizeWorkflowAiAgentStepInputScope(action.settings.input),
   );
-  const [recipientWorkspaceMemberId, setRecipientWorkspaceMemberId] = useState(
-    action.settings.input.workspaceMemberId,
-  );
-  const [conversation, setConversation] = useState(
-    action.settings.input.conversation,
-  );
-  const [responseSchema, setResponseSchema] = useState<
-    AgentResponseSchema | undefined
-  >(undefined);
 
-  // saves every field from the latest render, so editing one does not drop a pending edit of another
+  // saves the input of the latest render, so editing one field does not drop a pending edit of another
   const saveInput = useDebouncedCallback(() => {
-    if (actionOptions.readonly === true) {
+    if (actionOptions.readonly) {
       return;
     }
 
@@ -102,126 +86,67 @@ export const WorkflowEditActionAiAgent = ({
       ...action,
       settings: {
         ...action.settings,
-        input: {
-          ...action.settings.input,
-          prompt,
-          humanInputInstructions,
-          workspaceMemberId: recipientWorkspaceMemberId,
-          conversation,
-          ...(isDefined(responseSchema)
-            ? { responseFormat: { type: 'json', schema: responseSchema } }
-            : {}),
-        },
-        ...(isDefined(responseSchema)
-          ? { outputSchema: agentResponseSchemaToOutputSchema(responseSchema) }
+        input,
+        ...(input.responseFormat?.type === 'json'
+          ? {
+              outputSchema: agentResponseSchemaToOutputSchema(
+                input.responseFormat.schema,
+              ),
+            }
           : {}),
       },
     });
   }, 500);
 
-  const handleAgentPromptChange = (newPrompt: string) => {
-    setPrompt(newPrompt);
-    saveInput();
-  };
-
-  const handleHumanInputInstructionsChange = (newInstructions: string) => {
-    setHumanInputInstructions(newInstructions);
-    saveInput();
-  };
-
-  const handleRecipientChange = (workspaceMemberId: string | undefined) => {
-    setRecipientWorkspaceMemberId(workspaceMemberId);
-    saveInput();
-  };
-
-  const handleConversationChange = (nextConversation: WorkflowConversation) => {
-    setConversation(nextConversation);
-    saveInput();
-  };
-
-  const handleResponseSchemaChange = (
-    nextResponseSchema: AgentResponseSchema,
+  const handleInputChange = (
+    inputUpdate: Partial<WorkflowAiAgentStepInput>,
   ) => {
-    setResponseSchema(nextResponseSchema);
+    setInput((currentInput) => ({ ...currentInput, ...inputUpdate }));
     saveInput();
   };
 
+  // an agent step runs with its agent's role, edited on the agent
   const tabs: SingleTabProps[] = [
     {
       id: WORKFLOW_AI_AGENT_TABS.PROMPT,
       title: t`Prompt`,
       Icon: IconSparkles,
     },
-    {
-      id: WORKFLOW_AI_AGENT_TABS.PERMISSIONS,
-      title: t`Permissions`,
-      Icon: IconLock,
-    },
+    ...(isGenerateStep
+      ? [
+          {
+            id: WORKFLOW_AI_AGENT_TABS.PERMISSIONS,
+            title: t`Permissions`,
+            Icon: IconLock,
+          },
+        ]
+      : []),
   ];
 
   const activeTabId = useAtomComponentStateValue(
     activeTabIdComponentState,
     componentInstanceId,
   );
-  const currentTabId =
-    (activeTabId as WorkflowAiAgentTabId) ?? WORKFLOW_AI_AGENT_TABS.PROMPT;
+  const isPermissionsTabActive =
+    isGenerateStep && activeTabId === WORKFLOW_AI_AGENT_TABS.PERMISSIONS;
 
-  const navigateSettings = useNavigateSettings();
-  const agentRoleId = workflowAiAgentActionAgent?.roleId;
-  const { data: roleData } = useQuery(GetRoleDocument, {
-    variables: { id: agentRoleId ?? '' },
-    skip: !isDefined(agentRoleId),
-  });
+  if (!isGenerateStep && !agentLoading && !isDefined(agent)) {
+    return (
+      <>
+        <StyledMissingAgentState>
+          <IconAlertTriangle size={20} />
+          <div>{t`The agent this step runs could not be loaded. It may have been deleted.`}</div>
+        </StyledMissingAgentState>
+        {!readonly && <WorkflowStepFooter stepId={action.id} />}
+      </>
+    );
+  }
 
-  const [
-    workflowAiAgentPermissionsIsAddingPermission,
-    setWorkflowAiAgentPermissionsIsAddingPermission,
-  ] = useAtomState(workflowAiAgentPermissionsIsAddingPermissionState);
+  if (!isGenerateStep && !isDefined(agent)) {
+    return <SidePanelSkeletonLoader />;
+  }
 
-  const role = roleData?.getRole;
-
-  const isCurrentAgentLoaded =
-    isDefined(workflowAiAgentActionAgent) &&
-    workflowAiAgentActionAgent.id === agentId;
-
-  const handleViewRole = () => {
-    if (isDefined(role?.id)) {
-      navigateSettings(SettingsPath.RoleDetail, { roleId: role.id });
-    }
-  };
-
-  const getFooterActions = () => {
-    if (currentTabId !== WORKFLOW_AI_AGENT_TABS.PERMISSIONS) {
-      return [];
-    }
-
-    if (workflowAiAgentPermissionsIsAddingPermission) {
-      return [
-        <WorkflowStepCmdEnterButton
-          key="view-role"
-          title={t`View role`}
-          onClick={handleViewRole}
-          disabled={!isDefined(role?.id)}
-        />,
-      ];
-    }
-
-    if (isDefined(actionOptions.readonly)) {
-      return [];
-    }
-
-    return [
-      <WorkflowStepCmdEnterButton
-        key="add-permission"
-        title={t`Add permission`}
-        onClick={() => setWorkflowAiAgentPermissionsIsAddingPermission(true)}
-      />,
-    ];
-  };
-
-  return agentLoading || !isCurrentAgentLoaded ? (
-    <SidePanelSkeletonLoader />
-  ) : (
+  return (
     <TabListRoot componentInstanceId={componentInstanceId}>
       <StyledTabListContainer>
         <TabList
@@ -231,42 +156,47 @@ export const WorkflowEditActionAiAgent = ({
           behaveAsLinks={false}
         />
       </StyledTabListContainer>
-      <WorkflowStepTabPanel value={currentTabId}>
-        {currentTabId === WORKFLOW_AI_AGENT_TABS.PERMISSIONS ? (
-          <WorkflowStepBody paddingBlock="0" paddingInline="0">
-            <WorkflowAiAgentPermissionsTab
-              stepId={action.id}
-              readonly={actionOptions.readonly === true}
-              isAgentLoading={agentLoading}
-              refetchAgent={refetchAgent}
+      <WorkflowStepTabPanel
+        value={
+          isPermissionsTabActive
+            ? WORKFLOW_AI_AGENT_TABS.PERMISSIONS
+            : WORKFLOW_AI_AGENT_TABS.PROMPT
+        }
+      >
+        {isPermissionsTabActive ? (
+          <WorkflowStepBody
+            paddingBlock="0"
+            paddingInline="0"
+            overflow="hidden"
+          >
+            <AiPermissionsPanel
+              grants={input.scope ?? {}}
+              onChange={(scope) => handleInputChange({ scope })}
+              isReadOnly={readonly}
             />
           </WorkflowStepBody>
         ) : (
           <WorkflowStepBody>
-            <WorkflowAiAgentPromptTab
-              action={action}
-              prompt={prompt}
-              readonly={actionOptions.readonly === true}
-              onPromptChange={handleAgentPromptChange}
-              humanInputInstructions={humanInputInstructions}
-              onHumanInputInstructionsChange={
-                handleHumanInputInstructionsChange
-              }
-              recipientWorkspaceMemberId={recipientWorkspaceMemberId}
-              onRecipientChange={handleRecipientChange}
-              conversation={conversation}
-              onConversationChange={handleConversationChange}
-              onResponseSchemaChange={handleResponseSchemaChange}
-            />
+            {isDefined(agent) ? (
+              <WorkflowAiAgentAgentStepPromptTab
+                agent={agent}
+                stepId={action.id}
+                input={input}
+                readonly={readonly}
+                onInputChange={handleInputChange}
+              />
+            ) : (
+              <WorkflowAiAgentGenerateStepPromptTab
+                stepId={action.id}
+                input={input}
+                readonly={readonly}
+                onInputChange={handleInputChange}
+              />
+            )}
           </WorkflowStepBody>
         )}
       </WorkflowStepTabPanel>
-      {!actionOptions.readonly && (
-        <WorkflowStepFooter
-          additionalActions={getFooterActions()}
-          stepId={action.id}
-        />
-      )}
+      {!readonly && <WorkflowStepFooter stepId={action.id} />}
     </TabListRoot>
   );
 };

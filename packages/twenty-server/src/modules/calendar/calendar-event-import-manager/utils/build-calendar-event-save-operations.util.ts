@@ -23,6 +23,7 @@ export const buildCalendarEventSaveOperations = ({
   calendarEventIdToLinkByEventExternalId,
   otherChannelIdsByCalendarEventId,
   otherCalendarChannels,
+  associationSource,
 }: {
   fetchedCalendarEvents: FetchedCalendarEvent[];
   existingAssociations: CalendarChannelEventAssociationWorkspaceEntity[];
@@ -32,6 +33,12 @@ export const buildCalendarEventSaveOperations = ({
   calendarEventIdToLinkByEventExternalId: Map<string, string>;
   otherChannelIdsByCalendarEventId: Map<string, string[]>;
   otherCalendarChannels: CalendarEventSharingChannel[];
+  associationSource: Partial<
+    Pick<
+      CalendarChannelEventAssociationWorkspaceEntity,
+      'accountOwnerId' | 'handle'
+    >
+  >;
 }): CalendarEventSavePlan => {
   const existingAssociationByEventExternalId = new Map(
     existingAssociations.map((association) => [
@@ -63,6 +70,7 @@ export const buildCalendarEventSaveOperations = ({
     string,
     CalendarEventChannelRole
   >();
+  const calendarEventIdsOrganizedByChannel = new Set<string>();
   const participantsOfNewEvents: FetchedParticipantWithCalendarEventId[] = [];
   const participantsOfExistingEvents: FetchedParticipantWithCalendarEventId[] =
     [];
@@ -101,8 +109,16 @@ export const buildCalendarEventSaveOperations = ({
       existingAssociation?.calendarEventId ??
       calendarEventIdToLinkByEventExternalId.get(eventExternalId);
 
+    const isOrganizedByChannel = channelHandles.includes(
+      fetchedCalendarEvent.organizerHandle,
+    );
+
     if (!isDefined(calendarEventId)) {
       const newCalendarEventId = uuid();
+
+      if (isOrganizedByChannel) {
+        calendarEventIdsOrganizedByChannel.add(newCalendarEventId);
+      }
 
       channelRoleByCalendarEventId.set(newCalendarEventId, 'ONLY_CHANNEL');
       saveOperations.calendarEventsToInsert.push({
@@ -114,6 +130,7 @@ export const buildCalendarEventSaveOperations = ({
         eventExternalId,
         calendarChannelId,
         recurringEventExternalId,
+        ...associationSource,
       });
       participantsOfNewEvents.push(
         ...participants.map((participant) => ({
@@ -136,6 +153,10 @@ export const buildCalendarEventSaveOperations = ({
     });
 
     channelRoleByCalendarEventId.set(calendarEventId, channelRole);
+
+    if (isOrganizedByChannel) {
+      calendarEventIdsOrganizedByChannel.add(calendarEventId);
+    }
 
     switch (channelRole) {
       case 'ONLY_CHANNEL':
@@ -186,6 +207,7 @@ export const buildCalendarEventSaveOperations = ({
       eventExternalId,
       calendarChannelId,
       recurringEventExternalId,
+      ...associationSource,
     });
     participantsOfLinkedEvents.push(...eventParticipants);
   }
@@ -194,6 +216,7 @@ export const buildCalendarEventSaveOperations = ({
     saveOperations,
     existingCalendarEventIds,
     channelRoleByCalendarEventId,
+    calendarEventIdsOrganizedByChannel,
     participantsOfNewEvents,
     participantsOfExistingEvents,
     participantsOfLinkedEvents,

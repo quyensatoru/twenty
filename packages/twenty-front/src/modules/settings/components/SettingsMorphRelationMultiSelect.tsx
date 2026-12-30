@@ -1,6 +1,6 @@
 import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
 import { styled } from '@linaria/react';
-import { plural, t } from '@lingui/core/macro';
+import { plural } from '@lingui/core/macro';
 import { useRef, useState } from 'react';
 
 import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
@@ -19,6 +19,7 @@ import { isDefined } from 'twenty-shared/utils';
 import { Dropdown } from 'twenty-ui/components/navigation';
 import { IconBox } from 'twenty-ui/icon';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 type SettingsMorphRelationMultiSelectProps = {
   className?: string;
@@ -30,7 +31,7 @@ type SettingsMorphRelationMultiSelectProps = {
   fullWidth?: boolean;
   label?: string;
   description?: string;
-  onChange?: (value: string[]) => void;
+  onChange: (value: string[]) => void;
   onBlur?: () => void;
   selectedObjectMetadataIds: string[];
   withSearchInput?: boolean;
@@ -82,6 +83,7 @@ export const SettingsMorphRelationMultiSelect = ({
   hasRightElement,
   error,
 }: SettingsMorphRelationMultiSelectProps) => {
+  const { t } = useLingui();
   const dropdownContentRef = useRef<HTMLDivElement>(null);
 
   const [searchInputValue, setSearchInputValue] = useState('');
@@ -89,9 +91,6 @@ export const SettingsMorphRelationMultiSelect = ({
   const { getSelectIconPropsFromObjectMetadataItem } =
     useObjectMetadataSelectHelpers();
   const { activeObjectMetadataItems } = useFilteredObjectMetadataItems();
-
-  const [localSelectedObjectMetadataIds, setLocalSelectedObjectMetadataIds] =
-    useState<string[]>(selectedObjectMetadataIds);
 
   const options = activeObjectMetadataItems
     .filter(isObjectMetadataEligibleAsRelationTarget)
@@ -106,7 +105,7 @@ export const SettingsMorphRelationMultiSelect = ({
     }));
 
   const selectedOptions = options.filter((option) =>
-    localSelectedObjectMetadataIds.includes(option.objectMetadataId),
+    selectedObjectMetadataIds.includes(option.objectMetadataId),
   );
 
   const matchingOptions = isNonEmptyString(searchInputValue)
@@ -216,12 +215,9 @@ export const SettingsMorphRelationMultiSelect = ({
               <Dropdown.SelectionGroup
                 aria-label={isNonEmptyString(label) ? label : t`Objects`}
                 multiple
-                value={localSelectedObjectMetadataIds}
+                value={selectedObjectMetadataIds}
                 onValueChange={(nextSelectedObjectMetadataIds) => {
-                  setLocalSelectedObjectMetadataIds(
-                    nextSelectedObjectMetadataIds,
-                  );
-                  onChange?.(nextSelectedObjectMetadataIds);
+                  onChange(nextSelectedObjectMetadataIds);
                   onBlur?.();
                 }}
               >

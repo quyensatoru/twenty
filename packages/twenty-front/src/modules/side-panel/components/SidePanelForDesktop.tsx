@@ -1,11 +1,11 @@
 import { isResizablePanelDraggingState } from '@/ui/layout/resizable-panel/states/isResizablePanelDraggingState';
-import { SidePanelAskAiHandoffEffect } from '@/side-panel/components/SidePanelAskAiHandoffEffect';
 import { SidePanelRouter } from '@/side-panel/components/SidePanelRouter';
 import { SidePanelWidthEffect } from '@/side-panel/components/SidePanelWidthEffect';
 import { SIDE_PANEL_CLICK_OUTSIDE_ID } from '@/side-panel/constants/SidePanelClickOutsideId';
 import { SIDE_PANEL_CONSTRAINTS } from '@/side-panel/constants/SidePanelConstraints';
 import { useSidePanelCloseAnimationCompleteCleanup } from '@/side-panel/hooks/useSidePanelCloseAnimationCompleteCleanup';
 import { useSidePanelMenu } from '@/side-panel/hooks/useSidePanelMenu';
+import { sidePanelSlideOffsetState } from '@/side-panel/states/sidePanelSlideOffsetState';
 import { isSidePanelClosingState } from '@/side-panel/states/isSidePanelClosingState';
 import { isSidePanelOpenedState } from '@/side-panel/states/isSidePanelOpenedState';
 import {
@@ -24,12 +24,16 @@ import { styled } from '@linaria/react';
 import { useReducedMotion } from 'framer-motion';
 import { useStore } from 'jotai';
 import { type AnimationEvent, useCallback, useState } from 'react';
+import { isSidePanelShrinkingFromFullWidthState } from '@/side-panel/states/isSidePanelShrinkingFromFullWidthState';
 import { themeCssVariables } from 'twenty-ui/theme';
 
 const StyledSidePanelWrapper = styled.div<{
   isOpen: boolean;
   isResizing: boolean;
+  slideOffset: number;
 }>`
+  --side-panel-slide-offset: ${({ slideOffset }) => slideOffset}px;
+
   flex-shrink: 0;
   min-width: 0;
   overflow: hidden;
@@ -43,6 +47,33 @@ const StyledSidePanelWrapper = styled.div<{
     from {
       width: 100%;
     }
+  }
+
+  @keyframes sidePanelSlideIn {
+    from {
+      inset-inline-start: calc(-1 * var(--side-panel-slide-offset));
+    }
+  }
+
+  @keyframes sidePanelSlideOut {
+    to {
+      inset-inline-start: calc(-1 * var(--side-panel-slide-offset));
+    }
+  }
+
+  &[data-slide] {
+    inset-inline-start: 0;
+    position: relative;
+  }
+
+  &[data-slide='in'] {
+    animation: sidePanelSlideIn
+      calc(${themeCssVariables.animation.duration.normal} * 1s);
+  }
+
+  &[data-slide='out'] {
+    animation: sidePanelSlideOut
+      calc(${themeCssVariables.animation.duration.normal} * 1s);
   }
 
   &[data-shrink-from-full-width='true'] {
@@ -91,20 +122,20 @@ export const SidePanelForDesktop = () => {
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
   const [shouldRenderContent, setShouldRenderContent] =
     useState(isSidePanelOpened);
-  const [isShrinkingFromFullWidth, setIsShrinkingFromFullWidth] =
-    useState(false);
-
-  const handleContinueChatFromFullWidth = useCallback(() => {
-    if (shouldReduceMotion === true) {
-      return;
-    }
-
-    setIsShrinkingFromFullWidth(true);
-  }, [shouldReduceMotion]);
+  const [
+    isSidePanelShrinkingFromFullWidth,
+    setIsSidePanelShrinkingFromFullWidth,
+  ] = useAtomState(isSidePanelShrinkingFromFullWidthState);
+  const isShrinkingFromFullWidth =
+    isSidePanelShrinkingFromFullWidth && shouldReduceMotion !== true;
 
   const setIsResizablePanelDragging = useSetAtomState(
     isResizablePanelDraggingState,
   );
+
+  const sidePanelSlideOffset = useAtomStateValue(sidePanelSlideOffsetState);
+  const slideDirection = isSidePanelOpened ? 'in' : 'out';
+  const slide = sidePanelSlideOffset > 0 ? slideDirection : undefined;
 
   const shouldShowContent = isSidePanelOpened || shouldRenderContent;
 
@@ -129,7 +160,7 @@ export const SidePanelForDesktop = () => {
       return;
     }
 
-    setIsShrinkingFromFullWidth(false);
+    setIsSidePanelShrinkingFromFullWidth(false);
     handleTransitionEnd();
   };
 
@@ -179,9 +210,6 @@ export const SidePanelForDesktop = () => {
   return (
     <>
       <SidePanelWidthEffect />
-      <SidePanelAskAiHandoffEffect
-        onContinueChatFromFullWidth={handleContinueChatFromFullWidth}
-      />
       {isSidePanelOpened && (
         <ResizeHandle
           edge="left"
@@ -205,6 +233,8 @@ export const SidePanelForDesktop = () => {
         onTransitionEnd={handleTransitionEnd}
         onAnimationEnd={handleAnimationEnd}
         data-shrink-from-full-width={isShrinkingFromFullWidth}
+        data-slide={slide}
+        slideOffset={sidePanelSlideOffset}
         data-side-panel=""
         data-click-outside-id={SIDE_PANEL_CLICK_OUTSIDE_ID}
       >

@@ -26,6 +26,7 @@ const SHARED_FILTER_NAME_BY_FIELD_TYPE: Partial<
   [FieldMetadataType.ARRAY]: 'ArrayFilter',
   [FieldMetadataType.CURRENCY]: 'CurrencyFilter',
   [FieldMetadataType.FULL_NAME]: 'FullNameFilter',
+  [FieldMetadataType.AVATAR]: 'AvatarFilter',
   [FieldMetadataType.ADDRESS]: 'AddressFilter',
   [FieldMetadataType.EMAILS]: 'EmailsFilter',
   [FieldMetadataType.PHONES]: 'PhonesFilter',
@@ -68,7 +69,7 @@ const buildOptionsFilter = ({
           items: option,
         },
         is: nullCheck,
-        isEmptyArray: { description: 'Is empty array', type: 'boolean' },
+        isEmptyArray: { type: 'boolean' },
       },
     };
   }
@@ -76,11 +77,9 @@ const buildOptionsFilter = ({
   return {
     type: 'object',
     properties: {
-      eq: { description: 'Equals', ...option },
-      ...(field.type === FieldMetadataType.SELECT && {
-        neq: { description: 'Not equals', ...option },
-      }),
-      in: { description: 'In array of values', type: 'array', items: option },
+      eq: option,
+      ...(field.type === FieldMetadataType.SELECT && { neq: option }),
+      in: { type: 'array', items: option },
       is: nullCheck,
     },
   };

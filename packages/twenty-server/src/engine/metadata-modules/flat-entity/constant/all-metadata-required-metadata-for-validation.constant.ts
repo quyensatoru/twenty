@@ -30,6 +30,7 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
   viewField: {
     view: true,
     fieldMetadata: true,
+    fieldMetadataOption: true,
     objectMetadata: true,
     viewFieldGroup: true,
   },
@@ -40,10 +41,13 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
     objectMetadata: true,
     fieldMetadata: true,
   },
-  logicFunction: {},
+  logicFunction: {
+    permissionFlag: true,
+  },
   viewFilter: {
     view: true,
     fieldMetadata: true,
+    fieldMetadataOption: true,
     viewFilterGroup: true,
   },
   viewGroup: {
@@ -57,10 +61,14 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
     fieldMetadata: true,
     view: true,
   },
-  role: {},
+  role: {
+    roleTarget: true,
+  },
   roleTarget: {
     role: true,
     agent: true,
+    webhook: true,
+    workflow: true,
   },
   agent: {
     role: true,
@@ -76,32 +84,60 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
     view: true,
     pageLayout: true,
     agentChatChannel: true,
+    workflow: true,
+    agent: true,
   },
   rolePermissionFlag: {
     permissionFlag: true,
     role: true,
+    roleTarget: true,
+    workflow: true,
+    agentChatChannel: true,
+  },
+  roleApplication: {
+    role: true,
+    roleTarget: true,
   },
   permissionFlag: {
     rolePermissionFlag: true,
   },
   objectPermission: {
     role: true,
+    roleTarget: true,
     objectMetadata: true,
   },
   fieldPermission: {
     role: true,
     objectMetadata: true,
     fieldMetadata: true,
+    rowLevelPermissionPredicateGroup: true,
+    rowLevelPermissionRule: true,
   },
   pageLayout: {
     objectMetadata: true,
     pageLayoutTab: true,
+    pageLayoutFilter: true,
   },
   pageLayoutTab: {
     pageLayout: true,
+    fieldMetadata: true,
+  },
+  pageLayoutFilterBinding: {
+    pageLayoutFilter: true,
+    pageLayoutTab: true,
+    pageLayoutWidget: true,
+    fieldMetadata: true,
+  },
+  pageLayoutFilter: {
+    pageLayout: true,
+    fieldMetadata: true,
+    fieldMetadataOption: true,
+    objectMetadata: true,
   },
   pageLayoutWidget: {
+    view: true,
     objectMetadata: true,
+    pageLayout: true,
     pageLayoutTab: true,
     frontComponent: true,
     fieldMetadata: true,
@@ -112,8 +148,14 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
     objectMetadata: true,
     role: true,
     rowLevelPermissionPredicateGroup: true,
+    rowLevelPermissionRule: true,
   },
   rowLevelPermissionPredicateGroup: {
+    role: true,
+    objectMetadata: true,
+    rowLevelPermissionRule: true,
+  },
+  rowLevelPermissionRule: {
     role: true,
     objectMetadata: true,
   },
@@ -130,6 +172,17 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
     connectionProvider: true,
     logicFunction: true,
   },
+  eventMetadata: {
+    objectMetadata: true,
+  },
+  trigger: {
+    logicFunction: true,
+    agent: true,
+    workflow: true,
+    objectMetadata: true,
+    fieldMetadata: true,
+    eventMetadata: true,
+  },
   searchFieldMetadata: {
     objectMetadata: true,
     fieldMetadata: true,
@@ -142,12 +195,21 @@ export const ALL_METADATA_REQUIRED_METADATA_FOR_VALIDATION = {
   settingsMenuItem: {
     frontComponent: true,
   },
+  fieldMetadataOption: {
+    fieldMetadata: true,
+  },
+  relatedRecordPath: {
+    objectMetadata: true,
+    fieldMetadata: true,
+  },
   validationRule: {
     objectMetadata: true,
     fieldMetadata: true,
   },
   workflow: {},
-  workflowVersion: {},
+  workflowVersion: {
+    workflow: true,
+  },
   agentChatChannel: {},
   agentChatChannelRole: {
     agentChatChannel: true,

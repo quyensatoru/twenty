@@ -3,14 +3,16 @@ import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsF
 import { SettingsOptionCardContentSwitch } from '@/settings/components/SettingsOptions/SettingsOptionCardContentSwitch';
 import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 
+import { isErrorLike } from '@apollo/client/errors';
 import { useMutation } from '@apollo/client/react';
-import { t } from '@lingui/core/macro';
 import { useToast } from 'twenty-ui/components/feedback';
 import { IconLifebuoy } from 'twenty-ui/icon';
 import { UpdateWorkspaceDocument } from '~/generated-metadata/graphql';
 import { doNotTranslate } from 'twenty-shared/i18n';
+import { useLingui } from '@lingui/react/macro';
 
 export const TwoFactorAuthenticationSwitch = () => {
+  const { t } = useLingui();
   const { enqueueToast } = useToast();
   const [currentWorkspace, setCurrentWorkspace] = useAtomState(
     currentWorkspaceState,
@@ -38,7 +40,7 @@ export const TwoFactorAuthenticationSwitch = () => {
           },
         },
       });
-    } catch (err: any) {
+    } catch (err) {
       setCurrentWorkspace({
         ...currentWorkspace,
         isTwoFactorAuthenticationEnforced: !newEnforceValue,
@@ -46,7 +48,7 @@ export const TwoFactorAuthenticationSwitch = () => {
       enqueueToast(
         getToastOptionsFromError({
           error: err,
-          children: err?.message,
+          children: isErrorLike(err) ? err.message : undefined,
         }),
       );
     }

@@ -7,9 +7,10 @@ import { isDefined } from 'twenty-shared/utils';
 import { CoreRecordReferenceFieldsContext } from '@/object-record/record-field/ui/contexts/CoreRecordReferenceFieldsContext';
 import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
 import { getFieldValueSourceDefinition } from '@/object-record/record-field/ui/utils/getFieldValueSourceDefinition';
+import { hasCoreRecordReferenceEmptyDisplay } from '@/object-record/record-field/ui/utils/hasCoreRecordReferenceEmptyDisplay';
 
 export const useIsFieldEmpty = () => {
-  const { recordId, fieldDefinition, overridenIsFieldEmpty } =
+  const { recordId, fieldDefinition, overriddenIsFieldEmpty } =
     useContext(FieldContext);
 
   const coreRecordReferenceFields = useContext(
@@ -27,8 +28,17 @@ export const useIsFieldEmpty = () => {
     fieldValueSourceDefinition,
   );
 
-  if (isDefined(overridenIsFieldEmpty)) {
-    return overridenIsFieldEmpty;
+  if (isDefined(overriddenIsFieldEmpty)) {
+    return overriddenIsFieldEmpty;
+  }
+
+  if (
+    hasCoreRecordReferenceEmptyDisplay({
+      fieldDefinition,
+      coreRecordReferenceFields,
+    })
+  ) {
+    return false;
   }
 
   return isFieldValueEmpty({

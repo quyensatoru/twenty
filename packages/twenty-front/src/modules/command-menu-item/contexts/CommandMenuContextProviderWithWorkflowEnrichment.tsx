@@ -1,6 +1,4 @@
-import { isThirdPartyApplication } from '@/applications/utils/isThirdPartyApplication';
-import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
-import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { isWorkflowLayoutManual } from '@/workflow/workflow-diagram/utils/isWorkflowLayoutManual';
 import { type CommandMenuContextApi } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
@@ -26,23 +24,8 @@ export const CommandMenuContextProviderWithWorkflowEnrichment = ({
   selectedWorkflowRecordIds,
   isInPreviewMode,
 }: CommandMenuContextProviderWithWorkflowEnrichmentProps) => {
-  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
   const coreWorkflowsWithCurrentVersions = useCoreWorkflowsWithCurrentVersions(
     selectedWorkflowRecordIds,
-  );
-
-  const applicationManagedWorkflowIds = new Set(
-    coreWorkflowsWithCurrentVersions
-      .filter((workflow) =>
-        isThirdPartyApplication({
-          application: currentWorkspace?.installedApplications.find(
-            (installedApplication) =>
-              installedApplication.id === workflow.applicationId,
-          ),
-          currentWorkspace,
-        }),
-      )
-      .map((workflow) => workflow.id),
   );
 
   const enrichedSelectedRecords = commandMenuContextApi.selectedRecords.map(
@@ -57,19 +40,23 @@ export const CommandMenuContextProviderWithWorkflowEnrichment = ({
 
       return {
         ...record,
-        currentVersion: workflowWithCurrentVersion.currentVersion,
+        currentVersion: {
+          ...workflowWithCurrentVersion.currentVersion,
+          hasManualLayout: isWorkflowLayoutManual(
+            workflowWithCurrentVersion.currentVersion,
+          ),
+        },
         versions: workflowWithCurrentVersion.versions,
         statuses: workflowWithCurrentVersion.statuses,
         lastPublishedVersionId:
           workflowWithCurrentVersion.lastPublishedVersionId,
-        ...(applicationManagedWorkflowIds.has(record.id) && {
-          recordPermissions: {
-            ...record.recordPermissions,
-            canUpdate: false,
-            canSoftDelete: false,
-            canDelete: false,
-          },
-        }),
+        recordPermissions: {
+          ...record.recordPermissions,
+          canUpdate: workflowWithCurrentVersion.canUpdate,
+          canSoftDelete: workflowWithCurrentVersion.canDelete,
+          canDelete: workflowWithCurrentVersion.canDelete,
+          canRun: workflowWithCurrentVersion.canRun,
+        },
       };
     },
   );

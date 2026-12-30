@@ -1,16 +1,15 @@
 import { useIsNavigationDrawerContentExpanded } from '@/ui/navigation/navigation-drawer/hooks/useIsNavigationDrawerContentExpanded';
 import { useIsMobile } from 'twenty-ui/utilities';
 import { styled } from '@linaria/react';
-import { motion } from 'framer-motion';
 import React from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { IconChevronRight } from 'twenty-ui/icon';
+import { ExpansionChevron } from 'twenty-ui/icon';
 import { Text } from 'twenty-ui/primitives/typography';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
 const StyledDisplayLabel = styled(Text)`
   .section-title-container:hover & {
-    color: ${themeCssVariables.font.color.tertiary};
+    color: ${themeCssVariables.font.color.secondary};
   }
 `;
 
@@ -49,8 +48,6 @@ const StyledChevron = styled.div`
   }
 `;
 
-const MotionIconChevronRight = motion.create(IconChevronRight);
-
 type StyledRightIconProps = {
   isMobile: boolean;
   $alwaysVisible: boolean;
@@ -61,7 +58,8 @@ const StyledRightIcon = styled.div<StyledRightIconProps>`
   opacity: ${({ isMobile, $alwaysVisible }) =>
     isMobile || $alwaysVisible ? 1 : 0};
 
-  .section-title-container:hover & {
+  .section-title-container:hover &,
+  &:has(:focus-visible) {
     opacity: 1;
   }
 `;
@@ -69,6 +67,7 @@ const StyledRightIcon = styled.div<StyledRightIconProps>`
 type NavigationDrawerSectionTitleProps = {
   onClick?: () => void;
   label: string;
+  labelAccessory?: React.ReactNode;
   rightIcon?: React.ReactNode;
   alwaysShowRightIcon?: boolean;
   isOpen?: boolean;
@@ -77,6 +76,7 @@ type NavigationDrawerSectionTitleProps = {
 export const NavigationDrawerSectionTitle = ({
   onClick,
   label,
+  labelAccessory,
   rightIcon,
   alwaysShowRightIcon = false,
   isOpen,
@@ -94,15 +94,15 @@ export const NavigationDrawerSectionTitle = ({
   return (
     <StyledTitle className="section-title-container">
       <StyledLabelContainer onClick={handleTitleClick}>
-        <StyledDisplayLabel size="xs" weight="semibold" color="light">
+        <StyledDisplayLabel size="xs" weight="semibold" color="tertiary">
           {label}
         </StyledDisplayLabel>
+        {labelAccessory}
         {isOpen !== undefined && (
           <StyledChevron>
-            <MotionIconChevronRight
-              initial={false}
-              animate={{ rotate: isOpen ? 90 : 0 }}
-              transition={{ duration: theme.animation.duration.normal }}
+            <ExpansionChevron
+              isExpanded={isOpen}
+              variant="disclosure"
               size="12px"
               stroke={theme.icon.stroke.lg}
               color={themeCssVariables.font.color.tertiary}

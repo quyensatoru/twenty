@@ -1105,6 +1105,230 @@
     ]
   },
   {
+    "name": "ChipLink",
+    "entryPoint": "twenty-ui/components/data-display",
+    "slug": "components/data-display/chip-link",
+    "props": [
+      {
+        "name": "children",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Visible label, also the accessible name. An empty or missing label renders nothing."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "CSS class applied to the link root."
+      },
+      {
+        "name": "color",
+        "type": "\"primary\" | \"secondary\"",
+        "required": false,
+        "defaultValue": "primary",
+        "description": "Chip text color."
+      },
+      {
+        "name": "dir",
+        "type": "string",
+        "required": false,
+        "defaultValue": "auto",
+        "description": "Direction of the chip and its label. Use ltr for phone numbers and other values that must not be mirrored."
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "required": true,
+        "defaultValue": null,
+        "description": "Link destination. Values without a scheme get https; unsafe protocols render the chip without an href."
+      },
+      {
+        "name": "onClick",
+        "type": "MouseEventHandler<HTMLAnchorElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called on click after propagation stops, so surrounding rows and cells do not also react. Call preventDefault to handle the destination yourself."
+      },
+      {
+        "name": "rel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "noopener noreferrer",
+        "description": "Link relationship."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replaces the link root element, for example with a router link."
+      },
+      {
+        "name": "startElement",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Content before the label, such as an icon."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the link root."
+      },
+      {
+        "name": "target",
+        "type": "HTMLAttributeAnchorTarget",
+        "required": false,
+        "defaultValue": "_blank",
+        "description": "Browsing context for the link."
+      }
+    ]
+  },
+  {
+    "name": "TextLink",
+    "entryPoint": "twenty-ui/components/data-display",
+    "slug": "components/data-display/text-link",
+    "props": [
+      {
+        "name": "children",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Link content, also the accessible name."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "CSS class applied to the link root."
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "required": true,
+        "defaultValue": null,
+        "description": "Link destination. Values without a scheme get https; unsafe protocols render the text without an href."
+      },
+      {
+        "name": "rel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "noopener noreferrer",
+        "description": "Link relationship."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replaces the link root element, for example with a router link."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the link root."
+      },
+      {
+        "name": "target",
+        "type": "HTMLAttributeAnchorTarget",
+        "required": false,
+        "defaultValue": "_blank",
+        "description": "Browsing context for the link."
+      }
+    ]
+  },
+  {
+    "name": "AutoLinkText",
+    "entryPoint": "twenty-ui/components/data-display",
+    "slug": "components/data-display/auto-link-text",
+    "props": [
+      {
+        "name": "children",
+        "type": "string",
+        "required": true,
+        "defaultValue": null,
+        "description": "Plain text. http and https URLs become links that open in a new tab; empty text renders nothing."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "CSS class applied to the text root."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replaces the span root element while preserving its contents."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the text root."
+      }
+    ]
+  },
+  {
+    "name": "BooleanValue",
+    "entryPoint": "twenty-ui/components/data-display",
+    "slug": "components/data-display/boolean-value",
+    "props": [
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "CSS class applied to the root."
+      },
+      {
+        "name": "falseLabel",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": "False",
+        "description": "Label shown next to the cross icon. Pass a translated string."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replaces the root element while preserving its contents."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the root."
+      },
+      {
+        "name": "trueLabel",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": "True",
+        "description": "Label shown next to the check icon. Pass a translated string."
+      },
+      {
+        "name": "value",
+        "type": "boolean | null | undefined",
+        "required": true,
+        "defaultValue": null,
+        "description": "Value to display. null and undefined keep the row height but show nothing."
+      }
+    ]
+  },
+  {
     "name": "Shortcut",
     "entryPoint": "twenty-ui/primitives/typography",
     "slug": "typography/shortcut",
@@ -1236,18 +1460,18 @@
         "description": "Element or render callback composed through Base UI useRender."
       },
       {
+        "name": "size",
+        "type": "\"md\" | \"sm\"",
+        "required": false,
+        "defaultValue": "sm",
+        "description": "Circle size: sm (14px) or md (16px)."
+      },
+      {
         "name": "style",
         "type": "CSSProperties",
         "required": false,
         "defaultValue": null,
         "description": "Native styles merged with the swatch color defaults. Explicit styles win."
-      },
-      {
-        "name": "variant",
-        "type": "\"circle\" | \"default\"",
-        "required": false,
-        "defaultValue": null,
-        "description": "Generic swatch shape: `default` or `circle`. Omitting it uses the default shape."
       }
     ]
   },
@@ -1265,10 +1489,10 @@
       },
       {
         "name": "color",
-        "type": "\"accent\" | \"inherit\" | \"primary\" | \"secondary\" | \"tertiary\"",
+        "type": "\"accent\" | \"inherit\" | \"primary\" | \"red\" | \"secondary\" | \"tertiary\"",
         "required": false,
         "defaultValue": "tertiary",
-        "description": "Neutral tertiary, inherited text, solid primary accent, soft accent tint, or secondary treatment."
+        "description": "Neutral tertiary, inherited text, solid primary accent, solid red, soft accent tint, or secondary treatment."
       },
       {
         "name": "render",
@@ -2026,7 +2250,7 @@
       },
       {
         "name": "size",
-        "type": "\"md\" | \"sm\"",
+        "type": "\"md\" | \"sm\" | \"xs\"",
         "required": false,
         "defaultValue": "md",
         "description": "Bar height: sm (6px) or md (8px)."
@@ -2447,6 +2671,13 @@
         "description": "Physical panel edge. Determines the movement axis and increasing direction, independently of text direction."
       },
       {
+        "name": "hasGripOnHover",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Reveals the grip only on hover, keyboard focus, and while resizing. Gap handles have no grip without it."
+      },
+      {
         "name": "max",
         "type": "number",
         "required": false,
@@ -2466,6 +2697,13 @@
         "required": false,
         "defaultValue": null,
         "description": "Called for a click without dragging, Enter, or Space."
+      },
+      {
+        "name": "onReset",
+        "type": "(() => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called for a double-click that did not end a drag, Delete, or Backspace. Restore the default size here; an uncontrolled handle returns to `defaultValue`."
       },
       {
         "name": "onResizeEnd",
@@ -2616,7 +2854,7 @@
       },
       {
         "name": "tooltipContent",
-        "type": "string",
+        "type": "string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<...> | null",
         "required": false,
         "defaultValue": null,
         "description": "Plain text displayed in the tooltip. Defaults to nonempty string `text`."
@@ -2669,6 +2907,681 @@
         "required": true,
         "defaultValue": null,
         "description": "`measure-on-hover` checks truncation on pointer entry and focus. `measure-on-open` checks it when the tooltip tries to open. `disabled` renders only the text."
+      }
+    ]
+  },
+  {
+    "name": "FilterChip",
+    "entryPoint": "twenty-ui/components/input",
+    "slug": "components/input/filter-chip",
+    "props": [],
+    "parts": [
+      {
+        "name": "Root",
+        "props": [
+          {
+            "name": "aria-label",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Accessible name of the group, such as \"Stage filter\". Use aria-labelledby to reference existing text instead."
+          },
+          {
+            "name": "color",
+            "type": "\"danger\" | \"neutral\"",
+            "required": false,
+            "defaultValue": "neutral",
+            "description": "neutral for regular filters, or danger for a filter that needs attention, such as one showing deleted records."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+          }
+        ]
+      },
+      {
+        "name": "Property",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Name of the filtered property."
+          },
+          {
+            "name": "className",
+            "type": "string | ((state: ButtonState) => string | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state."
+          },
+          {
+            "name": "disabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Shows the property as fixed text. The segment keeps its full contrast and does not react to hover or press."
+          },
+          {
+            "name": "elevated",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Adds a shadow and backdrop blur. Neutral outline buttons also use elevated surface colors."
+          },
+          {
+            "name": "endIcon",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Decorative content displayed after the label."
+          },
+          {
+            "name": "focusableWhenDisabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Whether the button should be focusable when disabled."
+          },
+          {
+            "name": "fullWidth",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Expands the button to fill its container width."
+          },
+          {
+            "name": "href",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Destination URL. Renders a native anchor when `render` is omitted unless `nativeButton` is explicitly true. Custom renderers retain their own element contract."
+          },
+          {
+            "name": "loading",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Shows a loading indicator and disables activation."
+          },
+          {
+            "name": "loadingPosition",
+            "type": "\"center\" | \"end\" | \"start\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Where the loading indicator appears. `center` hides the content while preserving its layout space; `start` and `end` keep children and the opposite icon visible and replace the corresponding icon with the spinner."
+          },
+          {
+            "name": "nativeButton",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "true",
+            "description": "Whether the rendered root is a native button. Defaults to true for custom renderers. The built-in `href` anchor defaults to false; an explicit value takes precedence."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ButtonState>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Caller-supplied root element or renderer. Native attributes, handlers, event details, and refs reach the rendered root. Use `nativeButton={false}` and `role=\"link\"` for a custom navigation anchor. Router integration belongs to the caller."
+          },
+          {
+            "name": "role",
+            "type": "AriaRole",
+            "required": false,
+            "defaultValue": null,
+            "description": "Role of the root element. Use `link` for custom navigation renderers."
+          },
+          {
+            "name": "shortcut",
+            "type": "ShortcutDefinition",
+            "required": false,
+            "defaultValue": null,
+            "description": "Flat key array for simultaneous keys, or nested key arrays for an ordered sequence. Displayed on non-mobile screens."
+          },
+          {
+            "name": "shortcutJoinLabel",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Localized text between sequence steps. Defaults to then."
+          },
+          {
+            "name": "size",
+            "type": "\"md\" | \"sm\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Button height: `sm` (24px) or `md` (32px). The `link` variant uses its content height at either size."
+          },
+          {
+            "name": "startIcon",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Decorative icon displayed before the property name."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties | ((state: ButtonState) => CSSProperties | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          },
+          {
+            "name": "variant",
+            "type": "\"ghost\" | \"link\" | \"outline\" | \"soft\" | \"solid\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Visual treatment of the button surface. `link` uses compact text styling without a filled surface or border; render composition determines native semantics."
+          }
+        ]
+      },
+      {
+        "name": "Operator",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Condition label, such as \"is\" or \"contains\"."
+          },
+          {
+            "name": "className",
+            "type": "string | ((state: ButtonState) => string | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state."
+          },
+          {
+            "name": "color",
+            "type": "\"accent\" | \"danger\" | \"inherit\" | \"neutral\" | \"success\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Semantic color of the button. `inherit` uses the surrounding text color for the label, icons, loader, and outline border, with translucent black interaction surfaces. It supports outline, ghost, soft, and link. Resolving solid with inherit throws, including appearance inherited from ButtonGroup and wrapper defaults."
+          },
+          {
+            "name": "disabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Shows the condition as fixed text. The segment keeps its full contrast and does not react to hover or press."
+          },
+          {
+            "name": "elevated",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Adds a shadow and backdrop blur. Neutral outline buttons also use elevated surface colors."
+          },
+          {
+            "name": "emphasis",
+            "type": "\"standard\" | \"subtle\"",
+            "required": false,
+            "defaultValue": "standard",
+            "description": "Uses secondary or tertiary text for neutral buttons. Semantic colors and solid surfaces retain their contrast treatment."
+          },
+          {
+            "name": "endIcon",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Decorative content displayed after the label."
+          },
+          {
+            "name": "focusableWhenDisabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Whether the button should be focusable when disabled."
+          },
+          {
+            "name": "fullWidth",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Expands the button to fill its container width."
+          },
+          {
+            "name": "href",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Destination URL. Renders a native anchor when `render` is omitted unless `nativeButton` is explicitly true. Custom renderers retain their own element contract."
+          },
+          {
+            "name": "loading",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Shows a loading indicator and disables activation."
+          },
+          {
+            "name": "loadingPosition",
+            "type": "\"center\" | \"end\" | \"start\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Where the loading indicator appears. `center` hides the content while preserving its layout space; `start` and `end` keep children and the opposite icon visible and replace the corresponding icon with the spinner."
+          },
+          {
+            "name": "nativeButton",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "true",
+            "description": "Whether the rendered root is a native button. Defaults to true for custom renderers. The built-in `href` anchor defaults to false; an explicit value takes precedence."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ButtonState>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Caller-supplied root element or renderer. Native attributes, handlers, event details, and refs reach the rendered root. Use `nativeButton={false}` and `role=\"link\"` for a custom navigation anchor. Router integration belongs to the caller."
+          },
+          {
+            "name": "role",
+            "type": "AriaRole",
+            "required": false,
+            "defaultValue": null,
+            "description": "Role of the root element. Use `link` for custom navigation renderers."
+          },
+          {
+            "name": "shortcut",
+            "type": "ShortcutDefinition",
+            "required": false,
+            "defaultValue": null,
+            "description": "Flat key array for simultaneous keys, or nested key arrays for an ordered sequence. Displayed on non-mobile screens."
+          },
+          {
+            "name": "shortcutJoinLabel",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Localized text between sequence steps. Defaults to then."
+          },
+          {
+            "name": "size",
+            "type": "\"md\" | \"sm\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Button height: `sm` (24px) or `md` (32px). The `link` variant uses its content height at either size."
+          },
+          {
+            "name": "startIcon",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Decorative content displayed before the label."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties | ((state: ButtonState) => CSSProperties | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          },
+          {
+            "name": "variant",
+            "type": "\"ghost\" | \"link\" | \"outline\" | \"soft\" | \"solid\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Visual treatment of the button surface. `link` uses compact text styling without a filled surface or border; render composition determines native semantics."
+          }
+        ]
+      },
+      {
+        "name": "Value",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Selected value, as text or as content such as a Tag."
+          },
+          {
+            "name": "className",
+            "type": "string | ((state: ButtonState) => string | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state."
+          },
+          {
+            "name": "elevated",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Adds a shadow and backdrop blur. Neutral outline buttons also use elevated surface colors."
+          },
+          {
+            "name": "endIcon",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Decorative content displayed after the label."
+          },
+          {
+            "name": "focusableWhenDisabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Whether the button should be focusable when disabled."
+          },
+          {
+            "name": "fullWidth",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Expands the button to fill its container width."
+          },
+          {
+            "name": "href",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Destination URL. Renders a native anchor when `render` is omitted unless `nativeButton` is explicitly true. Custom renderers retain their own element contract."
+          },
+          {
+            "name": "loading",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Shows a loading indicator and disables activation."
+          },
+          {
+            "name": "loadingPosition",
+            "type": "\"center\" | \"end\" | \"start\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Where the loading indicator appears. `center` hides the content while preserving its layout space; `start` and `end` keep children and the opposite icon visible and replace the corresponding icon with the spinner."
+          },
+          {
+            "name": "nativeButton",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "true",
+            "description": "Whether the rendered root is a native button. Defaults to true for custom renderers. The built-in `href` anchor defaults to false; an explicit value takes precedence."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ButtonState>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Caller-supplied root element or renderer. Native attributes, handlers, event details, and refs reach the rendered root. Use `nativeButton={false}` and `role=\"link\"` for a custom navigation anchor. Router integration belongs to the caller."
+          },
+          {
+            "name": "role",
+            "type": "AriaRole",
+            "required": false,
+            "defaultValue": null,
+            "description": "Role of the root element. Use `link` for custom navigation renderers."
+          },
+          {
+            "name": "shortcut",
+            "type": "ShortcutDefinition",
+            "required": false,
+            "defaultValue": null,
+            "description": "Flat key array for simultaneous keys, or nested key arrays for an ordered sequence. Displayed on non-mobile screens."
+          },
+          {
+            "name": "shortcutJoinLabel",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Localized text between sequence steps. Defaults to then."
+          },
+          {
+            "name": "size",
+            "type": "\"md\" | \"sm\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Button height: `sm` (24px) or `md` (32px). The `link` variant uses its content height at either size."
+          },
+          {
+            "name": "startIcon",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Decorative content displayed before the label."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties | ((state: ButtonState) => CSSProperties | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          },
+          {
+            "name": "variant",
+            "type": "\"ghost\" | \"link\" | \"outline\" | \"soft\" | \"solid\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Visual treatment of the button surface. `link` uses compact text styling without a filled surface or border; render composition determines native semantics."
+          }
+        ]
+      },
+      {
+        "name": "Input",
+        "props": [
+          {
+            "name": "aria-label",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Accessible name of the input. A placeholder does not replace it."
+          },
+          {
+            "name": "className",
+            "type": "string | ((state: InputState) => string | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state."
+          },
+          {
+            "name": "defaultValue",
+            "type": "string | number | readonly string[]",
+            "required": false,
+            "defaultValue": null,
+            "description": "The default value of the input. Use when uncontrolled."
+          },
+          {
+            "name": "onValueChange",
+            "type": "((value: string, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Receives the next string value and Base UI details, including the native event, reason and cancellation methods."
+          },
+          {
+            "name": "placeholder",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Text shown while the value is empty. It also sets the width of the empty input."
+          },
+          {
+            "name": "ref",
+            "type": "Ref<HTMLInputElement>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Ref to the native input element."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InputState>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Composes the native input with a custom element or render callback. Forward the supplied props and ref to an input."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties | ((state: InputState) => CSSProperties | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          },
+          {
+            "name": "textAlign",
+            "type": "\"end\" | \"start\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Aligns text to the logical start or end of the input. Follows the text direction."
+          },
+          {
+            "name": "value",
+            "type": "string",
+            "required": true,
+            "defaultValue": null,
+            "description": "Controlled text value. The input grows and shrinks with it."
+          }
+        ]
+      },
+      {
+        "name": "Action",
+        "props": [
+          {
+            "name": "aria-label",
+            "type": "string",
+            "required": true,
+            "defaultValue": null,
+            "description": "Accessible name describing the action, such as \"Remove filter\"."
+          },
+          {
+            "name": "aria-labelledby",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "ID of the element supplying the accessible name. Can be used instead of `aria-label`."
+          },
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": true,
+            "defaultValue": null,
+            "description": "Icon content. Decorative and hidden from assistive technology."
+          },
+          {
+            "name": "className",
+            "type": "string | ((state: ButtonState) => string | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state."
+          },
+          {
+            "name": "color",
+            "type": "\"accent\" | \"danger\" | \"inherit\" | \"neutral\" | \"success\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Semantic color of the button. `inherit` uses the surrounding text color for the label, icons, loader, and outline border, with translucent black interaction surfaces. It supports outline, ghost, soft, and link. Resolving solid with inherit throws, including appearance inherited from ButtonGroup and wrapper defaults."
+          },
+          {
+            "name": "elevated",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Adds a shadow and backdrop blur. Neutral outline buttons also use elevated surface colors."
+          },
+          {
+            "name": "focusableWhenDisabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Whether the button should be focusable when disabled."
+          },
+          {
+            "name": "href",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Destination URL. Renders a native anchor when `render` is omitted unless `nativeButton` is explicitly true. Custom renderers retain their own element contract."
+          },
+          {
+            "name": "loading",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Shows a loading indicator and disables activation."
+          },
+          {
+            "name": "nativeButton",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "true",
+            "description": "Whether the rendered root is a native button. Defaults to true for custom renderers. The built-in `href` anchor defaults to false; an explicit value takes precedence."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ButtonState>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Caller-supplied root element or renderer. Native attributes, handlers, event details, and refs reach the rendered root. Use `nativeButton={false}` and `role=\"link\"` for a custom navigation anchor. Router integration belongs to the caller."
+          },
+          {
+            "name": "role",
+            "type": "AriaRole",
+            "required": false,
+            "defaultValue": null,
+            "description": "Role of the root element. Use `link` for custom navigation renderers."
+          },
+          {
+            "name": "shape",
+            "type": "\"round\" | \"square\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Square or round icon control."
+          },
+          {
+            "name": "size",
+            "type": "\"md\" | \"sm\" | \"xs\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Button size: `xs` (20px), `sm` (24px), or `md` (32px)."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties | ((state: ButtonState) => CSSProperties | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          },
+          {
+            "name": "tooltip",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Text displayed when hovering or focusing the button."
+          },
+          {
+            "name": "tooltipDelay",
+            "type": "number",
+            "required": false,
+            "defaultValue": null,
+            "description": "Delay before showing the tooltip."
+          },
+          {
+            "name": "tooltipOffset",
+            "type": "number",
+            "required": false,
+            "defaultValue": null,
+            "description": "Distance in pixels between the button and the tooltip."
+          },
+          {
+            "name": "tooltipPlace",
+            "type": "\"bottom\" | \"inline-end\" | \"inline-start\" | \"left\" | \"right\" | \"top\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Preferred placement of the tooltip relative to the button."
+          },
+          {
+            "name": "variant",
+            "type": "\"ghost\" | \"link\" | \"outline\" | \"soft\" | \"solid\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Visual treatment of the button surface. `link` uses compact text styling without a filled surface or border; render composition determines native semantics."
+          }
+        ]
       }
     ]
   },
@@ -3564,7 +4477,7 @@
         "type": "boolean",
         "required": false,
         "defaultValue": "false",
-        "description": "Add a translucent frame with padding and concentric corners. Button sizes and appearance remain independent unless set on the group."
+        "description": "Add an opaque frame with a border, a light shadow, padding and concentric round corners. Button sizes and appearance remain independent unless set on the group."
       },
       {
         "name": "render",
@@ -5301,6 +6214,20 @@
         "description": "A ref to access the hidden input element."
       },
       {
+        "name": "layout",
+        "type": "\"grid\" | \"list\"",
+        "required": false,
+        "defaultValue": "list",
+        "description": "list arranges options in the orientation direction. grid fills the available width with responsive columns."
+      },
+      {
+        "name": "minColumnWidth",
+        "type": "number",
+        "required": false,
+        "defaultValue": "148",
+        "description": "Minimum grid column width in pixels. Columns can shrink below this width when the container is narrower."
+      },
+      {
         "name": "name",
         "type": "string",
         "required": false,
@@ -6341,6 +7268,288 @@
             "required": false,
             "defaultValue": null,
             "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "ChipsCombobox",
+    "entryPoint": "twenty-ui/primitives/input",
+    "slug": "input/chips-combobox",
+    "props": [],
+    "parts": [
+      {
+        "name": "Root",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "The chips, followed by `ChipsCombobox.Input`."
+          },
+          {
+            "name": "chipKeys",
+            "type": "string[]",
+            "required": true,
+            "defaultValue": null,
+            "description": "Keys of the rendered chips, in visual order. Each `ChipsCombobox.Chip` uses one of these keys."
+          },
+          {
+            "name": "className",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the group root."
+          },
+          {
+            "name": "disabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Disables the input and remove buttons, and ignores chip keys and clicks."
+          },
+          {
+            "name": "getRemovalAnnouncement",
+            "type": "((removedChipKeys: string[]) => string)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Returns the text announced to screen readers after chips are removed. Omit to stay silent."
+          },
+          {
+            "name": "getSelectionAnnouncement",
+            "type": "((selectedChipKeys: string[]) => string)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Returns the text announced to screen readers when the selection changes. Omit to stay silent."
+          },
+          {
+            "name": "onRemoveChips",
+            "type": "((chipKeys: string[]) => void)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Called with the keys to remove, from the keyboard or a chip remove button. The caller owns the chip list."
+          },
+          {
+            "name": "onSelectionChange",
+            "type": "((selection: ChipsComboboxSelection | null) => void)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Called with the next selection, or `null` when it is cleared."
+          },
+          {
+            "name": "readOnly",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Shows the chips without remove buttons and ignores chip keys and clicks."
+          },
+          {
+            "name": "ref",
+            "type": "Ref<HTMLDivElement>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Ref forwarded to the group root div."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Customizes the group root, for example an Autocomplete input group. Forward its props and ref."
+          },
+          {
+            "name": "selection",
+            "type": "ChipsComboboxSelection | null",
+            "required": false,
+            "defaultValue": null,
+            "description": "Controlled selection. Pass `null` for no selection; omit to let the component own it."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties",
+            "required": false,
+            "defaultValue": null,
+            "description": "Inline styles applied to the group root."
+          }
+        ]
+      },
+      {
+        "name": "Chip",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Chip label."
+          },
+          {
+            "name": "chipKey",
+            "type": "string",
+            "required": true,
+            "defaultValue": null,
+            "description": "Key of this chip in the root `chipKeys`."
+          },
+          {
+            "name": "className",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the chip."
+          },
+          {
+            "name": "isInvalid",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Shows the chip in the danger style."
+          },
+          {
+            "name": "maxWidth",
+            "type": "number",
+            "required": false,
+            "defaultValue": "240",
+            "description": "Maximum chip width in pixels; longer labels are truncated."
+          },
+          {
+            "name": "ref",
+            "type": "Ref<HTMLDivElement>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Ref forwarded to the chip div."
+          },
+          {
+            "name": "removeLabel",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Accessible name of the remove button. The button is rendered only when this is set."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Customizes the chip element. Forward its props and ref."
+          },
+          {
+            "name": "selectOnClick",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "true",
+            "description": "Selects the chip on a plain click. Set false when the click belongs to the caller, such as opening a menu; Cmd, Ctrl and Shift clicks still select."
+          },
+          {
+            "name": "startElement",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Content before the label, such as an avatar."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties",
+            "required": false,
+            "defaultValue": null,
+            "description": "Inline styles applied to the chip."
+          }
+        ]
+      },
+      {
+        "name": "Input",
+        "props": [
+          {
+            "name": "className",
+            "type": "string | ((state: InputState) => string | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state."
+          },
+          {
+            "name": "defaultValue",
+            "type": "string | number | readonly string[]",
+            "required": false,
+            "defaultValue": null,
+            "description": "The default value of the input. Use when uncontrolled."
+          },
+          {
+            "name": "disabled",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Disables the input. Defaults to the root `disabled` value."
+          },
+          {
+            "name": "hasFocusRing",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Set false to hide the focus outline when the surrounding field already shows focus. Defaults to true."
+          },
+          {
+            "name": "onValueChange",
+            "type": "((value: string, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Receives the next string value and Base UI details, including the native event, reason and cancellation methods."
+          },
+          {
+            "name": "placeholder",
+            "type": "string",
+            "required": false,
+            "defaultValue": null,
+            "description": "Text shown after the last chip while the input is empty."
+          },
+          {
+            "name": "readOnly",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": null,
+            "description": "Makes the input read-only. Defaults to the root `readOnly` value."
+          },
+          {
+            "name": "ref",
+            "type": "Ref<HTMLInputElement>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Ref to the native input element."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InputState>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Customizes the input. To add suggestions, pass `ChipsCombobox.Input` to the `render` prop of `Autocomplete.Input` instead."
+          },
+          {
+            "name": "size",
+            "type": "\"md\" | \"sm\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Visual size. Explicit input size takes precedence over the InputGroup default, then md applies. Group layout still sets the surrounding height."
+          },
+          {
+            "name": "style",
+            "type": "CSSProperties | ((state: InputState) => CSSProperties | undefined)",
+            "required": false,
+            "defaultValue": null,
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+          },
+          {
+            "name": "textAlign",
+            "type": "\"end\" | \"start\"",
+            "required": false,
+            "defaultValue": null,
+            "description": "Aligns text to the logical start or end of the input. Follows the text direction."
+          },
+          {
+            "name": "value",
+            "type": "string | number | readonly string[]",
+            "required": false,
+            "defaultValue": null,
+            "description": "The value of the input. Use when controlled."
           }
         ]
       }
@@ -7971,6 +9180,13 @@
         "required": false,
         "defaultValue": null,
         "description": "Inline styles applied to the root navigation element."
+      },
+      {
+        "name": "truncate",
+        "type": "\"all\" | \"current\"",
+        "required": false,
+        "defaultValue": "current",
+        "description": "By default, only the final label can truncate. Set `all` to let earlier labels shrink while giving the final label priority."
       }
     ]
   },
@@ -8062,6 +9278,13 @@
         "required": false,
         "defaultValue": "none",
         "description": "Selection indicator: a check icon after the content or a checkbox before\nit."
+      },
+      {
+        "name": "isContentFullWidth",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Lets the content take the remaining width, for example a text field."
       },
       {
         "name": "ref",
@@ -8293,6 +9516,13 @@
             "required": true,
             "defaultValue": null,
             "description": "The value of the Tab."
+          },
+          {
+            "name": "variant",
+            "type": "\"filled\" | \"plain\"",
+            "required": false,
+            "defaultValue": "plain",
+            "description": "`filled` keeps a background behind the selected tab instead of relying on an indicator."
           }
         ]
       },
@@ -8388,6 +9618,13 @@
             "description": "CSS background color of the outer card. Child sections have their own backgrounds."
           },
           {
+            "name": "borderStyle",
+            "type": "\"dashed\" | \"solid\"",
+            "required": false,
+            "defaultValue": "solid",
+            "description": "Use a solid or dashed outer border."
+          },
+          {
             "name": "children",
             "type": "ReactNode",
             "required": false,
@@ -8407,6 +9644,13 @@
             "required": false,
             "defaultValue": null,
             "description": "Sets the card width to 100% of its container."
+          },
+          {
+            "name": "isSelected",
+            "type": "boolean",
+            "required": false,
+            "defaultValue": "false",
+            "description": "Highlights the outer border. Supply the matching accessible selection state on the interactive owner."
           },
           {
             "name": "ref",
@@ -11541,6 +12785,13 @@
         "description": "Maximum rendered chip width in pixels, including its leading and trailing padding and any outline border."
       },
       {
+        "name": "padding",
+        "type": "\"md\" | \"sm\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline padding on each side: `sm` is 4px and `md` is 8px. When omitted, the variant sets it."
+      },
+      {
         "name": "render",
         "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
         "required": false,
@@ -11570,7 +12821,7 @@
       },
       {
         "name": "tooltipContent",
-        "type": "string",
+        "type": "string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<...> | null",
         "required": false,
         "defaultValue": null,
         "description": "Tooltip text. Defaults to string children. Supply text explicitly for node content."
@@ -13442,10 +14693,10 @@
       },
       {
         "name": "tone",
-        "type": "\"danger\" | \"neutral\"",
+        "type": "\"accent\" | \"danger\" | \"neutral\"",
         "required": false,
         "defaultValue": "neutral",
-        "description": "Neutral divider or red marker with a thicker rule."
+        "description": "Neutral divider, accent marker, or red marker with a thicker rule."
       }
     ]
   },
@@ -13839,6 +15090,524 @@
     ]
   },
   {
+    "name": "BarChart",
+    "entryPoint": "twenty-ui/components/charts",
+    "slug": "components/charts/bar-chart",
+    "props": [
+      {
+        "name": "categoryAxisLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Title of the category axis."
+      },
+      {
+        "name": "categoryKey",
+        "type": "string",
+        "required": true,
+        "defaultValue": null,
+        "description": "Row key holding the category label."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Additional CSS class applied to the root element."
+      },
+      {
+        "name": "clickHintLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Click to see data",
+        "description": "Tooltip hint shown when `onCategoryClick` is set."
+      },
+      {
+        "name": "color",
+        "type": "\"amber\" | \"blue\" | \"bronze\" | \"brown\" | \"crimson\" | \"cyan\" | \"gold\" | \"grass\" | \"gray\" | \"green\" | \"iris\" | \"jade\" | \"lime\" | \"mint\" | \"orange\" | \"pink\" | \"plum\" | \"purple\" | \"red\" | \"ruby\" | \"sky\" | \"tomato\" | \"turquoise\" | \"violet\" | \"yellow\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Theme color shaded across series or slices that have no color of their own. Without it, the chart palette is assigned in alphabetical order of keys, so colors do not depend on series order or on which series the legend hides."
+      },
+      {
+        "name": "data",
+        "type": "ChartDatum[]",
+        "required": true,
+        "defaultValue": null,
+        "description": "Rows to plot, one per category. Each row holds the category under `categoryKey` and one number per series key. A missing key skips the value; `null` leaves a gap in a line."
+      },
+      {
+        "name": "emptyLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "No data",
+        "description": "Text shown when there is nothing to plot."
+      },
+      {
+        "name": "formatValue",
+        "type": "ChartValueFormatter",
+        "required": false,
+        "defaultValue": null,
+        "description": "Formats numbers. The second argument says where the value is shown: `axis` ticks, value `label`s or the `tooltip`. Defaults to compact numbers on axes and two decimals elsewhere."
+      },
+      {
+        "name": "hideZeroValueLabels",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Skips value labels for zero values."
+      },
+      {
+        "name": "isAnimated",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Animates data changes. Turn it off while the container is being resized or moved."
+      },
+      {
+        "name": "isLegendInteractive",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Lets legend items toggle their series and highlight it on hover. At least one series always stays visible."
+      },
+      {
+        "name": "layout",
+        "type": "\"horizontal\" | \"vertical\"",
+        "required": false,
+        "defaultValue": "vertical",
+        "description": "`vertical` draws columns with categories along the bottom; `horizontal` draws bars with categories along the left."
+      },
+      {
+        "name": "nextLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Next",
+        "description": "Accessible label of the next legend page button."
+      },
+      {
+        "name": "onCategoryClick",
+        "type": "((category: string) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called with the category of the clicked bar, point or slice. Also adds a click hint to the tooltip."
+      },
+      {
+        "name": "previousLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Previous",
+        "description": "Accessible label of the previous legend page button."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLDivElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref forwarded to the rendered root element, a div by default."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replace the root div or compose it with another component. Native props and refs target the rendered root."
+      },
+      {
+        "name": "series",
+        "type": "ChartSeries[]",
+        "required": true,
+        "defaultValue": null,
+        "description": "Series to plot, in order. `label` defaults to the key; `color` is a theme color that overrides the chart color."
+      },
+      {
+        "name": "showGrid",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Draws grid lines along the value axis."
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Shows the legend below the plot when there are several items."
+      },
+      {
+        "name": "showValueLabels",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Draws each value next to its bar, point or slice."
+      },
+      {
+        "name": "stacked",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Stacks series on top of each other instead of side by side."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the root element."
+      },
+      {
+        "name": "valueAxisLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Title of the value axis."
+      },
+      {
+        "name": "valueAxisMax",
+        "type": "number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Upper bound of the value axis. Defaults to the data maximum plus some headroom."
+      },
+      {
+        "name": "valueAxisMin",
+        "type": "number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Lower bound of the value axis. Defaults to zero, or to the data minimum when values go negative."
+      }
+    ]
+  },
+  {
+    "name": "LineChart",
+    "entryPoint": "twenty-ui/components/charts",
+    "slug": "components/charts/line-chart",
+    "props": [
+      {
+        "name": "categoryAxisLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Title of the category axis."
+      },
+      {
+        "name": "categoryKey",
+        "type": "string",
+        "required": true,
+        "defaultValue": null,
+        "description": "Row key holding the category label."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Additional CSS class applied to the root element."
+      },
+      {
+        "name": "clickHintLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Click to see data",
+        "description": "Tooltip hint shown when `onCategoryClick` is set."
+      },
+      {
+        "name": "color",
+        "type": "\"amber\" | \"blue\" | \"bronze\" | \"brown\" | \"crimson\" | \"cyan\" | \"gold\" | \"grass\" | \"gray\" | \"green\" | \"iris\" | \"jade\" | \"lime\" | \"mint\" | \"orange\" | \"pink\" | \"plum\" | \"purple\" | \"red\" | \"ruby\" | \"sky\" | \"tomato\" | \"turquoise\" | \"violet\" | \"yellow\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Theme color shaded across series or slices that have no color of their own. Without it, the chart palette is assigned in alphabetical order of keys, so colors do not depend on series order or on which series the legend hides."
+      },
+      {
+        "name": "data",
+        "type": "ChartDatum[]",
+        "required": true,
+        "defaultValue": null,
+        "description": "Rows to plot, one per category. Each row holds the category under `categoryKey` and one number per series key. A missing key skips the value; `null` leaves a gap in a line."
+      },
+      {
+        "name": "emptyLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "No data",
+        "description": "Text shown when there is nothing to plot."
+      },
+      {
+        "name": "formatValue",
+        "type": "ChartValueFormatter",
+        "required": false,
+        "defaultValue": null,
+        "description": "Formats numbers. The second argument says where the value is shown: `axis` ticks, value `label`s or the `tooltip`. Defaults to compact numbers on axes and two decimals elsewhere."
+      },
+      {
+        "name": "hideZeroValueLabels",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Skips value labels for zero values."
+      },
+      {
+        "name": "isAnimated",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Animates data changes. Turn it off while the container is being resized or moved."
+      },
+      {
+        "name": "isLegendInteractive",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Lets legend items toggle their series and highlight it on hover. At least one series always stays visible."
+      },
+      {
+        "name": "nextLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Next",
+        "description": "Accessible label of the next legend page button."
+      },
+      {
+        "name": "onCategoryClick",
+        "type": "((category: string) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called with the category of the clicked bar, point or slice. Also adds a click hint to the tooltip."
+      },
+      {
+        "name": "previousLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Previous",
+        "description": "Accessible label of the previous legend page button."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLDivElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref forwarded to the rendered root element, a div by default."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replace the root div or compose it with another component. Native props and refs target the rendered root."
+      },
+      {
+        "name": "series",
+        "type": "ChartSeries[]",
+        "required": true,
+        "defaultValue": null,
+        "description": "Series to plot, in order. `label` defaults to the key; `color` is a theme color that overrides the chart color."
+      },
+      {
+        "name": "showArea",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Fills the area under each line with a gradient."
+      },
+      {
+        "name": "showGrid",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Draws grid lines along the value axis."
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Shows the legend below the plot when there are several items."
+      },
+      {
+        "name": "showValueLabels",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Draws each value next to its bar, point or slice."
+      },
+      {
+        "name": "stacked",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Stacks series on top of each other instead of side by side."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the root element."
+      },
+      {
+        "name": "valueAxisLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Title of the value axis."
+      },
+      {
+        "name": "valueAxisMax",
+        "type": "number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Upper bound of the value axis. Defaults to the data maximum plus some headroom."
+      },
+      {
+        "name": "valueAxisMin",
+        "type": "number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Lower bound of the value axis. Defaults to zero, or to the data minimum when values go negative."
+      }
+    ]
+  },
+  {
+    "name": "PieChart",
+    "entryPoint": "twenty-ui/components/charts",
+    "slug": "components/charts/pie-chart",
+    "props": [
+      {
+        "name": "centerLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Caption shown under `centerValue`."
+      },
+      {
+        "name": "centerValue",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Metric shown in the middle of the donut, already formatted."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Additional CSS class applied to the root element."
+      },
+      {
+        "name": "clickHintLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Click to see data",
+        "description": "Tooltip hint shown when `onCategoryClick` is set."
+      },
+      {
+        "name": "color",
+        "type": "\"amber\" | \"blue\" | \"bronze\" | \"brown\" | \"crimson\" | \"cyan\" | \"gold\" | \"grass\" | \"gray\" | \"green\" | \"iris\" | \"jade\" | \"lime\" | \"mint\" | \"orange\" | \"pink\" | \"plum\" | \"purple\" | \"red\" | \"ruby\" | \"sky\" | \"tomato\" | \"turquoise\" | \"violet\" | \"yellow\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Theme color shaded across series or slices that have no color of their own. Without it, the chart palette is assigned in alphabetical order of keys, so colors do not depend on series order or on which series the legend hides."
+      },
+      {
+        "name": "data",
+        "type": "PieChartDatum[]",
+        "required": true,
+        "defaultValue": null,
+        "description": "Slices to draw, one per category. `color` is a theme color that overrides the chart color."
+      },
+      {
+        "name": "emptyLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "No data",
+        "description": "Text shown when there is nothing to plot."
+      },
+      {
+        "name": "formatValue",
+        "type": "ChartValueFormatter",
+        "required": false,
+        "defaultValue": null,
+        "description": "Formats numbers. The second argument says where the value is shown: `axis` ticks, value `label`s or the `tooltip`. Defaults to compact numbers on axes and two decimals elsewhere."
+      },
+      {
+        "name": "isAnimated",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Animates data changes. Turn it off while the container is being resized or moved."
+      },
+      {
+        "name": "isLegendInteractive",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Lets legend items toggle their series and highlight it on hover. At least one series always stays visible."
+      },
+      {
+        "name": "nextLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Next",
+        "description": "Accessible label of the next legend page button."
+      },
+      {
+        "name": "onCategoryClick",
+        "type": "((category: string) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called with the category of the clicked bar, point or slice. Also adds a click hint to the tooltip."
+      },
+      {
+        "name": "previousLabel",
+        "type": "string",
+        "required": false,
+        "defaultValue": "Previous",
+        "description": "Accessible label of the previous legend page button."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLDivElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref forwarded to the rendered root element, a div by default."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Replace the root div or compose it with another component. Native props and refs target the rendered root."
+      },
+      {
+        "name": "showCategoryLabels",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Names each slice next to it. Slices thinner than 10° get no label; their tooltip still names them."
+      },
+      {
+        "name": "showLegend",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Shows the legend below the plot when there are several items."
+      },
+      {
+        "name": "showValueLabels",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Draws each value and its share next to its slice. Slices thinner than 10° get no label; their tooltip still shows the value."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the root element."
+      }
+    ]
+  },
+  {
     "name": "ListItemButton",
     "entryPoint": "twenty-ui/components/navigation",
     "slug": "components/navigation/list-item-button",
@@ -13989,6 +15758,13 @@
         "required": true,
         "defaultValue": null,
         "description": "Controlled zero-based item index. Navigation is disabled when the index is not an integer within the collection bounds."
+      },
+      {
+        "name": "isCompact",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Uses round buttons and keeps the position text on one line with fixed-width digits, for short counts such as 2/5."
       },
       {
         "name": "nextLabel",
@@ -14147,6 +15923,97 @@
     ]
   },
   {
+    "name": "AssistantAvatar",
+    "entryPoint": "twenty-ui/components/assistant-avatar",
+    "slug": "components/assistant-avatar/assistant-avatar",
+    "props": [
+      {
+        "name": "activity",
+        "type": "\"busy\" | \"idle\" | \"static\"",
+        "required": false,
+        "defaultValue": "static",
+        "description": "Visual state of the avatar. Idle adds occasional gestures. Busy pulses the eyes and turns the head."
+      },
+      {
+        "name": "aria-hidden",
+        "type": "Booleanish",
+        "required": false,
+        "defaultValue": null,
+        "description": "Explicitly hides or exposes the character. Takes precedence over the name-based default."
+      },
+      {
+        "name": "aria-label",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Accessible name for a standalone character. Adds the image role; omit it beside a visible name."
+      },
+      {
+        "name": "aria-labelledby",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "ID of an element naming a standalone character. Adds the image role."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "CSS class applied to the span root."
+      },
+      {
+        "name": "color",
+        "type": "\"blue\" | \"gray\" | \"green\" | \"orange\" | \"pink\" | \"purple\" | \"red\" | \"sky\" | \"turquoise\" | \"yellow\"",
+        "required": false,
+        "defaultValue": "blue",
+        "description": "Theme palette used for the body and face. Follows the surrounding light or dark theme."
+      },
+      {
+        "name": "face",
+        "type": "\"curious\" | \"default\" | \"happy\" | \"love\" | \"playful\" | \"sleepy\" | \"surprised\" | \"wink\"",
+        "required": false,
+        "defaultValue": "default",
+        "description": "Expression displayed over the body."
+      },
+      {
+        "name": "followsPointer",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Lets the eyes lead as the head follows the mouse."
+      },
+      {
+        "name": "isAnimated",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "false",
+        "description": "Compatibility alias. True selects idle and false selects static when activity is omitted."
+      },
+      {
+        "name": "shape",
+        "type": "\"arch\" | \"burst\" | \"circle\" | \"cloud\" | \"clover\" | \"cookie\" | \"flower\" | \"gem\" | \"hexagon\" | \"pill\"",
+        "required": false,
+        "defaultValue": "circle",
+        "description": "Body shape of the assistant character."
+      },
+      {
+        "name": "size",
+        "type": "14 | 16 | 20 | 24 | 40",
+        "required": false,
+        "defaultValue": "24",
+        "description": "Width and height in pixels: 14, 16, 20, 24, or 40."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles applied to the root. Explicit styles override its dimensions and palette defaults."
+      }
+    ]
+  },
+  {
     "name": "AvatarGroup",
     "entryPoint": "twenty-ui/components/data-display",
     "slug": "components/data-display/avatar-group",
@@ -14178,6 +16045,13 @@
         "required": false,
         "defaultValue": "square",
         "description": "Shape of the numeric overflow indicator."
+      },
+      {
+        "name": "overflowSize",
+        "type": "\"lg\" | \"md\" | \"sm\" | \"xl\" | \"xs\" | \"xxl\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Avatar size the numeric overflow indicator matches. Without it, the indicator hugs its count."
       },
       {
         "name": "overlap",
@@ -14310,7 +16184,7 @@
         "type": "((valueAsString: string) => void)",
         "required": false,
         "defaultValue": null,
-        "description": "Called with the clicked value as displayed: leaf values as strings, and the empty label for empty strings, arrays, and objects."
+        "description": "Called with the clicked value as displayed: leaf values as strings, and the empty label for empty strings, arrays, and objects. Clicking an object or array count passes the whole value as pretty-printed JSON."
       },
       {
         "name": "shouldExpandNodeInitially",
@@ -14334,18 +16208,18 @@
     "slug": "components/data-display/tinted-icon-tile",
     "props": [
       {
+        "name": "backgroundColor",
+        "type": "string | null",
+        "required": false,
+        "defaultValue": "gray",
+        "description": "Theme palette name used to derive the tile background shade. Invalid names use the default theme color."
+      },
+      {
         "name": "className",
         "type": "string",
         "required": false,
         "defaultValue": null,
         "description": "CSS class applied to the tile root."
-      },
-      {
-        "name": "color",
-        "type": "string | null",
-        "required": false,
-        "defaultValue": "gray",
-        "description": "Theme palette name used to derive the background and foreground shades. Invalid names use the default theme color."
       },
       {
         "name": "icon",
@@ -14355,11 +16229,32 @@
         "description": "Decorative icon content. The caller controls its dimensions and stroke."
       },
       {
+        "name": "iconColor",
+        "type": "string | null",
+        "required": false,
+        "defaultValue": null,
+        "description": "Theme palette name used to derive the icon shade. Defaults to backgroundColor."
+      },
+      {
         "name": "render",
         "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
         "required": false,
         "defaultValue": null,
         "description": "Replaces the div root while preserving icon content and native props."
+      },
+      {
+        "name": "shape",
+        "type": "\"circle\" | \"rounded-square\"",
+        "required": false,
+        "defaultValue": "rounded-square",
+        "description": "Tile shape: rounded-square (default) or circle."
+      },
+      {
+        "name": "size",
+        "type": "\"lg\" | \"md\"",
+        "required": false,
+        "defaultValue": "md",
+        "description": "Tile size: md (16px) or lg (24px). The icon keeps its own size."
       },
       {
         "name": "style",
@@ -14409,6 +16304,104 @@
         "required": false,
         "defaultValue": null,
         "description": "Inline styles applied to the container root."
+      }
+    ]
+  },
+  {
+    "name": "ApprovalCard",
+    "entryPoint": "twenty-ui/components/feedback",
+    "slug": "components/feedback/approval-card",
+    "props": [
+      {
+        "name": "actions",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Footer controls that answer the request, usually small Buttons with the primary action last. Omit them and hint for a card without a footer."
+      },
+      {
+        "name": "children",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "What the person reviews or fills in before answering."
+      },
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Additional class names merged onto the root."
+      },
+      {
+        "name": "contentVariant",
+        "type": "\"boxed\" | \"list\" | \"plain\"",
+        "required": false,
+        "defaultValue": "boxed",
+        "description": "How much inner spacing the content gets on the card's primary background: 'boxed' the regular spacing, 'list' a tight spacing for lists that draw their own rows, 'plain' a small spacing for content that brings its own layout. Defaults to 'boxed'."
+      },
+      {
+        "name": "hint",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Optional node at the start of the footer, such as supporting text or the outcome of a decision."
+      },
+      {
+        "name": "icon",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Optional decorative icon node shown before the title."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLDivElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref to the root div, or the element supplied through render."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Element or callback composition for the root."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties",
+        "required": false,
+        "defaultValue": null,
+        "description": "Inline styles forwarded to the root."
+      },
+      {
+        "name": "title",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "What the card asks about. It stays on one line and is cut with an ellipsis when it is long, and can hold other nodes, such as a record chip. Leave it and icon empty for a card without a header."
+      }
+    ],
+    "parts": [
+      {
+        "name": "HeightLimit",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": true,
+            "defaultValue": null,
+            "description": "The cards to cap. They do not have to be direct children."
+          },
+          {
+            "name": "maxHeight",
+            "type": "string",
+            "required": true,
+            "defaultValue": null,
+            "description": "CSS length that caps the height of every card inside. A taller card scrolls its content while its header and footer stay in place."
+          }
+        ]
       }
     ]
   },
@@ -14637,6 +16630,97 @@
     ]
   },
   {
+    "name": "ErrorState",
+    "entryPoint": "twenty-ui/components/feedback",
+    "slug": "components/feedback/error-state",
+    "props": [],
+    "parts": [
+      {
+        "name": "Root",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Illustration, message, and recovery actions."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+          }
+        ]
+      },
+      {
+        "name": "Content",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Title and optional description."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+          }
+        ]
+      },
+      {
+        "name": "Title",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Short heading that identifies what failed."
+          },
+          {
+            "name": "level",
+            "type": "1 | 2 | 3 | 4 | 5 | 6",
+            "required": false,
+            "defaultValue": null,
+            "description": "Semantic heading level, from `h1` through `h6`. Does not change the visual size. Defaults to `2`."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+          }
+        ]
+      },
+      {
+        "name": "Description",
+        "props": [
+          {
+            "name": "children",
+            "type": "ReactNode",
+            "required": false,
+            "defaultValue": null,
+            "description": "Explanation that wraps to fit the available width."
+          },
+          {
+            "name": "render",
+            "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, {}>",
+            "required": false,
+            "defaultValue": null,
+            "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "InlineBanner",
     "entryPoint": "twenty-ui/components/feedback",
     "slug": "components/feedback/inline-banner",
@@ -14843,6 +16927,20 @@
             "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
           }
         ]
+      }
+    ]
+  },
+  {
+    "name": "SkeletonLine",
+    "entryPoint": "twenty-ui/components/feedback",
+    "slug": "components/feedback/skeleton-line",
+    "props": [
+      {
+        "name": "isAnimated",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Show the shimmer unless the user prefers reduced motion. The region stays busy while the line is mounted."
       }
     ]
   },
@@ -15414,6 +17512,125 @@
     ]
   },
   {
+    "name": "TextArea",
+    "entryPoint": "twenty-ui/components/input",
+    "slug": "components/input/text-area",
+    "props": [
+      {
+        "name": "autoResize",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": null,
+        "description": "Measures committed controlled values or uncontrolled edits, form resets, row, size and variant changes, and width changes. Overrides blockSize while enabled."
+      },
+      {
+        "name": "className",
+        "type": "string | ((state: InputState) => string | undefined)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Class applied to the textarea."
+      },
+      {
+        "name": "defaultValue",
+        "type": "string | number | readonly string[]",
+        "required": false,
+        "defaultValue": null,
+        "description": "Initial text for an uncontrolled field."
+      },
+      {
+        "name": "description",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Help text shown below the textarea until an error is shown."
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": null,
+        "description": "Disables the textarea and dims the label."
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Marks the field invalid and replaces the help text with this message."
+      },
+      {
+        "name": "label",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Label shown above the textarea and linked to it."
+      },
+      {
+        "name": "maxRows",
+        "type": "number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Caps automatic height growth. Content beyond this row limit scrolls."
+      },
+      {
+        "name": "onChange",
+        "type": "ChangeEventHandler<HTMLTextAreaElement, HTMLTextAreaElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Native textarea change event handler."
+      },
+      {
+        "name": "onValueChange",
+        "type": "((value: string, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Receives the next string value and Base UI details, including the native event, reason and cancellation methods."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Hint shown when the textarea is empty."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLTextAreaElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref to the native textarea element."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<DetailedHTMLProps<TextareaHTMLAttributes<HTMLTextAreaElement>, HTMLTextAreaElement>, InputState>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+      },
+      {
+        "name": "rows",
+        "type": "number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Initial number of visible lines."
+      },
+      {
+        "name": "size",
+        "type": "\"md\" | \"sm\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Visual size of the textarea."
+      },
+      {
+        "name": "value",
+        "type": "string | number | readonly string[]",
+        "required": false,
+        "defaultValue": null,
+        "description": "Current text for a controlled field."
+      }
+    ]
+  },
+  {
     "name": "SearchInput",
     "entryPoint": "twenty-ui/components/input",
     "slug": "components/input/search-input",
@@ -15547,6 +17764,244 @@
     ]
   },
   {
+    "name": "SelectInput",
+    "entryPoint": "twenty-ui/components/input",
+    "slug": "components/input/select-input",
+    "props": [
+      {
+        "name": "className",
+        "type": "string | ((state: SelectTriggerState) => string | undefined)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Class applied to the trigger."
+      },
+      {
+        "name": "defaultValue",
+        "type": "string | null",
+        "required": false,
+        "defaultValue": null,
+        "description": "Initial value when the select owns its state."
+      },
+      {
+        "name": "description",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Help text shown under the select. Hidden while an error is shown."
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": null,
+        "description": "Disables the select and dims the label."
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Error message shown under the select. When set, the field is marked invalid."
+      },
+      {
+        "name": "label",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Label shown above the select and linked to it."
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Field name submitted with a form."
+      },
+      {
+        "name": "nativeButton",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true",
+        "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+      },
+      {
+        "name": "onValueChange",
+        "type": "((value: TValue) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called with the value of the chosen option."
+      },
+      {
+        "name": "options",
+        "type": "readonly SelectInputOption<TValue>[]",
+        "required": true,
+        "defaultValue": null,
+        "description": "Choices shown in the popup. Each has a value, a label and an optional disabled flag."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Hint shown when nothing is selected."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLButtonElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref to the trigger button."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SelectTriggerState>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+      },
+      {
+        "name": "size",
+        "type": "\"md\" | \"sm\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Visual size of the select."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties | ((state: SelectTriggerState) => CSSProperties | undefined)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+      },
+      {
+        "name": "value",
+        "type": "string | null",
+        "required": false,
+        "defaultValue": null,
+        "description": "Selected value. Pass null when nothing is selected."
+      }
+    ]
+  },
+  {
+    "name": "TextInput",
+    "entryPoint": "twenty-ui/components/input",
+    "slug": "components/input/text-input",
+    "props": [
+      {
+        "name": "className",
+        "type": "string | ((state: InputState) => string | undefined)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Class applied to the input."
+      },
+      {
+        "name": "defaultValue",
+        "type": "string | number | readonly string[]",
+        "required": false,
+        "defaultValue": null,
+        "description": "The default value of the input. Use when uncontrolled."
+      },
+      {
+        "name": "description",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Help text shown under the input. Hidden while an error is shown."
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": null,
+        "description": "Disables the input and dims the label."
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Error message shown under the input. When set, the field is marked invalid."
+      },
+      {
+        "name": "hasFocusRing",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": null,
+        "description": "Shows the focus border. Error styling remains visible."
+      },
+      {
+        "name": "label",
+        "type": "ReactNode",
+        "required": false,
+        "defaultValue": null,
+        "description": "Label shown above the input and linked to it."
+      },
+      {
+        "name": "onChange",
+        "type": "((event: BaseUIEvent<ChangeEvent<HTMLInputElement, HTMLInputElement>>) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Native input change event handler."
+      },
+      {
+        "name": "onValueChange",
+        "type": "((value: string, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Called with the new text."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Hint shown when the input is empty."
+      },
+      {
+        "name": "ref",
+        "type": "Ref<HTMLInputElement>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Ref to the native input element."
+      },
+      {
+        "name": "render",
+        "type": "ReactElement<unknown, string | JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, InputState>",
+        "required": false,
+        "defaultValue": null,
+        "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render."
+      },
+      {
+        "name": "size",
+        "type": "\"md\" | \"sm\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Visual size of the input."
+      },
+      {
+        "name": "style",
+        "type": "CSSProperties | ((state: InputState) => CSSProperties | undefined)",
+        "required": false,
+        "defaultValue": null,
+        "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state."
+      },
+      {
+        "name": "textAlign",
+        "type": "\"end\" | \"start\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Aligns text to the logical start or end of the input. Follows the text direction."
+      },
+      {
+        "name": "value",
+        "type": "string | number | readonly string[]",
+        "required": false,
+        "defaultValue": null,
+        "description": "Current text."
+      }
+    ]
+  },
+  {
     "name": "AnimatedIconCrossfade",
     "entryPoint": "twenty-ui/components/layout",
     "slug": "components/layout/animated-icon-crossfade",
@@ -15601,6 +18056,13 @@
     "slug": "theme/theme-provider",
     "props": [
       {
+        "name": "accentColor",
+        "type": "\"amber\" | \"blue\" | \"bronze\" | \"brown\" | \"crimson\" | \"cyan\" | \"gold\" | \"grass\" | \"gray\" | \"green\" | \"iris\" | \"jade\" | \"lime\" | \"mint\" | \"orange\" | \"pink\" | \"plum\" | \"purple\" | \"red\" | \"ruby\" | \"sky\" | \"tomato\" | \"turquoise\" | \"violet\" | \"yellow\"",
+        "required": false,
+        "defaultValue": null,
+        "description": "Palette the accent tokens point to, on the document root or on a scoped wrapper. A scoped wrapper without one keeps the enclosing palette; blue applies when no provider sets one."
+      },
+      {
         "name": "applyToRoot",
         "type": "boolean",
         "required": false,
@@ -15653,7 +18115,7 @@
   },
   {
     "name": "Icon",
-    "entryPoint": "twenty-ui/icon",
+    "entryPoint": "twenty-ui/icon/provider",
     "slug": "icon/icon",
     "props": [
       {
@@ -15709,7 +18171,7 @@
   },
   {
     "name": "IconsProvider",
-    "entryPoint": "twenty-ui/icon",
+    "entryPoint": "twenty-ui/icon/provider",
     "slug": "icon/icons-provider",
     "props": [
       {
@@ -15758,8 +18220,64 @@
         "name": "size",
         "type": "string | number",
         "required": false,
-        "defaultValue": "14",
+        "defaultValue": "16",
         "description": "Width and height in pixels."
+      },
+      {
+        "name": "stroke",
+        "type": "string | number",
+        "required": false,
+        "defaultValue": "1.6",
+        "description": "Stroke width of the orbit path."
+      }
+    ]
+  },
+  {
+    "name": "ExpansionChevron",
+    "entryPoint": "twenty-ui/icon",
+    "slug": "icon/expansion-chevron",
+    "props": [
+      {
+        "name": "className",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Class applied to the SVG. The icon is always hidden from assistive technology."
+      },
+      {
+        "name": "color",
+        "type": "string",
+        "required": false,
+        "defaultValue": null,
+        "description": "Stroke color of the chevron."
+      },
+      {
+        "name": "isExpanded",
+        "type": "boolean",
+        "required": true,
+        "defaultValue": null,
+        "description": "Whether the container the chevron controls is open."
+      },
+      {
+        "name": "size",
+        "type": "string | number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Width and height in pixels."
+      },
+      {
+        "name": "stroke",
+        "type": "string | number",
+        "required": false,
+        "defaultValue": null,
+        "description": "Stroke width of the chevron."
+      },
+      {
+        "name": "variant",
+        "type": "\"disclosure\" | \"toggle\"",
+        "required": false,
+        "defaultValue": "toggle",
+        "description": "toggle points down and turns up when open. disclosure points to the inline end and turns down when open."
       }
     ]
   },

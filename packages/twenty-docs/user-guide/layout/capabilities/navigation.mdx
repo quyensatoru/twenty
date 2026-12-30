@@ -13,7 +13,7 @@ You can also open the command menu with `Cmd+K` (Mac) or `Ctrl+K` (Windows), sea
 
 ## Reordering items
 
-The order of items in the **Workspace** section is shared across the workspace. With the **Layouts** permission, hover over **Workspace** and click the wrench icon to enter sidebar customization mode. Drag and drop items to change their positions, then save your changes.
+The order of sidebar items is shared across the workspace. With the **Layouts** permission, enter sidebar customization mode (see [Customizing the sidebar](#customizing-the-sidebar)), drag and drop items to change their positions, then save your changes.
 
 Items in **Favorites** are personal to each user and can be reordered by dragging and dropping them without entering customization mode.
 
@@ -27,6 +27,12 @@ To create a folder, right-click in the sidebar or use the `+` button.
 
 Objects you don't use can be hidden from the sidebar. They're not deleted — they're just out of the way. You can show them again anytime from Settings → Data Model.
 
+## Conditional display
+
+Workspace items can be shown only to some people or on some devices. In sidebar customization mode, open the item's menu, click **Visibility**, and change **Everyone** to **Custom rule**. Conditions can use the current user's role, the workspace member, and the device. You build them the same way as [visibility rules on record pages](/user-guide/layout/capabilities/record-pages#conditional-display).
+
+Here, the device depends only on the width of the window: narrow windows count as Mobile. Opening a record in the side panel doesn't change it.
+
 ## Favorites
 
 Pin views, records, or searches to the Favorites section at the top of the sidebar for one-click access. Favorites are personal — each user manages their own.
@@ -39,13 +45,19 @@ Add links to external tools directly in the sidebar. Useful for linking to your 
 
 Press `Cmd+K` (or `Ctrl+K`) to open the command menu — a quick-access search bar for jumping to any record, view, or action without navigating the sidebar.
 
+- Type the name of a settings page, tab or section, such as **Members** or an object's **Fields** tab, to find it under **Settings**. Results only include settings you have access to. When you open the menu from a settings page, the **Settings** section comes first.
 - Choose **Copy link to page** to copy the current page URL, including its view and tab, to your clipboard.
 - Search for **theme** to switch to light, dark, or system appearance. The menu offers the themes you aren't currently using, and your choice is saved to your profile.
 
 ## Customizing the sidebar
 
-To customize the sidebar, hover over the "Workspace" section in the sidebar and click the wrench icon.
+With the **Layouts** permission, you can customize the sidebar on desktop. Hover over the top of the sidebar and click the **Customize sidebar** icon, or right-click in the sidebar and choose **Customize sidebar**.
 
-<img src="/images/user-guide/layout/navigation-edit-icon.png" alt="Sidebar customization icon" />
+In customization mode, you can:
+- Drag and drop items, folders and sections to reorder them
+- Click **Add section** to group items under a new section
+- Click **Add tab** at the bottom of the sidebar to create a tab with its own items
+
+Save your changes to apply them for the whole workspace, or cancel to discard them.
 
 <PageBanner illustration="card-page-navigation" />

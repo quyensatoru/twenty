@@ -36,6 +36,8 @@ type FromUpdateFieldInputToFlatFieldMetadataArgs = {
   | 'flatViewGroupMaps'
   | 'flatViewMaps'
   | 'flatViewFieldMaps'
+  | 'flatViewSortMaps'
+  | 'flatFieldMetadataOptionMaps'
 >;
 
 type FlatFieldMetadataAndIndexToUpdate = {
@@ -52,6 +54,8 @@ export const fromUpdateFieldInputToFlatFieldMetadata = ({
   flatViewGroupMaps,
   flatViewMaps,
   flatViewFieldMaps,
+  flatViewSortMaps,
+  flatFieldMetadataOptionMaps,
   isSystemBuild,
   workspaceCustomApplicationUniversalIdentifier,
 }: FromUpdateFieldInputToFlatFieldMetadataArgs): FieldInputTranspilationResult<FlatFieldMetadataAndIndexToUpdate> => {
@@ -100,6 +104,7 @@ export const fromUpdateFieldInputToFlatFieldMetadata = ({
   const { flatFieldMetadataFromTo, relatedFlatFieldMetadatasFromTo } =
     computeFlatFieldToUpdateAndRelatedFlatFieldToUpdate({
       flatFieldMetadataMaps,
+      flatFieldMetadataOptionMaps,
       flatObjectMetadata,
       fromFlatFieldMetadata: existingFlatFieldMetadataToUpdate,
       rawUpdateFieldInput,
@@ -144,6 +149,7 @@ export const fromUpdateFieldInputToFlatFieldMetadata = ({
     }
   >((accumulator, { fromFlatFieldMetadata, toFlatFieldMetadata }) => {
     const sideEffectResult = handleFlatFieldMetadataUpdateSideEffect({
+      workspaceCustomApplicationUniversalIdentifier,
       flatViewFilterMaps,
       flatViewGroupMaps,
       flatObjectMetadataMaps: existingFlatObjectMetadataMaps,
@@ -153,6 +159,8 @@ export const fromUpdateFieldInputToFlatFieldMetadata = ({
       toFlatFieldMetadata,
       flatViewMaps,
       flatViewFieldMaps,
+      flatViewSortMaps,
+      flatFieldMetadataOptionMaps,
     });
 
     if (sideEffectResult.status === 'fail') {
@@ -173,6 +181,9 @@ export const fromUpdateFieldInputToFlatFieldMetadata = ({
       flatIndexMetadatasToDelete,
       flatViewsToDelete,
       flatViewFieldsToDelete,
+      flatViewFieldsToUpdate,
+      flatViewSortsToDelete,
+      flatViewSortsToUpdate,
       flatViewsToUpdate,
     } = sideEffectResult.result;
 
@@ -221,6 +232,18 @@ export const fromUpdateFieldInputToFlatFieldMetadata = ({
       flatViewFieldsToDelete: [
         ...accumulator.flatViewFieldsToDelete,
         ...flatViewFieldsToDelete,
+      ],
+      flatViewFieldsToUpdate: [
+        ...accumulator.flatViewFieldsToUpdate,
+        ...flatViewFieldsToUpdate,
+      ],
+      flatViewSortsToDelete: [
+        ...accumulator.flatViewSortsToDelete,
+        ...flatViewSortsToDelete,
+      ],
+      flatViewSortsToUpdate: [
+        ...accumulator.flatViewSortsToUpdate,
+        ...flatViewSortsToUpdate,
       ],
       flatViewsToUpdate: [
         ...accumulator.flatViewsToUpdate,

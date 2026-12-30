@@ -1,5 +1,5 @@
 import { trimAndRemoveDuplicatedWhitespacesFromObjectStringProperties } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { v4, v7 } from 'uuid';
 
 import { type CreateViewSortInput } from 'src/engine/metadata-modules/view-sort/dtos/inputs/create-view-sort.input';
 import { ViewSortDirection } from 'twenty-shared/types';
@@ -22,27 +22,35 @@ export const fromCreateViewSortInputToFlatViewSortToCreate = ({
 >): UniversalFlatViewSort & {
   id: string;
 } => {
-  const { viewId, fieldMetadataId, ...createViewSortInput } =
-    trimAndRemoveDuplicatedWhitespacesFromObjectStringProperties(
-      rawCreateViewSortInput,
-      ['fieldMetadataId', 'id', 'viewId'],
-    );
+  const {
+    viewId,
+    fieldMetadataId,
+    relationTargetFieldMetadataId,
+    ...createViewSortInput
+  } = trimAndRemoveDuplicatedWhitespacesFromObjectStringProperties(
+    rawCreateViewSortInput,
+    ['fieldMetadataId', 'id', 'viewId', 'relationTargetFieldMetadataId'],
+  );
 
   const createdAt = new Date().toISOString();
-  const viewSortId = createViewSortInput.id ?? v4();
+  const viewSortId = createViewSortInput.id ?? v7();
 
-  const { fieldMetadataUniversalIdentifier, viewUniversalIdentifier } =
-    resolveEntityRelationUniversalIdentifiers({
-      metadataName: 'viewSort',
-      foreignKeyValues: {
-        fieldMetadataId,
-        viewId,
-      },
-      flatEntityMaps: {
-        flatFieldMetadataMaps,
-        flatViewMaps,
-      },
-    });
+  const {
+    fieldMetadataUniversalIdentifier,
+    viewUniversalIdentifier,
+    relationTargetFieldMetadataUniversalIdentifier,
+  } = resolveEntityRelationUniversalIdentifiers({
+    metadataName: 'viewSort',
+    foreignKeyValues: {
+      fieldMetadataId,
+      viewId,
+      relationTargetFieldMetadataId,
+    },
+    flatEntityMaps: {
+      flatFieldMetadataMaps,
+      flatViewMaps,
+    },
+  });
 
   return {
     id: viewSortId,
@@ -51,9 +59,12 @@ export const fromCreateViewSortInputToFlatViewSortToCreate = ({
     createdAt,
     updatedAt: createdAt,
     deletedAt: null,
+    isActive: true,
+    universalOverrides: null,
     universalIdentifier: createViewSortInput.universalIdentifier ?? v4(),
     direction: createViewSortInput.direction ?? ViewSortDirection.ASC,
     subFieldName: createViewSortInput.subFieldName ?? null,
+    relationTargetFieldMetadataUniversalIdentifier,
     applicationUniversalIdentifier: flatApplication.universalIdentifier,
   };
 };

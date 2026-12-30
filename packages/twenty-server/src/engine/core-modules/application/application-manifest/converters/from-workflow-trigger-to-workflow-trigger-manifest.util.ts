@@ -1,14 +1,18 @@
 import { type WorkflowTriggerManifest } from 'twenty-shared/application';
+import isEqual from 'lodash.isequal';
 import {
   isDefined,
   isNonEmptyArray,
+  isPlainObject,
   sortKeysDeeply,
 } from 'twenty-shared/utils';
 
 import { type WorkflowManifestReferences } from 'src/engine/core-modules/application/application-manifest/types/workflow-manifest-references.type';
+import { computeWorkflowTriggerManifestDefaults } from 'src/engine/core-modules/application/application-manifest/utils/compute-workflow-trigger-manifest-defaults.util';
 import { buildWorkflowManifestInverseReferenceResolvers } from 'src/engine/core-modules/application/application-manifest/utils/build-workflow-manifest-inverse-reference-resolvers.util';
 import { type UpdateEventTriggerSettings } from 'src/modules/workflow/workflow-trigger/automated-trigger/constants/automated-trigger-settings';
 import {
+  type WorkflowAppEventTrigger,
   type WorkflowCronTrigger,
   type WorkflowDatabaseEventTrigger,
   type WorkflowManualTrigger,
@@ -47,7 +51,11 @@ const fromManualTriggerSettings = ({
   settings: WorkflowManualTrigger['settings'];
   resolvers: WorkflowManifestInverseReferenceResolvers;
 }) => {
-  const { availability, icon, isPinned } = settings;
+  const { availability, icon, isPinned, conditionalAvailability } = settings;
+
+  if (isDefined(conditionalAvailability)) {
+    resolvers.markUnsupported('manual trigger visibility rule');
+  }
 
   if (!isDefined(availability) && !isDefined(icon) && !isDefined(isPinned)) {
     return undefined;
@@ -139,11 +147,47 @@ const fromWebhookTriggerSettings = ({
     : { httpMethod: settings.httpMethod, expectedBody: settings.expectedBody };
 };
 
+const fromAppEventTriggerSettings = ({
+  settings,
+  references,
+  resolvers,
+}: {
+  settings: WorkflowAppEventTrigger['settings'];
+  references: Pick<WorkflowManifestReferences, 'eventByUniversalIdentifier'>;
+  resolvers: WorkflowManifestInverseReferenceResolvers;
+}) => {
+  if (
+    !references.eventByUniversalIdentifier?.has(
+      settings.eventUniversalIdentifier,
+    )
+  ) {
+    resolvers.markUnsupported(
+      'app event trigger on an event this application does not declare',
+    );
+  }
+
+  const { eventUniversalIdentifier, filter } = settings;
+
+  return {
+    eventUniversalIdentifier,
+    ...(isDefined(filter)
+      ? {
+          filter: {
+            stepFilterGroups: filter.stepFilterGroups,
+            stepFilters: filter.stepFilters.map(resolvers.fieldReference),
+          },
+        }
+      : {}),
+  };
+};
+
 const fromTriggerSettings = ({
   trigger,
+  references,
   resolvers,
 }: {
   trigger: WorkflowTrigger;
+  references: WorkflowManifestReferences;
   resolvers: WorkflowManifestInverseReferenceResolvers;
 }): unknown => {
   const triggerType: string = trigger.type;
@@ -166,6 +210,12 @@ const fromTriggerSettings = ({
         settings: trigger.settings,
         resolvers,
       });
+    case WorkflowTriggerType.APP_EVENT:
+      return fromAppEventTriggerSettings({
+        settings: trigger.settings,
+        references,
+        resolvers,
+      });
     default:
       return resolvers.markUnsupported(
         `${triggerType} triggers are not supported in application workflows`,
@@ -180,24 +230,43 @@ export const fromWorkflowTriggerToWorkflowTriggerManifest = ({
   trigger: WorkflowTrigger & { universalIdentifier?: string };
   references: WorkflowManifestReferences;
 }): { manifest: WorkflowTriggerManifest } | { reason: string } => {
-  if (!isDefined(trigger.universalIdentifier)) {
-    return { reason: 'workflow trigger without a universal identifier' };
-  }
-
   const resolvers = buildWorkflowManifestInverseReferenceResolvers(references);
-  const settings = fromTriggerSettings({ trigger, resolvers });
+  const settings = fromTriggerSettings({ trigger, references, resolvers });
   const unsupportedReason = resolvers.getUnsupportedReason();
 
   if (isDefined(unsupportedReason)) {
     return { reason: unsupportedReason };
   }
 
+  const manifestWithoutBuilderState = {
+    ...(isDefined(trigger.universalIdentifier)
+      ? { universalIdentifier: trigger.universalIdentifier }
+      : {}),
+    type: trigger.type,
+    nextStepIds: trigger.nextStepIds ?? [],
+    ...(isDefined(settings) ? { settings: sortKeysDeeply(settings) } : {}),
+  } as WorkflowTriggerManifest;
+  const defaults = computeWorkflowTriggerManifestDefaults({
+    trigger: manifestWithoutBuilderState,
+    appEvent:
+      trigger.type === WorkflowTriggerType.APP_EVENT
+        ? references.eventByUniversalIdentifier?.get(
+            trigger.settings.eventUniversalIdentifier,
+          )
+        : undefined,
+  });
+  const { outputSchema } = trigger.settings;
   return {
     manifest: {
-      universalIdentifier: trigger.universalIdentifier,
-      type: trigger.type,
-      nextStepIds: trigger.nextStepIds ?? [],
-      ...(isDefined(settings) ? { settings: sortKeysDeeply(settings) } : {}),
-    } as WorkflowTriggerManifest,
+      ...manifestWithoutBuilderState,
+      ...(trigger.name !== defaults.name ? { name: trigger.name } : {}),
+      ...(isDefined(trigger.position)
+        ? { position: { x: trigger.position.x, y: trigger.position.y } }
+        : {}),
+      ...(isPlainObject(outputSchema) &&
+      !isEqual(outputSchema, defaults.outputSchema)
+        ? { outputSchema: sortKeysDeeply(outputSchema) }
+        : {}),
+    },
   };
 };

@@ -32,21 +32,39 @@ describe('validateAgentTriggers', () => {
     ).toEqual([]);
   });
 
-  it('should accept watched fields on an updated event', () => {
-    expect(
-      validateAgentTriggers({
-        triggers: [
-          {
-            ...DATABASE_EVENT_TRIGGER,
-            type: 'DATABASE_EVENT',
-            settings: {
-              eventName: 'opportunity.updated',
-              updatedFields: ['stage'],
+  it.each(['opportunity.updated', 'opportunity.upserted'])(
+    'should accept watched fields and a condition on %s',
+    (eventName) => {
+      expect(
+        validateAgentTriggers({
+          triggers: [
+            {
+              ...DATABASE_EVENT_TRIGGER,
+              type: 'DATABASE_EVENT',
+              settings: {
+                eventName,
+                updatedFields: ['stage'],
+                condition: "stage == 'CUSTOMER'",
+              },
             },
-          },
-        ],
-      }),
-    ).toEqual([]);
+          ],
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it('should reject a condition that is not text', () => {
+    const errors = validateAgentTriggers({
+      triggers: [
+        {
+          ...DATABASE_EVENT_TRIGGER,
+          type: 'DATABASE_EVENT',
+          settings: { eventName: 'company.created', condition: 42 },
+        },
+      ],
+    });
+
+    expect(errors).toHaveLength(1);
   });
 
   it.each([
@@ -83,6 +101,20 @@ describe('validateAgentTriggers', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('should accept a conversation scope and reject an unknown one', () => {
+    expect(
+      validateAgentTriggers({
+        triggers: [{ ...CRON_TRIGGER, conversation: { scope: 'TRIGGER' } }],
+      }),
+    ).toEqual([]);
+
+    expect(
+      validateAgentTriggers({
+        triggers: [{ ...CRON_TRIGGER, conversation: { scope: 'AGENT' } }],
+      }),
+    ).toHaveLength(1);
+  });
+
   it('should reject an invalid cron pattern', () => {
     const errors = validateAgentTriggers({
       triggers: [
@@ -97,6 +129,58 @@ describe('validateAgentTriggers', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('should reject a blank cron pattern', () => {
+    const errors = validateAgentTriggers({
+      triggers: [{ ...CRON_TRIGGER, type: 'CRON', settings: { pattern: ' ' } }],
+    });
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].message).toContain('cron pattern');
+  });
+
+  it('should keep accepting null for an optional key', () => {
+    expect(
+      validateAgentTriggers({
+        triggers: [
+          { ...CRON_TRIGGER, conversation: null },
+          {
+            ...DATABASE_EVENT_TRIGGER,
+            settings: {
+              eventName: 'company.updated',
+              updatedFields: null,
+              condition: null,
+              batchMode: null,
+            },
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('should accept an app event trigger and reject one without an event', () => {
+    const appEventTrigger: AgentTrigger = {
+      ...CRON_TRIGGER,
+      type: 'APP_EVENT',
+      settings: {
+        eventUniversalIdentifier: '9b2c1d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e',
+      },
+    };
+
+    expect(validateAgentTriggers({ triggers: [appEventTrigger] })).toEqual([]);
+    expect(
+      validateAgentTriggers({
+        triggers: [
+          { ...appEventTrigger, settings: { eventUniversalIdentifier: 'x' } },
+        ],
+      }),
+    ).toHaveLength(1);
+    expect(
+      validateAgentTriggers({
+        triggers: [{ ...appEventTrigger, settings: JSON.parse('{}') }],
+      }),
+    ).toHaveLength(1);
+  });
+
   it('should reject an unknown trigger type', () => {
     const errors = validateAgentTriggers({
       triggers: [
@@ -108,7 +192,7 @@ describe('validateAgentTriggers', () => {
     });
 
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toContain('DATABASE_EVENT, CRON');
+    expect(errors[0].message).toContain('DATABASE_EVENT, CRON, APP_EVENT');
   });
 
   it('should reject a trigger id that is not a UUID', () => {

@@ -14,9 +14,18 @@ export const APPLICATION_REGISTRATION_FRAGMENT = gql`
     sourcePackage
     latestAvailableVersion
     isListed
-    isVetted
     isPreInstalled
     isConfigured
+    billingPrices {
+      universalIdentifier
+      label
+      type
+      billingPeriod
+      amountCents
+      currency
+      per
+      freeQuantity
+    }
     ownerWorkspaceId
     createdAt
     updatedAt

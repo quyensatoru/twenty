@@ -3,16 +3,12 @@ import { Injectable } from '@nestjs/common';
 import { msg } from '@lingui/core/macro';
 import { QUERY_MAX_RECORDS } from 'twenty-shared/constants';
 import { ObjectRecord } from 'twenty-shared/types';
-import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
-import {
-  Brackets,
-  FindOptionsRelations,
-  In,
-  InsertResult,
-  ObjectLiteral,
-} from 'typeorm';
+import { isDefined, isEmptyObject, isNonEmptyArray } from 'twenty-shared/utils';
+import { Brackets, In, InsertResult, ObjectLiteral } from 'typeorm';
 
-import { CommonBaseQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-base-query-runner.service';
+import { ID_ONLY_SELECTED_FIELDS } from 'src/engine/api/common/constants/id-only-selected-fields.constant';
+import { CommonRecordQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-record-query-runner.service';
+import { getRecordQueryBatchKind } from 'src/engine/api/common/common-query-runners/metrics/get-record-query-batch-kind.util';
 import { type ConflictingFieldGroup } from 'src/engine/api/common/common-query-runners/common-create-many-query-runner/types/conflicting-field-group.type';
 import { PartialObjectRecordWithId } from 'src/engine/api/common/common-query-runners/common-create-many-query-runner/types/partial-object-record-with-id.type';
 import { buildWhereConditions } from 'src/engine/api/common/common-query-runners/common-create-many-query-runner/utils/build-where-conditions.util';
@@ -22,9 +18,10 @@ import {
   CommonQueryRunnerException,
   CommonQueryRunnerExceptionCode,
 } from 'src/engine/api/common/common-query-runners/errors/common-query-runner.exception';
-import { STANDARD_ERROR_MESSAGE } from 'src/engine/api/common/common-query-runners/errors/standard-error-message.constant';
+import { STANDARD_ERROR_MESSAGE } from 'src/engine/constants/standard-error-message.constant';
 import { computeMaxFieldCountPerRecord } from 'src/engine/api/common/common-query-runners/utils/compute-max-field-count-per-record.util';
 import { CommonBaseQueryRunnerContext } from 'src/engine/api/common/types/common-base-query-runner-context.type';
+import { type CommonQueryRunResult } from 'src/engine/api/common/types/common-query-result.type';
 import { CommonExtendedQueryRunnerContext } from 'src/engine/api/common/types/common-extended-query-runner-context.type';
 import {
   CommonExtendedInput,
@@ -33,12 +30,10 @@ import {
   CreateManyQueryArgs,
 } from 'src/engine/api/common/types/common-query-args.type';
 import { CommonSelectedFieldsResult } from 'src/engine/api/common/types/common-selected-fields-result.type';
-import { type NestedRelationsReadPathOptions } from 'src/engine/api/common/types/nested-relations-read-path-options.type';
-import { buildColumnsToReturn } from 'src/engine/api/graphql/graphql-query-runner/utils/build-columns-to-return';
-import { buildColumnsToSelect } from 'src/engine/api/graphql/graphql-query-runner/utils/build-columns-to-select';
+import { buildColumnsToReturn } from 'src/engine/api/common/utils/build-columns-to-return';
+import { buildColumnsToSelect } from 'src/engine/api/common/utils/build-columns-to-select';
 import { assertIsValidUuid } from 'src/engine/api/graphql/workspace-query-runner/utils/assert-is-valid-uuid.util';
 import { getAllSelectableColumnNames } from 'src/engine/api/utils/get-all-selectable-column-names.util';
-import { WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { RecordPositionService } from 'src/engine/core-modules/record-position/services/record-position.service';
 import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
 import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
@@ -47,20 +42,19 @@ import { buildFieldMapsFromFlatObjectMetadata } from 'src/engine/metadata-module
 import { type FlatIndexMetadata } from 'src/engine/metadata-modules/flat-index-metadata/types/flat-index-metadata.type';
 import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import { assertMutationNotOnRemoteObject } from 'src/engine/metadata-modules/object-metadata/utils/assert-mutation-not-on-remote-object.util';
-import { RecordSharingMode } from 'src/engine/core-modules/record-share/enums/record-sharing-mode.enum';
-import { ShareWithService } from 'src/engine/core-modules/record-share/services/share-with.service';
-import { type ShareWithInput } from 'src/engine/core-modules/record-share/types/share-with-input.type';
-import { resolveObjectSharing } from 'src/engine/core-modules/record-share/utils/resolve-object-sharing.util';
-import { resolveShareWithToWrite } from 'src/engine/core-modules/record-share/utils/resolve-share-with-to-write.util';
+import { PrivateRecordWriteService } from 'src/engine/permissions/private-record/services/private-record-write.service';
+import { RecordSharingWriteService } from 'src/engine/permissions/record-share/services/record-sharing-write.service';
+import { type ShareWithInput } from 'src/engine/permissions/record-share/types/share-with-input.type';
+import { isRecordSharingEnabled } from 'src/engine/permissions/record-share/utils/is-record-sharing-enabled.util';
+import { resolveCreatedRecordSharingOrThrow } from 'src/engine/permissions/record-share/utils/resolve-created-record-sharing-or-throw.util';
 import { WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace-repository';
-import { RolePermissionConfig } from 'src/engine/twenty-orm/types/role-permission-config.type';
 import { containsNestedRelationCreate } from 'src/engine/twenty-orm/utils/contains-nested-relation-create.util';
 import { getNestedRelationFieldNames } from 'src/engine/twenty-orm/utils/get-nested-relation-field-names.util';
 
 const MAX_NESTED_RELATION_CREATE_DEPTH = 5;
 
 @Injectable()
-export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerService<
+export class CommonCreateManyQueryRunnerService extends CommonRecordQueryRunnerService<
   CreateManyQueryArgs,
   ObjectRecord[]
 > {
@@ -68,7 +62,8 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
 
   constructor(
     private readonly recordPositionService: RecordPositionService,
-    private readonly shareWithService: ShareWithService,
+    private readonly recordSharingWriteService: RecordSharingWriteService,
+    private readonly privateRecordWriteService: PrivateRecordWriteService,
   ) {
     super();
   }
@@ -76,12 +71,9 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
   async run(
     args: CommonExtendedInput<CreateManyQueryArgs>,
     queryRunnerContext: CommonExtendedQueryRunnerContext,
-  ): Promise<ObjectRecord[]> {
-    const { sharingMode } = resolveObjectSharing(queryRunnerContext);
-    const isPrivateObject = sharingMode === RecordSharingMode.PRIVATE;
-
-    if (isPrivateObject || isNonEmptyArray(args.shareWith)) {
-      await this.shareWithService.validateShareWithOrThrow({
+  ): Promise<CommonQueryRunResult<ObjectRecord[]>> {
+    if (isNonEmptyArray(args.shareWith)) {
+      await this.recordSharingWriteService.assertShareWithOrThrow({
         authContext: queryRunnerContext.authContext,
         shareWith: args.shareWith,
       });
@@ -90,7 +82,10 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     if (
       !isDefined(queryRunnerContext.transactionScope) &&
       (isDefined(
-        resolveShareWithToWrite({ sharingMode, shareWith: args.shareWith }),
+        resolveCreatedRecordSharingOrThrow({
+          isRecordSharingEnabled: isRecordSharingEnabled(queryRunnerContext),
+          shareWith: args.shareWith,
+        }),
       ) ||
         containsNestedRelationCreate(
           args.data,
@@ -107,7 +102,6 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
             transactionScope,
             repository: transactionScope.getRepository(
               queryRunnerContext.flatObjectMetadata.nameSingular,
-              queryRunnerContext.rolePermissionConfig,
             ),
           }),
       );
@@ -126,11 +120,11 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     const {
       repository,
       authContext,
-      rolePermissionConfig,
       flatObjectMetadata,
       flatObjectMetadataMaps,
       flatFieldMetadataMaps,
       flatIndexMaps,
+      measureQueryPhase,
     } = queryRunnerContext;
 
     if (!isDefined(flatIndexMaps)) {
@@ -141,88 +135,56 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
       );
     }
 
-    const objectRecords = await this.insertOrUpsertRecords({
-      repository,
-      flatObjectMetadata,
-      flatObjectMetadataMaps,
-      flatFieldMetadataMaps,
-      flatIndexMaps,
-      args,
-      workspaceId: authContext.workspace.id,
-      queryRunnerContext,
+    const kind = getRecordQueryBatchKind(args.data.length);
+
+    const objectRecords = await measureQueryPhase({
+      phase: args.upsert ? 'upsert' : 'insert',
+      kind,
+      run: () =>
+        this.insertOrUpsertRecords({
+          repository,
+          flatObjectMetadata,
+          flatObjectMetadataMaps,
+          flatFieldMetadataMaps,
+          flatIndexMaps,
+          args,
+          workspaceId: authContext.workspace.id,
+          queryRunnerContext,
+        }),
     });
 
-    const upsertedRecords = await this.fetchUpsertedRecords({
-      objectRecords,
-      flatObjectMetadata,
-      flatObjectMetadataMaps,
-      flatFieldMetadataMaps,
-      repository:
-        isPrivateObject && isDefined(queryRunnerContext.transactionScope)
-          ? queryRunnerContext.transactionScope.getRepository(
-              flatObjectMetadata.nameSingular,
-              { shouldBypassPermissionChecks: true },
-            )
-          : repository,
-      selectedFieldsResult: args.selectedFieldsResult,
+    const upsertedRecords = await measureQueryPhase({
+      phase: 'readback',
+      kind,
+      run: () =>
+        this.fetchUpsertedRecords({
+          objectRecords,
+          flatObjectMetadata,
+          flatObjectMetadataMaps,
+          flatFieldMetadataMaps,
+          repository,
+          selectedFieldsResult: args.selectedFieldsResult,
+        }),
     });
 
-    await this.processNestedRelationsIfNeeded({
-      args,
-      records: upsertedRecords,
-      flatObjectMetadata,
-      flatObjectMetadataMaps,
-      flatFieldMetadataMaps,
-      authContext,
-      rolePermissionConfig,
-      repository,
-      nestedRelationsReadPathOptions: this.getNestedRelationsReadPathOptions(),
-    });
+    const relationAggregatedValues = isEmptyObject(
+      args.selectedFieldsResult.relations,
+    )
+      ? {}
+      : await measureQueryPhase({
+          phase: 'relations',
+          kind,
+          run: () =>
+            this.processNestedRelations({
+              records: upsertedRecords,
+              selection: args.selectedFieldsResult,
+              queryRunnerContext,
+              limit: QUERY_MAX_RECORDS,
+              repository,
+            }),
+        });
 
-    return upsertedRecords;
-  }
-
-  private async processNestedRelationsIfNeeded({
-    args,
-    records,
-    flatObjectMetadata,
-    flatObjectMetadataMaps,
-    flatFieldMetadataMaps,
-    authContext,
-    rolePermissionConfig,
-    repository,
-    nestedRelationsReadPathOptions,
-  }: {
-    args: CommonExtendedInput<CreateManyQueryArgs>;
-    records: ObjectRecord[];
-    flatObjectMetadata: FlatObjectMetadata;
-    flatObjectMetadataMaps: FlatEntityMaps<FlatObjectMetadata>;
-    flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>;
-    authContext: WorkspaceAuthContext;
-    rolePermissionConfig?: RolePermissionConfig;
-    repository: WorkspaceRepository<ObjectRecord>;
-    nestedRelationsReadPathOptions: NestedRelationsReadPathOptions;
-  }): Promise<void> {
-    if (!args.selectedFieldsResult.relations) {
-      return;
-    }
-
-    await this.processNestedRelationsHelper.processNestedRelations({
-      flatObjectMetadataMaps,
-      flatFieldMetadataMaps,
-      parentObjectMetadataItem: flatObjectMetadata,
-      parentObjectRecords: records,
-      relations: args.selectedFieldsResult.relations as Record<
-        string,
-        FindOptionsRelations<ObjectLiteral>
-      >,
-      limit: QUERY_MAX_RECORDS,
-      authContext,
-      rolePermissionConfig,
-      repository,
-      selectedFields: args.selectedFieldsResult.select,
-      ...nestedRelationsReadPathOptions,
-    });
+    return { result: upsertedRecords, relationAggregatedValues };
   }
 
   async computeArgs(
@@ -287,8 +249,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
 
     if (!args.upsert) {
       const selectedColumns = buildColumnsToReturn({
-        select: selectedFieldsResult.select,
-        relations: selectedFieldsResult.relations,
+        selection: selectedFieldsResult,
         flatObjectMetadata,
         flatObjectMetadataMaps,
         flatFieldMetadataMaps,
@@ -356,6 +317,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     );
     const existingRecords = await this.findExistingRecords({
       repository,
+      permissionsPrincipals: queryRunnerContext.permissionsPrincipals,
       flatObjectMetadata,
       flatFieldMetadataMaps,
       args,
@@ -382,8 +344,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     };
 
     const columnsToReturn = buildColumnsToReturn({
-      select: selectedFieldsResult.select,
-      relations: selectedFieldsResult.relations,
+      selection: selectedFieldsResult,
       flatObjectMetadata,
       flatObjectMetadataMaps,
       flatFieldMetadataMaps,
@@ -446,12 +407,14 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
 
   private async findExistingRecords({
     repository,
+    permissionsPrincipals,
     flatObjectMetadata,
     flatFieldMetadataMaps,
     args,
     conflictingFieldGroups,
   }: {
     repository: WorkspaceRepository<ObjectLiteral>;
+    permissionsPrincipals: CommonExtendedQueryRunnerContext['permissionsPrincipals'];
     flatObjectMetadata: FlatObjectMetadata;
     flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>;
     args: CreateManyQueryArgs;
@@ -482,12 +445,14 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
       }),
     );
 
-    const restrictedFields =
-      repository.objectRecordsPermissions?.[flatObjectMetadata.id]
-        ?.restrictedFields;
+    const unreadableFieldMetadataIds =
+      await this.recordFieldPermissionsReadService.findUnreadableFields({
+        principals: permissionsPrincipals,
+        objectMetadataId: flatObjectMetadata.id,
+      });
 
     const selectOptions = getAllSelectableColumnNames({
-      restrictedFields: restrictedFields ?? {},
+      unreadableFieldMetadataIds,
       objectMetadata: {
         objectMetadataMapItem: flatObjectMetadata,
         flatFieldMetadataMaps,
@@ -605,15 +570,14 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     shareWith?: ShareWithInput[];
     queryRunnerContext: CommonExtendedQueryRunnerContext;
   }): Promise<void> {
-    const { authContext, flatObjectMetadata, repository, transactionScope } =
+    const { authContext, flatObjectMetadata, transactionScope } =
       queryRunnerContext;
-    const objectSharing = resolveObjectSharing(queryRunnerContext);
-    const shareWithToWrite = resolveShareWithToWrite({
-      sharingMode: objectSharing.sharingMode,
+    const createdRecordSharing = resolveCreatedRecordSharingOrThrow({
+      isRecordSharingEnabled: isRecordSharingEnabled(queryRunnerContext),
       shareWith,
     });
 
-    if (!isDefined(shareWithToWrite)) {
+    if (!isDefined(createdRecordSharing)) {
       return;
     }
 
@@ -625,13 +589,26 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
       );
     }
 
-    await this.shareWithService.insertRecordSharesForCreatedRecords({
+    const recordIds = insertResult.generatedMaps.map((record) => record.id);
+
+    // Before the shares, whose recipients are checked against the private state
+    if (createdRecordSharing.isPrivate) {
+      await this.privateRecordWriteService.setRecordsPrivacyWithoutPermissionCheck(
+        {
+          workspaceId: authContext.workspace.id,
+          objectMetadataId: flatObjectMetadata.id,
+          recordIds,
+          isPrivate: true,
+          transactionScope,
+        },
+      );
+    }
+
+    await this.recordSharingWriteService.insertRecordSharesForCreatedRecords({
       authContext,
-      flatObjectMetadata,
-      objectSharing,
-      recordIds: insertResult.generatedMaps.map((record) => record.id),
-      apiKeyRoleMap: repository.internalContext.apiKeyRoleMap,
-      shareWith: shareWithToWrite,
+      objectMetadataId: flatObjectMetadata.id,
+      recordIds,
+      createdRecordSharing,
       transactionScope,
     });
   }
@@ -685,7 +662,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
           {
             data: targetRecords,
             shareWith,
-            selectedFields: { id: true },
+            selectedFields: ID_ONLY_SELECTED_FIELDS,
           },
           {
             ...queryRunnerContext,
@@ -720,8 +697,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     );
 
     const columnsToSelect = buildColumnsToSelect({
-      select: selectedFieldsResult.select,
-      relations: selectedFieldsResult.relations,
+      selection: selectedFieldsResult,
       flatObjectMetadata,
       flatObjectMetadataMaps,
       flatFieldMetadataMaps,
@@ -749,22 +725,6 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     return upsertedRecords as ObjectRecord[];
   }
 
-  async processQueryResult(
-    queryResult: ObjectRecord[],
-    flatObjectMetadata: FlatObjectMetadata,
-    flatObjectMetadataMaps: FlatEntityMaps<FlatObjectMetadata>,
-    flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>,
-    authContext: WorkspaceAuthContext,
-  ): Promise<ObjectRecord[]> {
-    return await this.commonResultGettersService.processRecordArray(
-      queryResult,
-      flatObjectMetadata,
-      flatObjectMetadataMaps,
-      flatFieldMetadataMaps,
-      authContext.workspace.id,
-    );
-  }
-
   private getRecordWithoutCreatedBy(
     record: PartialObjectRecordWithId,
     flatObjectMetadata: FlatObjectMetadata,
@@ -790,7 +750,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
       );
     }
 
-    if ('createdBy' in record && createdByFieldMetadata.isSystem === true) {
+    if ('createdBy' in record && createdByFieldMetadata.isSystem) {
       const { createdBy: _createdBy, ...recordWithoutCreatedBy } = record;
 
       recordWithoutCreatedByUpdate = recordWithoutCreatedBy;
@@ -813,7 +773,7 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
     return (
       args.data.length *
       computeMaxFieldCountPerRecord({
-        selectedFieldsResult,
+        selection: selectedFieldsResult,
         flatObjectMetadata,
         flatObjectMetadataMaps,
         flatFieldMetadataMaps,

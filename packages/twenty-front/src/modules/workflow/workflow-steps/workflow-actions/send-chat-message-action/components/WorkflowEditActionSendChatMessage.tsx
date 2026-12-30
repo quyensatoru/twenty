@@ -9,13 +9,13 @@ import { WorkflowStepFooter } from '@/workflow/workflow-steps/components/Workflo
 import { WorkflowConversationFields } from '@/workflow/workflow-steps/workflow-actions/components/WorkflowConversationFields';
 import { WorkflowSendChatMessageToolArguments } from '@/workflow/workflow-steps/workflow-actions/send-chat-message-action/components/WorkflowSendChatMessageToolArguments';
 import { WorkflowVariablePicker } from '@/workflow/workflow-variables/components/WorkflowVariablePicker';
-import { t } from '@lingui/core/macro';
 import { useEffect, useMemo, useState } from 'react';
-import { CoreObjectNameSingular } from 'twenty-shared/types';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
 import { type WorkflowConversation } from 'twenty-shared/workflow';
 import { useDebouncedCallback } from 'use-debounce';
+import { useLingui } from '@lingui/react/macro';
 
 type SendChatMessageFormData =
   WorkflowSendChatMessageAction['settings']['input'];
@@ -38,14 +38,15 @@ export const WorkflowEditActionSendChatMessage = ({
   action,
   actionOptions,
 }: WorkflowEditActionSendChatMessageProps) => {
-  const { toolIndex } = useGetToolIndex();
+  const { t } = useLingui();
+  const { toolIndex } = useGetToolIndex({ isRefreshedOnMount: true });
   const [formData, setFormData] = useState<SendChatMessageFormData>(
     action.settings.input,
   );
 
   const saveAction = useDebouncedCallback(
     (nextFormData: SendChatMessageFormData) => {
-      if (actionOptions.readonly === true) {
+      if (actionOptions.readonly) {
         return;
       }
 
@@ -76,6 +77,13 @@ export const WorkflowEditActionSendChatMessage = ({
     value: string,
   ) => {
     updateFormData({ ...formData, [fieldName]: value });
+  };
+
+  const handleAssigneeChange = (assigneeWorkspaceMemberId: string | null) => {
+    updateFormData({
+      ...formData,
+      assigneeWorkspaceMemberId: assigneeWorkspaceMemberId ?? '',
+    });
   };
 
   const handleConversationChange = (conversation: WorkflowConversation) => {
@@ -122,20 +130,29 @@ export const WorkflowEditActionSendChatMessage = ({
           },
         ]
       : [noneOption, ...indexedToolOptions];
-  }, [toolIndex, storedToolName]);
+  }, [toolIndex, storedToolName, t]);
 
   return (
     <>
       <WorkflowStepBody>
         <FormSingleRecordPicker
           label={t`Recipient`}
-          objectNameSingulars={[CoreObjectNameSingular.WorkspaceMember]}
+          objectNameSingulars={[StandardObjectNameSingular.WorkspaceMember]}
           defaultValue={formData.workspaceMemberId}
           onChange={(workspaceMemberId) =>
             handleFieldChange('workspaceMemberId', workspaceMemberId ?? '')
           }
           disabled={actionOptions.readonly}
           testId="workflow-edit-action-send-chat-message-recipient"
+          VariablePicker={WorkflowVariablePicker}
+        />
+        <FormSingleRecordPicker
+          label={t`Assignee`}
+          objectNameSingulars={[StandardObjectNameSingular.WorkspaceMember]}
+          defaultValue={formData.assigneeWorkspaceMemberId}
+          onChange={handleAssigneeChange}
+          disabled={actionOptions.readonly}
+          testId="workflow-edit-action-send-chat-message-assignee"
           VariablePicker={WorkflowVariablePicker}
         />
         <WorkflowConversationFields

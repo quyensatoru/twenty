@@ -23,9 +23,7 @@ export class MessagingImportFolderMessagesService {
       case ConnectedAccountProvider.GOOGLE: {
         const foldersScopedToImportedFolder = messageChannel.messageFolders.map(
           (folder) => ({
-            name: folder.name,
             externalId: folder.externalId,
-            parentFolderId: folder.parentFolderId,
             isSynced: folder.id === messageFolder.id,
           }),
         );
@@ -37,6 +35,7 @@ export class MessagingImportFolderMessagesService {
             {
               messageFolderImportPolicy:
                 MessageFolderImportPolicy.SELECTED_FOLDERS,
+              excludeGroupEmails: messageChannel.excludeGroupEmails,
             },
           );
 

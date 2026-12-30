@@ -8,11 +8,10 @@ import { buildJsonRpcError } from 'src/engine/api/mcp/utils/build-json-rpc-error
 import {
   PermissionsException,
   PermissionsExceptionCode,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
+} from 'src/engine/permissions/permissions.exception';
 
 describe('buildJsonRpcError', () => {
   it.each([
-    [McpExceptionCode.METHOD_NOT_FOUND, -32601],
     [McpExceptionCode.INVALID_PARAMS, -32602],
     [McpExceptionCode.FORBIDDEN, -32000],
   ])('should map the %s MCP exception to code %p', (code, jsonRpcCode) => {

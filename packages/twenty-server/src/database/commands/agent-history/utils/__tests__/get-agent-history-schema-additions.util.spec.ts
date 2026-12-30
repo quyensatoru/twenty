@@ -13,10 +13,10 @@ const createStandardMetadata = () =>
   }).allFlatEntityMaps;
 
 const HISTORY_IDENTIFIERS: string[] = [
-  STANDARD_OBJECTS.agentChatThread.universalIdentifier,
+  STANDARD_OBJECTS.inboxThread.universalIdentifier,
   STANDARD_OBJECTS.agentTurn.universalIdentifier,
-  STANDARD_OBJECTS.agentMessage.universalIdentifier,
-  STANDARD_OBJECTS.agentMessagePart.universalIdentifier,
+  STANDARD_OBJECTS.inboxMessage.universalIdentifier,
+  STANDARD_OBJECTS.inboxMessagePart.universalIdentifier,
 ];
 
 // A workspace about to be migrated: every other standard object is installed.
@@ -47,20 +47,6 @@ describe('getAgentHistorySchemaAdditions', () => {
     expect(
       additions.objects.map((object) => object.universalIdentifier).sort(),
     ).toEqual([...HISTORY_IDENTIFIERS].sort());
-    expect(
-      additions.objects.every(
-        (object) =>
-          object.readability === MetadataReadability.SYSTEM &&
-          object.writability === MetadataWritability.SYSTEM,
-      ),
-    ).toBe(true);
-    expect(
-      additions.fields
-        .filter((field) =>
-          HISTORY_IDENTIFIERS.includes(field.objectMetadataUniversalIdentifier),
-        )
-        .every((field) => field.writability === MetadataWritability.SYSTEM),
-    ).toBe(true);
     expect(additions.fields.length).toBeGreaterThan(0);
     expect(additions.indexes.length).toBeGreaterThan(0);
     const historyIdentifiers = new Set<string>(HISTORY_IDENTIFIERS);
@@ -94,13 +80,13 @@ describe('getAgentHistorySchemaAdditions', () => {
 
     expect(fieldIdentifiers).toEqual(
       expect.arrayContaining([
-        STANDARD_OBJECTS.agentChatThread.fields.attachments.universalIdentifier,
-        STANDARD_OBJECTS.attachment.fields.targetAgentChatThread
+        STANDARD_OBJECTS.inboxThread.fields.attachments.universalIdentifier,
+        STANDARD_OBJECTS.attachment.fields.targetInboxThread
           .universalIdentifier,
       ]),
     );
     expect(indexIdentifiers).toContain(
-      STANDARD_OBJECTS.attachment.indexes.agentChatThreadIdIndex
+      STANDARD_OBJECTS.attachment.indexes.inboxThreadIdIndex
         .universalIdentifier,
     );
     expect(fieldIdentifiers).not.toContain(
@@ -115,7 +101,7 @@ describe('getAgentHistorySchemaAdditions', () => {
     const standard = createStandardMetadata();
     const existing = structuredClone(standard);
     const indexIdentifier =
-      STANDARD_OBJECTS.attachment.indexes.agentChatThreadIdIndex
+      STANDARD_OBJECTS.attachment.indexes.inboxThreadIdIndex
         .universalIdentifier;
 
     delete existing.flatIndexMaps.byUniversalIdentifier[indexIdentifier];
@@ -125,30 +111,6 @@ describe('getAgentHistorySchemaAdditions', () => {
     expect(additions.fields).toEqual([]);
     expect(additions.indexes.map((index) => index.universalIdentifier)).toEqual(
       [indexIdentifier],
-    );
-  });
-
-  it('keeps the attachment side of the chat thread target standard', () => {
-    const standard = createStandardMetadata();
-    const additions = getAgentHistorySchemaAdditions({
-      existing: {
-        flatObjectMetadataMaps: createExistingObjectsWithoutHistory(standard),
-        flatFieldMetadataMaps: createEmptyFlatEntityMaps(),
-        flatIndexMaps: createEmptyFlatEntityMaps(),
-      },
-      standard,
-    });
-    const targetIdentifier =
-      STANDARD_OBJECTS.attachment.fields.targetAgentChatThread
-        .universalIdentifier;
-
-    expect(
-      additions.fields.find(
-        (field) => field.universalIdentifier === targetIdentifier,
-      )?.writability,
-    ).toBe(
-      standard.flatFieldMetadataMaps.byUniversalIdentifier[targetIdentifier]
-        ?.writability,
     );
   });
 
@@ -162,7 +124,7 @@ describe('getAgentHistorySchemaAdditions', () => {
       standard: createStandardMetadata(),
     });
     const targetIdentifier =
-      STANDARD_OBJECTS.agentChatThreadTarget.universalIdentifier;
+      STANDARD_OBJECTS.inboxThreadTarget.universalIdentifier;
 
     // The target is provisioned later in the upgrade by its own command, so nothing here may reference it yet
     expect(
@@ -194,7 +156,7 @@ describe('getAgentHistorySchemaAdditions', () => {
           createExistingObjectsWithoutHistory(standard);
 
         delete flatObjectMetadataMaps.byUniversalIdentifier[
-          STANDARD_OBJECTS.agentChatThreadTarget.universalIdentifier
+          STANDARD_OBJECTS.inboxThreadTarget.universalIdentifier
         ];
 
         return flatObjectMetadataMaps;
@@ -245,10 +207,8 @@ describe('getAgentHistorySchemaAdditions', () => {
 
     expect(additions.fields.map((field) => field.universalIdentifier)).toEqual(
       expect.arrayContaining([
-        STANDARD_OBJECTS.agentChatThread.fields.recordTargets
-          .universalIdentifier,
-        STANDARD_OBJECTS.agentChatThreadTarget.fields.thread
-          .universalIdentifier,
+        STANDARD_OBJECTS.inboxThread.fields.recordTargets.universalIdentifier,
+        STANDARD_OBJECTS.inboxThreadTarget.fields.thread.universalIdentifier,
       ]),
     );
   });
@@ -261,24 +221,8 @@ describe('getAgentHistorySchemaAdditions', () => {
       objects: [],
       fields: [],
       indexes: [],
+      protectedFieldUniversalIdentifiers: [],
     });
-  });
-
-  it('accepts protected legacy history before the sharing upgrade', () => {
-    const standard = createStandardMetadata();
-    const existing = createStandardMetadata();
-    Object.assign(
-      existing.flatObjectMetadataMaps.byUniversalIdentifier[
-        STANDARD_OBJECTS.agentChatThread.universalIdentifier
-      ]!,
-      {
-        readability: MetadataReadability.SYSTEM,
-        writability: MetadataWritability.SYSTEM,
-      },
-    );
-    expect(
-      getAgentHistorySchemaAdditions({ existing, standard }).objects,
-    ).toEqual([]);
   });
 
   it('repairs missing fields and indexes without recreating existing objects', () => {
@@ -297,18 +241,36 @@ describe('getAgentHistorySchemaAdditions', () => {
   });
 
   it.each([
-    { readability: MetadataReadability.OPEN },
+    {
+      readability: MetadataReadability.OPEN,
+      writability: MetadataWritability.SYSTEM,
+    },
     {
       readability: MetadataReadability.SYSTEM,
       writability: MetadataWritability.OPEN,
     },
+  ])('rejects legacy protection drift: %o', (legacyObjectAccess) => {
+    const standard = createStandardMetadata();
+    expect(() =>
+      getAgentHistorySchemaAdditions({
+        existing: createStandardMetadata(),
+        standard,
+        legacyObjectAccessByUniversalIdentifier: {
+          [STANDARD_OBJECTS.inboxThread.universalIdentifier]:
+            legacyObjectAccess,
+        },
+      }),
+    ).toThrow('protections have drifted');
+  });
+
+  it.each([
     { isSearchable: true },
     { isAuditLogged: true },
     { nameSingular: 'unexpectedName' },
   ])('rejects protection drift: %o', (changes) => {
     const standard = createStandardMetadata();
     const existing = createStandardMetadata();
-    const identifier = STANDARD_OBJECTS.agentChatThread.universalIdentifier;
+    const identifier = STANDARD_OBJECTS.inboxThread.universalIdentifier;
     Object.assign(
       existing.flatObjectMetadataMaps.byUniversalIdentifier[identifier]!,
       changes,

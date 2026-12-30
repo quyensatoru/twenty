@@ -5,10 +5,9 @@ import {
   IconCreativeCommonsSa,
   IconCurrencyDollar,
   IconUser,
-} from '@tabler/icons-react';
+} from '@/icons';
 import { THEME_LIGHT } from 'twenty-ui/theme';
 
-import { previewFontSize } from '@/app-preview/preview-font-size';
 import { PreviewAvatar } from '@/app-preview/primitives/PreviewAvatar';
 
 import { type DealData } from '../types/deal-data';
@@ -16,6 +15,7 @@ import { CompanyChip } from './CompanyChip';
 import { CreatedByChip } from './CreatedByChip';
 import { DealPersonChip } from './DealPersonChip';
 import { FieldRow } from './FieldRow';
+import { DURATION } from '@/tokens';
 
 const CardHeader = styled.div`
   align-items: center;
@@ -35,7 +35,7 @@ const CardIdentifier = styled.div`
 const CardTitle = styled.span`
   color: ${THEME_LIGHT.font.color.primary};
   flex: 1 1 auto;
-  font-size: ${previewFontSize(THEME_LIGHT.font.size.md)};
+  font-size: ${THEME_LIGHT.font.size.md};
   font-weight: ${THEME_LIGHT.font.weight.medium};
   line-height: 1.4;
   min-width: 0;
@@ -55,7 +55,7 @@ const CardCheckbox = styled.div`
   overflow: hidden;
   padding: 5px;
   pointer-events: none;
-  transition: all ease-in-out 160ms;
+  transition: all ease-in-out ${DURATION.xxs};
 `;
 
 const CheckboxBox = styled.div`
@@ -75,7 +75,7 @@ const CardFields = styled.div`
 
 const FieldText = styled.span`
   color: ${THEME_LIGHT.font.color.primary};
-  font-size: ${previewFontSize(THEME_LIGHT.font.size.md)};
+  font-size: ${THEME_LIGHT.font.size.md};
   font-weight: ${THEME_LIGHT.font.weight.regular};
   line-height: 1.4;
   min-width: 0;

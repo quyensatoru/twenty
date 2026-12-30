@@ -1,19 +1,22 @@
-import { PreComputedChipGeneratorsContext } from '@/object-metadata/contexts/PreComputedChipGeneratorsContext';
+import { useIdentifierGqlFields } from '@/object-record/graphql/record-gql-fields/hooks/useIdentifierGqlFields';
+import { recordChipGeneratorsSelector } from '@/object-metadata/states/recordChipGeneratorsSelector';
 import { useFieldMetadataItemById } from '@/object-metadata/hooks/useFieldMetadataItemById';
 import { getFieldMetadataItemGqlFieldName } from '@/object-metadata/utils/getFieldMetadataItemGqlFieldName';
 import { isManyToOneRelationField } from '@/object-metadata/utils/isManyToOneRelationField';
 import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
 import { getRecordGroupByValueLabel } from '@/object-record/record-show/utils/getRecordGroupByValueLabel';
 import { useGetCurrentViewOnly } from '@/views/hooks/useGetCurrentViewOnly';
-import { useContext } from 'react';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useRecordShowPageGroupByBreadcrumbInfo = ({
   objectNameSingular,
   objectRecordId,
+  shouldSkip,
 }: {
   objectNameSingular: string;
   objectRecordId: string;
+  shouldSkip: boolean;
 }) => {
   const { currentView } = useGetCurrentViewOnly();
 
@@ -30,7 +33,7 @@ export const useRecordShowPageGroupByBreadcrumbInfo = ({
     recordGqlFields: isDefined(groupByFieldGqlName)
       ? { [groupByFieldGqlName]: true }
       : undefined,
-    skip: !isDefined(groupByFieldMetadataItem),
+    skip: shouldSkip || !isDefined(groupByFieldMetadataItem),
   });
 
   const rawGroupFieldValue = isDefined(groupByFieldGqlName)
@@ -55,16 +58,21 @@ export const useRecordShowPageGroupByBreadcrumbInfo = ({
   const shouldFetchRelationRecord =
     isDefined(relationObjectNameSingular) && isDefined(relationRecordId);
 
+  const relationIdentifierGqlFields = useIdentifierGqlFields({
+    objectNameSingular: relationObjectNameSingular ?? objectNameSingular,
+  });
+
   const { record: relationRecord, loading: isLoadingRelationRecord } =
     useFindOneRecord({
       objectNameSingular: relationObjectNameSingular ?? objectNameSingular,
+      recordGqlFields: relationIdentifierGqlFields,
       objectRecordId: relationRecordId ?? '',
-      skip: !shouldFetchRelationRecord,
+      skip: shouldSkip || !shouldFetchRelationRecord,
       withSoftDeleted: true,
     });
 
-  const { identifierChipGeneratorPerObject } = useContext(
-    PreComputedChipGeneratorsContext,
+  const { identifierChipGeneratorPerObject } = useAtomStateValue(
+    recordChipGeneratorsSelector,
   );
 
   const identifierChipGenerator = isDefined(relationObjectNameSingular)

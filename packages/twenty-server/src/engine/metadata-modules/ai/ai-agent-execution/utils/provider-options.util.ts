@@ -7,7 +7,7 @@ import {
   AI_SDK_ANTHROPIC,
   AI_SDK_AZURE,
   AI_SDK_OPENAI,
-} from 'src/engine/metadata-modules/ai/ai-models/constants/ai-sdk-package.const';
+} from 'src/engine/metadata-modules/ai/ai-models/constants/ai-sdk-package.constant';
 import { type AiModelConfig } from 'src/engine/metadata-modules/ai/ai-models/types/ai-model-config.type';
 import { supportsBedrockCachePoint } from 'src/engine/metadata-modules/ai/ai-models/utils/supports-bedrock-cache-point.util';
 
@@ -15,12 +15,20 @@ type CacheModel = Pick<AiModelConfig, 'sdkPackage' | 'modelFamily'>;
 
 const BEDROCK_CACHE_POINT = { cachePoint: { type: 'default' } };
 
+// The call-level breakpoint caches the whole prompt only; this lets conversations share the system prompt
 export const getCacheProviderOptions = (
   model: CacheModel,
-): ProviderOptions | undefined =>
-  supportsBedrockCachePoint(model)
-    ? { bedrock: { ...BEDROCK_CACHE_POINT } }
-    : undefined;
+): ProviderOptions | undefined => {
+  if (supportsBedrockCachePoint(model)) {
+    return { bedrock: { ...BEDROCK_CACHE_POINT } };
+  }
+
+  if (model.sdkPackage === AI_SDK_ANTHROPIC) {
+    return { anthropic: { cacheControl: { type: 'ephemeral' } } };
+  }
+
+  return undefined;
+};
 
 export const getCallLevelProviderOptions = ({
   sdkPackage,
@@ -95,7 +103,9 @@ export const injectCacheBreakpoint = (
   return messages.map((message, index) => {
     const providerOptions = omitBedrockCachePoint(message.providerOptions);
 
-    if (index !== lastIdx) return { ...message, providerOptions };
+    if (index !== lastIdx) {
+      return { ...message, providerOptions };
+    }
 
     return {
       ...message,

@@ -1,4 +1,5 @@
-import { t } from '@lingui/core/macro';
+import { useUpdateDraftDashboardFilter } from '@/page-layout/dashboard-filters/hooks/useUpdateDraftDashboardFilter';
+import { dashboardFilterEditingIdComponentState } from '@/page-layout/dashboard-filters/states/dashboardFilterEditingIdComponentState';
 import { useUpdatePageLayoutTab } from '@/page-layout/hooks/useUpdatePageLayoutTab';
 import { useUpdatePageLayoutWidget } from '@/page-layout/hooks/useUpdatePageLayoutWidget';
 import { pageLayoutDraftComponentState } from '@/page-layout/states/pageLayoutDraftComponentState';
@@ -19,9 +20,10 @@ import { isNonEmptyString } from '@sniptt/guards';
 import { useState } from 'react';
 import { SidePanelPages } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { useIcons } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { useTheme } from 'twenty-ui/theme';
 import { HeaderIdentifier } from '@/ui/layout/page/components/HeaderIdentifier';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledClickableIconWrapper = styled.div`
   cursor: pointer;
@@ -39,6 +41,7 @@ export const SidePanelPageLayoutInfo = ({
 }: {
   pageLayoutId: string;
 }) => {
+  const { t } = useLingui();
   const theme = useTheme();
   const { getIcon } = useIcons();
   const sidePanelPageInfo = useAtomStateValue(sidePanelPageInfoSelector);
@@ -69,9 +72,16 @@ export const SidePanelPageLayoutInfo = ({
     pageLayoutId,
   );
 
+  const dashboardFilterEditingId = useAtomComponentStateValue(
+    dashboardFilterEditingIdComponentState,
+    pageLayoutId,
+  );
+
   const { updateSidePanelPageInfo } = useUpdateSidePanelPageInfo();
   const { updatePageLayoutWidget } = useUpdatePageLayoutWidget(pageLayoutId);
   const { updatePageLayoutTab } = useUpdatePageLayoutTab(pageLayoutId);
+  const { updateDraftDashboardFilter } =
+    useUpdateDraftDashboardFilter(pageLayoutId);
 
   const [editedTitle, setEditedTitle] = useState<string | null>(null);
 
@@ -80,6 +90,7 @@ export const SidePanelPageLayoutInfo = ({
     draftPageLayout: pageLayoutDraft,
     pageLayoutEditingWidgetId,
     openTabId: pageLayoutTabSettingsOpenTabId,
+    dashboardFilterEditingId,
     editedTitle,
   });
 
@@ -122,6 +133,14 @@ export const SidePanelPageLayoutInfo = ({
       isDefined(tab)
     ) {
       updatePageLayoutTab(tab.id, { title: finalTitle });
+    } else if (
+      sidePanelPage === SidePanelPages.DashboardFilterSettings &&
+      isDefined(dashboardFilterEditingId)
+    ) {
+      updateDraftDashboardFilter({
+        filterId: dashboardFilterEditingId,
+        edit: { label: finalTitle },
+      });
     } else if (isDefined(widgetInEditMode)) {
       updatePageLayoutWidget(widgetInEditMode.id, {
         title: finalTitle,
@@ -136,6 +155,17 @@ export const SidePanelPageLayoutInfo = ({
   ) : undefined;
 
   const handleIconChange = ({ iconKey }: { iconKey: string }) => {
+    if (
+      sidePanelPage === SidePanelPages.DashboardFilterSettings &&
+      isDefined(dashboardFilterEditingId)
+    ) {
+      updateDraftDashboardFilter({
+        filterId: dashboardFilterEditingId,
+        edit: { icon: iconKey },
+      });
+      return;
+    }
+
     if (!isDefined(tab)) {
       return;
     }
@@ -143,22 +173,21 @@ export const SidePanelPageLayoutInfo = ({
     updatePageLayoutTab(tab.id, { icon: iconKey });
   };
 
-  const iconElement =
-    isIconEditable && isDefined(tab) ? (
-      <IconPicker
-        dropdownId={`page-layout-tab-icon-picker-${tab.id}`}
-        selectedIconKey={selectedIconKey ?? undefined}
-        onChange={handleIconChange}
-        className={iconPickerContainerStyles}
-        clickableComponent={
-          <StyledClickableIconWrapper aria-label={t`Choose icon`}>
-            {renderedIcon}
-          </StyledClickableIconWrapper>
-        }
-      />
-    ) : (
-      renderedIcon
-    );
+  const iconElement = isIconEditable ? (
+    <IconPicker
+      dropdownId={`page-layout-header-icon-picker-${sidePanelPage}-${pageLayoutId}`}
+      selectedIconKey={selectedIconKey ?? undefined}
+      onChange={handleIconChange}
+      className={iconPickerContainerStyles}
+      clickableComponent={
+        <StyledClickableIconWrapper aria-label={t`Choose icon`}>
+          {renderedIcon}
+        </StyledClickableIconWrapper>
+      }
+    />
+  ) : (
+    renderedIcon
+  );
 
   return (
     <HeaderIdentifier

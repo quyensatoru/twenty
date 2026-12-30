@@ -48,6 +48,7 @@ export const optimisticallyApplyUpdateActionOnAllFlatEntityMaps = ({
     case 'viewSort':
     case 'rowLevelPermissionPredicate':
     case 'rowLevelPermissionPredicateGroup':
+    case 'rowLevelPermissionRule':
     case 'viewFilterGroup':
     case 'logicFunction':
     case 'viewFilter':
@@ -58,10 +59,13 @@ export const optimisticallyApplyUpdateActionOnAllFlatEntityMaps = ({
     case 'pageLayout':
     case 'pageLayoutWidget':
     case 'pageLayoutTab':
+    case 'pageLayoutFilter':
+    case 'pageLayoutFilterBinding':
     case 'commandMenuItem':
     case 'frontComponent':
     case 'navigationMenuItem':
     case 'rolePermissionFlag':
+    case 'roleApplication':
     case 'permissionFlag':
     case 'objectPermission':
     case 'fieldPermission':
@@ -72,10 +76,14 @@ export const optimisticallyApplyUpdateActionOnAllFlatEntityMaps = ({
     case 'workflowVersion':
     case 'connectionProvider':
     case 'messagingProvider':
+    case 'eventMetadata':
+    case 'trigger':
     case 'timelineActivityType':
     case 'agentChatChannel':
     case 'agentChatChannelRole':
     case 'settingsMenuItem':
+    case 'fieldMetadataOption':
+    case 'relatedRecordPath':
     case 'validationRule':
     case 'searchFieldMetadata': {
       const flatEntityMapsKey = getMetadataFlatEntityMapsKey(

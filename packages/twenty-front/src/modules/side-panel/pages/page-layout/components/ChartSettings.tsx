@@ -1,3 +1,7 @@
+import { dashboardDraftFiltersComponentSelector } from '@/page-layout/dashboard-filters/states/selectors/dashboardDraftFiltersComponentSelector';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
+import { FeatureFlagKey } from '~/generated-metadata/graphql';
 import { SidePanelGroup } from '@/side-panel/components/SidePanelGroup';
 import { SidePanelList } from '@/side-panel/components/SidePanelList';
 import { useUpdateSidePanelPageInfo } from '@/side-panel/hooks/useUpdateSidePanelPageInfo';
@@ -16,14 +20,17 @@ import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadat
 import { hasWidgetTooManyGroupsComponentState } from '@/page-layout/widgets/graph/states/hasWidgetTooManyGroupsComponentState';
 import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
-import { isFieldMetadataDateKind } from 'twenty-shared/utils';
+import { isDefined, isFieldMetadataDateKind } from 'twenty-shared/utils';
 
 import { GraphType } from '@/side-panel/pages/page-layout/types/GraphType';
 import { assertChartWidgetOrThrow } from '@/side-panel/pages/page-layout/utils/assertChartWidgetOrThrow';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { fieldMetadataItemByIdMapSelector } from '@/object-metadata/states/fieldMetadataItemByIdMapSelector';
+import { getDashboardFilterRules } from '@/side-panel/pages/page-layout/utils/getDashboardFilterRules';
 import { getCurrentGraphTypeFromConfig } from '@/side-panel/pages/page-layout/utils/getCurrentGraphTypeFromConfig';
 import { isWidgetConfigurationOfType } from '@/side-panel/pages/page-layout/utils/isWidgetConfigurationOfType';
 import { type PageLayoutWidget } from '@/page-layout/types/PageLayoutWidget';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledSidePanelContainer = styled.div`
   display: flex;
@@ -33,15 +40,26 @@ const StyledSidePanelContainer = styled.div`
 `;
 
 export const ChartSettings = ({ widget }: { widget: PageLayoutWidget }) => {
+  const { t } = useLingui();
   const { updateSidePanelPageInfo } = useUpdateSidePanelPageInfo();
   const { pageLayoutId } = usePageLayoutSidePanelTarget();
   const { updateCurrentWidgetConfig } =
     useUpdateCurrentWidgetConfig(pageLayoutId);
   const { objectMetadataItems } = useObjectMetadataItems();
+  const fieldMetadataItemByIdMap = useAtomStateValue(
+    fieldMetadataItemByIdMapSelector,
+  );
 
   assertChartWidgetOrThrow(widget);
 
   const configuration = widget.configuration;
+  const isDashboardFiltersEnabled = useIsFeatureEnabled(
+    FeatureFlagKey.IS_DASHBOARD_FILTERS_ENABLED,
+  );
+  const draftFilters = useAtomComponentSelectorValue(
+    dashboardDraftFiltersComponentSelector,
+    pageLayoutId,
+  );
 
   const { getChartSettingsValues } = useChartSettingsValues({
     objectMetadataId: widget.objectMetadataId,
@@ -87,6 +105,16 @@ export const ChartSettings = ({ widget }: { widget: PageLayoutWidget }) => {
   const objectMetadataItem = objectMetadataItems.find(
     (item) => item.id === widget.objectMetadataId,
   );
+
+  const connectedDashboardFilterCount =
+    isDashboardFiltersEnabled && isDefined(objectMetadataItem)
+      ? getDashboardFilterRules({
+          filters: draftFilters,
+          widgetId: widget.id,
+          objectMetadataId: objectMetadataItem.id,
+          fieldMetadataItemByIdMap,
+        }).length
+      : 0;
 
   const visibleItemIds = chartSettings.flatMap((group) =>
     group.items
@@ -173,6 +201,7 @@ export const ChartSettings = ({ widget }: { widget: PageLayoutWidget }) => {
                   item={item}
                   objectMetadataId={widget.objectMetadataId}
                   configuration={configuration}
+                  connectedDashboardFilterCount={connectedDashboardFilterCount}
                 />
               ))}
             </SidePanelGroup>

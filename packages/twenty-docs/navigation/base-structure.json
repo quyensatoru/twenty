@@ -49,7 +49,9 @@
               "pages": [
                 "user-guide/data-model/capabilities/objects",
                 "user-guide/data-model/capabilities/fields",
-                "user-guide/data-model/capabilities/relation-fields"
+                "user-guide/data-model/capabilities/formula-fields",
+                "user-guide/data-model/capabilities/relation-fields",
+                "user-guide/data-model/capabilities/validation-rules"
               ]
             },
             {
@@ -93,6 +95,7 @@
                 "user-guide/data-migration/how-tos/update-existing-records-via-import",
                 "user-guide/data-migration/how-tos/fix-import-errors",
                 "user-guide/data-migration/how-tos/export-your-data",
+                "user-guide/data-migration/how-tos/export-faq",
                 "user-guide/data-migration/how-tos/import-data-via-api",
                 "user-guide/data-migration/how-tos/migrating-from-other-crms",
                 "user-guide/data-migration/how-tos/migrating-from-self-hosted-to-cloud"
@@ -229,13 +232,18 @@
               "pages": [
                 "user-guide/ai/capabilities/ai-chatbot",
                 "user-guide/ai/capabilities/ai-agents",
+                "user-guide/ai/capabilities/mcp",
                 "user-guide/ai/capabilities/permissions-access-control"
               ]
             },
             {
               "key": "aiHowTos",
               "label": "How-Tos",
-              "pages": ["user-guide/ai/how-tos/ai-faq"]
+              "pages": [
+                "user-guide/ai/how-tos/ai-faq",
+                "user-guide/ai/how-tos/inbox-notifications",
+                "user-guide/ai/how-tos/use-twenty-in-slack"
+              ]
             }
           ]
         },
@@ -253,6 +261,7 @@
                   "key": "layoutViews",
                   "label": "Views",
                   "pages": [
+                    "user-guide/views-pipelines/overview",
                     "user-guide/views-pipelines/capabilities/table-views",
                     "user-guide/views-pipelines/capabilities/kanban-views",
                     "user-guide/views-pipelines/capabilities/calendar-view",
@@ -274,7 +283,8 @@
                 "user-guide/views-pipelines/how-tos/restrict-access-to-your-view",
                 "user-guide/views-pipelines/how-tos/set-up-a-sales-pipeline",
                 "user-guide/views-pipelines/how-tos/show-expected-amount-in-pipeline",
-                "user-guide/views-pipelines/how-tos/track-time-in-stage"
+                "user-guide/views-pipelines/how-tos/track-time-in-stage",
+                "user-guide/layout/how-tos/records-faq"
               ]
             }
           ]
@@ -409,6 +419,16 @@
               ]
             },
             {
+              "key": "appsGuides",
+              "label": "Building great apps",
+              "pages": [
+                "developers/extend/apps/guides/designing-your-app",
+                "developers/extend/apps/guides/user-interface",
+                "developers/extend/apps/guides/logic-and-performance",
+                "developers/extend/apps/guides/checklist"
+              ]
+            },
+            {
               "key": "appsTutorial",
               "label": "Tutorial",
               "root": "developers/extend/apps/tutorials/document-generator/overview",
@@ -441,7 +461,8 @@
                 "developers/extend/apps/data/extending-objects",
                 "developers/extend/apps/data/system-fields",
                 "developers/extend/apps/data/relations",
-                "developers/extend/apps/data/timeline-activity-types"
+                "developers/extend/apps/data/timeline-activity-types",
+                "developers/extend/apps/data/validation-rules"
               ]
             },
             {
@@ -457,6 +478,7 @@
                 "developers/extend/apps/logic/connections",
                 "developers/extend/apps/logic/messaging-channels",
                 "developers/extend/apps/logic/inbox",
+                "developers/extend/apps/logic/events",
                 "developers/extend/apps/logic/credits"
               ]
             },
@@ -482,7 +504,7 @@
                 "developers/extend/apps/operations/testing",
                 "developers/extend/apps/operations/translations",
                 "developers/extend/apps/operations/publishing",
-                "developers/extend/apps/operations/marketplace-vetting",
+                "developers/extend/apps/operations/marketplace-review",
                 "developers/extend/apps/operations/monitoring"
               ]
             }
@@ -504,6 +526,7 @@
             "developers/self-host/capabilities/docker-compose",
             "developers/self-host/capabilities/setup",
             "developers/self-host/capabilities/security",
+            "developers/self-host/capabilities/key-rotation",
             "developers/self-host/capabilities/upgrade-guide",
             "developers/self-host/capabilities/troubleshooting"
           ]
@@ -578,6 +601,7 @@
                     "ui/primitives/input/field",
                     "ui/primitives/input/input",
                     "ui/primitives/input/input-group",
+                    "ui/primitives/input/chips-combobox",
                     "ui/primitives/input/number-field",
                     "ui/primitives/input/textarea",
                     "ui/primitives/input/checkbox",
@@ -639,12 +663,16 @@
                   "key": "uiComponentsDataDisplay",
                   "label": "Data display",
                   "pages": [
+                    "ui/components/data-display/auto-link-text",
                     "ui/components/data-display/avatar-group",
+                    "ui/components/data-display/boolean-value",
+                    "ui/components/data-display/chip-link",
                     "ui/components/data-display/command-block",
                     "ui/components/data-display/details-row",
                     "ui/components/data-display/json-tree",
                     "ui/components/data-display/metric-row",
                     "ui/components/data-display/stack-icon",
+                    "ui/components/data-display/text-link",
                     "ui/components/data-display/tinted-icon-tile"
                   ]
                 },
@@ -652,8 +680,10 @@
                   "key": "uiComponentsFeedback",
                   "label": "Feedback",
                   "pages": [
+                    "ui/components/feedback/approval-card",
                     "ui/components/feedback/callout",
                     "ui/components/feedback/inline-banner",
+                    "ui/components/feedback/skeleton-line",
                     "ui/components/feedback/toast"
                   ]
                 },
@@ -672,6 +702,10 @@
                     "ui/components/input/form-field-row",
                     "ui/components/input/image-input",
                     "ui/components/input/search-input",
+                    "ui/components/input/filter-chip",
+                    "ui/components/input/select-input",
+                    "ui/components/input/text-area",
+                    "ui/components/input/text-input",
                     "ui/components/input/number-stepper",
                     "ui/components/input/segmented-control"
                   ]
@@ -700,9 +734,23 @@
                   "pages": ["ui/components/settings/settings-row"]
                 },
                 {
+                  "key": "uiComponentsAssistantAvatar",
+                  "label": "Assistant avatar",
+                  "pages": ["ui/components/assistant-avatar/assistant-avatar"]
+                },
+                {
                   "key": "uiComponentsCodeEditor",
                   "label": "Code editor",
                   "pages": ["ui/components/code-editor/code-editor"]
+                },
+                {
+                  "key": "uiComponentsCharts",
+                  "label": "Charts",
+                  "pages": [
+                    "ui/components/charts/bar-chart",
+                    "ui/components/charts/line-chart",
+                    "ui/components/charts/pie-chart"
+                  ]
                 }
               ]
             }

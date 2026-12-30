@@ -61,9 +61,55 @@ describe('generateRecordPropertiesJsonSchema', () => {
       generateRecordPropertiesJsonSchema({
         objectMetadata: { fields: FIELDS },
         definitions: {},
-        restrictedFields: { 'field-id-name': { canUpdate: false } },
+        nonUpdatableFieldMetadataIds: new Set(['field-id-name']),
       }).properties,
     ).not.toHaveProperty('name');
+  });
+
+  it('should let an avatar take one image file', () => {
+    const definitions = {};
+
+    generateRecordPropertiesJsonSchema({
+      objectMetadata: {
+        fields: [
+          getToolSchemaFieldMock({
+            name: 'logo',
+            type: FieldMetadataType.AVATAR,
+          }),
+        ],
+      },
+      definitions,
+    });
+
+    expect(definitions).toMatchObject({
+      AvatarValue: {
+        properties: {
+          files: {
+            type: 'array',
+            maxItems: 1,
+            items: { required: ['fileId', 'label'] },
+          },
+        },
+      },
+    });
+  });
+
+  it('should skip formula fields, which are computed', () => {
+    expect(
+      generateRecordPropertiesJsonSchema({
+        objectMetadata: {
+          fields: [
+            ...FIELDS,
+            getToolSchemaFieldMock({
+              name: 'taskCount',
+              type: FieldMetadataType.NUMBER,
+              formula: { expression: 'count(tasks)' },
+            }),
+          ],
+        },
+        definitions: {},
+      }).properties,
+    ).not.toHaveProperty('taskCount');
   });
 
   it('should not require non-nullable fields that have a default value', () => {

@@ -1,8 +1,8 @@
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { type MouseEvent, type ReactNode } from 'react';
 import { IconX } from 'twenty-ui/icon';
 import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledChip = styled.div<{
   deletable: boolean;
@@ -14,28 +14,28 @@ const StyledChip = styled.div<{
     selected
       ? danger
         ? themeCssVariables.color.red
-        : themeCssVariables.color.blue
+        : themeCssVariables.accent.accent9
       : danger
         ? themeCssVariables.color.red3
-        : themeCssVariables.color.blue3};
+        : themeCssVariables.accent.accent3};
   border-color: ${({ danger, selected }) =>
     selected
       ? danger
         ? themeCssVariables.color.red
-        : themeCssVariables.color.blue
+        : themeCssVariables.accent.accent9
       : danger
         ? themeCssVariables.color.red5
-        : themeCssVariables.color.blue5};
+        : themeCssVariables.accent.accent5};
   border-radius: ${themeCssVariables.border.radius.smRound};
   border-style: solid;
   border-width: 1px;
   box-sizing: border-box;
   color: ${({ danger, selected }) =>
     selected
-      ? themeCssVariables.font.color.inverted
+      ? themeCssVariables.font.color.onAccent
       : danger
         ? themeCssVariables.color.red
-        : themeCssVariables.color.blue};
+        : themeCssVariables.accent.accent9};
   column-gap: ${themeCssVariables.spacing[1]};
   corner-shape: round;
   cursor: ${({ deletable }) => (deletable ? 'pointer' : 'default')};
@@ -121,6 +121,7 @@ export const BaseChip = ({
   maxWidth,
   leftIcon,
 }: BaseChipProps) => {
+  const { t } = useLingui();
   const theme = useTheme();
   const isDeletable = onRemove !== undefined;
 

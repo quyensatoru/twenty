@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TEAMS_ASSISTANT_DEADLINE_FAILURE_TEXT } from 'src/features/chat/logic-functions/constants/teams-assistant-deadline-failure-text';
 import { TEAMS_ASSISTANT_FAILURE_TEXT } from 'src/features/chat/logic-functions/constants/teams-assistant-failure-text';
+import { TeamsAssistantDeadlineError } from 'src/features/chat/logic-functions/types/teams-assistant-deadline-error';
 import { TEAMS_ASSISTANT_REQUEST_STATUS } from 'src/features/chat/logic-functions/constants/teams-assistant-request-status';
+import { TEAMS_ASSISTANT_UNMATCHED_REQUEST_NAME } from 'src/features/chat/logic-functions/constants/teams-assistant-unmatched-request-name';
 import { TEAMS_ASSISTANT_UNMATCHED_SENDER_TEXT } from 'src/features/chat/logic-functions/constants/teams-assistant-unmatched-sender-text';
 import { answerTeamsAssistantRequest } from 'src/features/chat/logic-functions/utils/answer-teams-assistant-request';
 
@@ -10,14 +13,16 @@ const {
   updateMock,
   resolveSenderMock,
   runAgentMock,
-  sendActivityMock,
+  startStatusMock,
+  finishMock,
   findHistoryMock,
 } = vi.hoisted(() => ({
   claimMock: vi.fn(),
   updateMock: vi.fn(),
   resolveSenderMock: vi.fn(),
   runAgentMock: vi.fn(),
-  sendActivityMock: vi.fn(),
+  startStatusMock: vi.fn(),
+  finishMock: vi.fn(),
   findHistoryMock: vi.fn(),
 }));
 
@@ -43,6 +48,13 @@ vi.mock(
 );
 
 vi.mock(
+  'src/features/chat/logic-functions/utils/fetch-workspace-base-url',
+  () => ({
+    fetchWorkspaceBaseUrl: vi.fn().mockResolvedValue('https://acme.twenty.com'),
+  }),
+);
+
+vi.mock(
   'src/features/chat/logic-functions/utils/get-teams-connector-access-token-or-throw',
   () => ({
     getTeamsConnectorAccessTokenOrThrow: vi.fn().mockResolvedValue('token'),
@@ -59,9 +71,10 @@ vi.mock(
   () => ({ runTeamsAssistantAgentOrThrow: runAgentMock }),
 );
 
-vi.mock('src/features/chat/logic-functions/utils/send-teams-activity', () => ({
-  sendTeamsActivity: sendActivityMock,
-}));
+vi.mock(
+  'src/features/chat/logic-functions/utils/start-teams-assistant-status',
+  () => ({ startTeamsAssistantStatus: startStatusMock }),
+);
 
 const REQUEST = {
   id: 'request-1',
@@ -81,18 +94,15 @@ const answer = () =>
     agentDeadlineAtMs: Date.now() + 60_000,
   });
 
-const sentMessageTexts = () =>
-  sendActivityMock.mock.calls
-    .map(([{ activity }]) => activity)
-    .filter((activity) => activity.type === 'message')
-    .map((activity) => activity.text);
+const finishedTexts = () => finishMock.mock.calls.map(([text]) => text);
 
 describe('answerTeamsAssistantRequest', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     claimMock.mockResolvedValue(true);
     updateMock.mockResolvedValue(undefined);
-    sendActivityMock.mockResolvedValue({ id: 'activity-1' });
+    startStatusMock.mockResolvedValue({ finish: finishMock });
+    finishMock.mockResolvedValue(undefined);
     resolveSenderMock.mockResolvedValue('workspace-member-1');
     runAgentMock.mockResolvedValue('Acme has 3 open deals.');
     findHistoryMock.mockResolvedValue([]);
@@ -101,14 +111,20 @@ describe('answerTeamsAssistantRequest', () => {
   it('should answer as the matched workspace member and mark the request done', async () => {
     await expect(answer()).resolves.toEqual({ status: 'answered' });
 
+    expect(startStatusMock).toHaveBeenCalledExactlyOnceWith({
+      serviceUrl: REQUEST.teamsServiceUrl,
+      conversationId: REQUEST.teamsConversationId,
+      conversationType: REQUEST.teamsConversationType,
+    });
     expect(runAgentMock).toHaveBeenCalledTimes(1);
     expect(runAgentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         requestText: REQUEST.requestText,
         workspaceMemberId: 'workspace-member-1',
+        workspaceBaseUrl: 'https://acme.twenty.com',
       }),
     );
-    expect(sentMessageTexts()).toEqual(['Acme has 3 open deals.']);
+    expect(finishedTexts()).toEqual(['Acme has 3 open deals.']);
     expect(updateMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
         id: REQUEST.id,
@@ -116,6 +132,18 @@ describe('answerTeamsAssistantRequest', () => {
         responseText: 'Acme has 3 open deals.',
       }),
     );
+  });
+
+  it('should save the request text only once the sender is matched', async () => {
+    await answer();
+
+    expect(updateMock).toHaveBeenCalledWith({
+      client: expect.anything(),
+      id: REQUEST.id,
+      workspaceMemberId: 'workspace-member-1',
+      requestText: REQUEST.requestText,
+      name: REQUEST.requestText,
+    });
   });
 
   it('should pass the earlier turns of the sender in this conversation to the agent', async () => {
@@ -158,14 +186,14 @@ describe('answerTeamsAssistantRequest', () => {
     });
 
     await expect(answer()).resolves.toEqual({ status: 'answered' });
-    expect(sentMessageTexts()).toEqual(['Acme has 3 open deals.']);
+    expect(finishedTexts()).toEqual(['Acme has 3 open deals.']);
   });
 
   it('should not answer a request another execution already claimed', async () => {
     claimMock.mockResolvedValue(false);
 
     await expect(answer()).resolves.toMatchObject({ status: 'skipped' });
-    expect(sendActivityMock).not.toHaveBeenCalled();
+    expect(startStatusMock).not.toHaveBeenCalled();
   });
 
   it('should decline a sender that matches no workspace member without running the agent', async () => {
@@ -173,7 +201,22 @@ describe('answerTeamsAssistantRequest', () => {
 
     await expect(answer()).resolves.toMatchObject({ status: 'declined' });
     expect(runAgentMock).not.toHaveBeenCalled();
-    expect(sentMessageTexts()).toEqual([TEAMS_ASSISTANT_UNMATCHED_SENDER_TEXT]);
+    expect(finishedTexts()).toEqual([TEAMS_ASSISTANT_UNMATCHED_SENDER_TEXT]);
+    expect(updateMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ requestText: expect.anything() }),
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: TEAMS_ASSISTANT_UNMATCHED_REQUEST_NAME }),
+    );
+  });
+
+  it('should tell the member when the agent ran out of time', async () => {
+    runAgentMock.mockRejectedValue(
+      new TeamsAssistantDeadlineError('Agent did not answer in time'),
+    );
+
+    await expect(answer()).resolves.toMatchObject({ status: 'failed' });
+    expect(finishedTexts()).toEqual([TEAMS_ASSISTANT_DEADLINE_FAILURE_TEXT]);
   });
 
   it('should reply with a generic message and record the error when the agent fails', async () => {
@@ -183,7 +226,7 @@ describe('answerTeamsAssistantRequest', () => {
       status: 'failed',
       reason: 'Agent run failed',
     });
-    expect(sentMessageTexts()).toEqual([TEAMS_ASSISTANT_FAILURE_TEXT]);
+    expect(finishedTexts()).toEqual([TEAMS_ASSISTANT_FAILURE_TEXT]);
     expect(updateMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
         status: TEAMS_ASSISTANT_REQUEST_STATUS.FAILED,

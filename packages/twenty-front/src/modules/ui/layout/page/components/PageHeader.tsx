@@ -1,37 +1,29 @@
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
 import { type ReactNode } from 'react';
 
-import { FrontComponentMediaSessionIndicator } from '@/front-components/media-session/components/FrontComponentMediaSessionIndicator';
+import { MediaAccessIndicator } from '@/media-access/components/MediaAccessIndicator';
 import { NavigationDrawerCollapseButton } from '@/ui/navigation/navigation-drawer/components/NavigationDrawerCollapseButton';
 
 import { useIsSettingsPage } from '@/navigation/hooks/useIsSettingsPage';
 import { useNavigationDrawerExpanded } from '@/ui/navigation/navigation-drawer/hooks/useNavigationDrawerExpanded';
 import { PAGE_ACTION_CONTAINER_CLICK_OUTSIDE_ID } from '@/ui/layout/page/constants/PageActionContainerClickOutsideId';
-import { PAGE_BAR_MIN_HEIGHT } from '@/ui/layout/page/constants/PageBarMinHeight';
+import { StyledPageHeader } from '@/ui/layout/page/components/StyledPageHeader';
 import { useIsMobile } from 'twenty-ui/utilities';
 import { AnimatePresence } from 'framer-motion';
 import { isDefined } from 'twenty-shared/utils';
 import { LightIconButton } from 'twenty-ui/components/input';
 import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import { type IconComponent, IconX } from 'twenty-ui/icon';
-import { MOBILE_VIEWPORT, useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
-const StyledTopBarContainer = styled.div<{ isMobile: boolean }>`
-  align-items: center;
-  background: ${themeCssVariables.background.noisy};
+const StyledTopBarContainer = styled(StyledPageHeader)`
   color: ${themeCssVariables.font.color.primary};
   display: flex;
   flex-direction: row;
   font-size: ${themeCssVariables.font.size.lg};
   gap: ${themeCssVariables.spacing[2]};
   justify-content: space-between;
-  min-height: ${PAGE_BAR_MIN_HEIGHT}px;
-  padding-bottom: ${themeCssVariables.spacing[3]};
-  padding-left: ${({ isMobile }) =>
-    isMobile ? themeCssVariables.spacing[3] : themeCssVariables.spacing[4]};
-  padding-right: ${themeCssVariables.spacing[3]};
-  padding-top: ${themeCssVariables.spacing[3]};
 `;
 
 const StyledLeftContainer = styled.div`
@@ -42,9 +34,6 @@ const StyledLeftContainer = styled.div`
   gap: ${themeCssVariables.spacing[1]};
   min-width: 0;
   overflow-x: hidden;
-  @media (max-width: ${MOBILE_VIEWPORT}px) {
-    padding-left: ${themeCssVariables.spacing[1]};
-  }
 `;
 
 const StyledTitleContainer = styled.div`
@@ -99,6 +88,7 @@ export const PageHeader = ({
   children,
   className,
 }: PageHeaderProps) => {
+  const { t } = useLingui();
   const isMobile = useIsMobile();
   const isSettingsPage = useIsSettingsPage();
   const theme = useTheme();
@@ -106,7 +96,7 @@ export const PageHeader = ({
 
   return (
     <AnimatePresence initial={false}>
-      <StyledTopBarContainer className={className} isMobile={isMobile}>
+      <StyledTopBarContainer className={className}>
         <StyledLeftContainer>
           {!isNavigationDrawerExpanded && (!isMobile || isSettingsPage) && (
             <NavigationDrawerCollapseButton direction="right" />
@@ -143,7 +133,7 @@ export const PageHeader = ({
           data-click-outside-id={PAGE_ACTION_CONTAINER_CLICK_OUTSIDE_ID}
         >
           {children}
-          {isMobile && <FrontComponentMediaSessionIndicator />}
+          {isMobile && <MediaAccessIndicator />}
         </StyledPageActionContainer>
       </StyledTopBarContainer>
     </AnimatePresence>

@@ -2,6 +2,7 @@ import {
   type AgentManifest,
   getRoleTargetUniversalIdentifier,
 } from 'twenty-shared/application';
+import { FieldMetadataType } from 'twenty-shared/types';
 
 import { fromAgentManifestToUniversalFlatRoleTarget } from 'src/engine/core-modules/application/application-manifest/converters/from-agent-manifest-to-universal-flat-role-target.util';
 import { fromRoleManifestToUniversalFlatRole } from 'src/engine/core-modules/application/application-manifest/converters/from-role-manifest-to-universal-flat-role.util';
@@ -12,8 +13,11 @@ import { fromAgentManifestToUniversalFlatAgent } from 'src/engine/core-modules/a
 import { type FlatAgent } from 'src/engine/metadata-modules/flat-agent/types/flat-agent.type';
 import { createEmptyAllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/constant/create-empty-all-flat-entity-maps.constant';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
+import { getFlatFieldMetadataMock } from 'src/engine/metadata-modules/flat-field-metadata/__mocks__/get-flat-field-metadata.mock';
+import { getFlatObjectMetadataMock } from 'src/engine/metadata-modules/flat-object-metadata/__mocks__/get-flat-object-metadata.mock';
 import { type FlatRoleTarget } from 'src/engine/metadata-modules/flat-role-target/types/flat-role-target.type';
 import { type FlatRole } from 'src/engine/metadata-modules/flat-role/types/flat-role.type';
+import { addFlatEntityToFlatEntityMapsThroughMutationOrThrow } from 'src/engine/workspace-manager/workspace-migration/utils/add-flat-entity-to-flat-entity-maps-through-mutation-or-throw.util';
 
 const APP_ID = 'application-id';
 const STANDARD_APP_ID = 'standard-application-id';
@@ -42,8 +46,6 @@ const WORKSPACE_ROLE_AGENT_UNIVERSAL_IDENTIFIER =
   '30000000-0000-4000-8000-000000000006';
 const CONFIGURED_AGENT_UNIVERSAL_IDENTIFIER =
   '30000000-0000-4000-8000-000000000007';
-const DELETED_AGENT_UNIVERSAL_IDENTIFIER =
-  '30000000-0000-4000-8000-000000000008';
 const FOREIGN_AGENT_UNIVERSAL_IDENTIFIER =
   '30000000-0000-4000-8000-000000000009';
 const UNASSIGNED_AGENT_UNIVERSAL_IDENTIFIER =
@@ -73,6 +75,7 @@ const buildFlatAgent = (
   id: `${universalIdentifier}-id`,
   workspaceId: WORKSPACE_ID,
   applicationId: APP_ID,
+  navigationMenuItemIds: [],
   ...overrides,
 });
 
@@ -85,7 +88,11 @@ const buildFlatRole = ({
 }): FlatRole =>
   ({
     ...fromRoleManifestToUniversalFlatRole({
-      roleManifest: { universalIdentifier, label: 'Role' },
+      roleManifest: {
+        universalIdentifier,
+        label: 'Role',
+        recordsPermissions: { objects: [] },
+      },
       applicationUniversalIdentifier: APP_UNIVERSAL_IDENTIFIER,
       now: NOW,
     }),
@@ -119,6 +126,9 @@ const buildFlatRoleTarget = ({
     applicationId: APP_ID,
     roleId: `${roleUniversalIdentifier}-id`,
     agentId: `${agentUniversalIdentifier}-id`,
+    webhookId: null,
+    workflowId: null,
+    targetApplicationId: null,
   };
 };
 
@@ -172,7 +182,6 @@ const applicationAgents = [
     modelConfiguration: { webSearch: { enabled: true } },
     isSystem: true,
   }),
-  buildFlatAgent(DELETED_AGENT_UNIVERSAL_IDENTIFIER, { deletedAt: NOW }),
   buildFlatAgent(UNASSIGNED_AGENT_UNIVERSAL_IDENTIFIER),
 ];
 const applicationRoles = [
@@ -209,10 +218,6 @@ const applicationRoleTargets = [
     agentUniversalIdentifier: WORKSPACE_ROLE_AGENT_UNIVERSAL_IDENTIFIER,
     roleUniversalIdentifier: SUPPORT_ROLE_UNIVERSAL_IDENTIFIER,
     universalIdentifier: WORKSPACE_ROLE_TARGET_UNIVERSAL_IDENTIFIER,
-  }),
-  buildFlatRoleTarget({
-    agentUniversalIdentifier: DELETED_AGENT_UNIVERSAL_IDENTIFIER,
-    roleUniversalIdentifier: SUPPORT_ROLE_UNIVERSAL_IDENTIFIER,
   }),
   buildFlatRoleTarget({
     agentUniversalIdentifier: FOREIGN_AGENT_UNIVERSAL_IDENTIFIER,
@@ -353,12 +358,6 @@ describe('reconstructAgentsManifest', () => {
     },
   );
 
-  it('should leave a soft-deleted agent to the classifier', () => {
-    expect(
-      findCoverage('agent', DELETED_AGENT_UNIVERSAL_IDENTIFIER),
-    ).toBeUndefined();
-  });
-
   it.each([
     [
       roleTargetUniversalIdentifierOf(
@@ -372,10 +371,6 @@ describe('reconstructAgentsManifest', () => {
     ],
     [
       WORKSPACE_ROLE_TARGET_UNIVERSAL_IDENTIFIER,
-      'role target of an agent that is not exported',
-    ],
-    [
-      roleTargetUniversalIdentifierOf(DELETED_AGENT_UNIVERSAL_IDENTIFIER),
       'role target of an agent that is not exported',
     ],
     [
@@ -393,4 +388,105 @@ describe('reconstructAgentsManifest', () => {
       });
     },
   );
+});
+
+describe('reconstructAgentsManifest trigger conditions', () => {
+  const CONDITION_AGENT_UNIVERSAL_IDENTIFIER =
+    '30000000-0000-4000-8000-00000000000b';
+  const CONDITION_TRIGGER_ID = '50000000-0000-4000-8000-000000000002';
+
+  const buildConditionMaps = (conditionTree: object): AllFlatEntityMaps => {
+    const maps = buildMaps({
+      agents: [
+        buildFlatAgent(CONDITION_AGENT_UNIVERSAL_IDENTIFIER, {
+          triggers: [
+            {
+              id: CONDITION_TRIGGER_ID,
+              type: 'DATABASE_EVENT',
+              settings: { eventName: 'company.updated', conditionTree },
+              isActive: true,
+              instructions: null,
+            },
+          ],
+        }),
+      ],
+    });
+
+    addFlatEntityToFlatEntityMapsThroughMutationOrThrow({
+      flatEntity: getFlatObjectMetadataMock({
+        id: 'company-id',
+        universalIdentifier: 'company',
+        nameSingular: 'company',
+        fieldIds: ['employees-id'],
+      }),
+      flatEntityMapsToMutate: maps.flatObjectMetadataMaps,
+    });
+    addFlatEntityToFlatEntityMapsThroughMutationOrThrow({
+      flatEntity: getFlatFieldMetadataMock({
+        id: 'employees-id',
+        universalIdentifier: 'employees',
+        objectMetadataId: 'company-id',
+        objectMetadataUniversalIdentifier: 'company',
+        type: FieldMetadataType.NUMBER,
+        name: 'headcount',
+      }),
+      flatEntityMapsToMutate: maps.flatFieldMetadataMaps,
+    });
+
+    return maps;
+  };
+
+  const reconstruct = (conditionTree: object) => {
+    const maps = buildConditionMaps(conditionTree);
+
+    return reconstructAgentsManifest({
+      applicationAllFlatEntityMaps: maps,
+      allFlatEntityMaps: maps,
+      resolvableRoleUniversalIdentifiers: new Set(),
+    });
+  };
+
+  it('should export a condition printed with the current field names', () => {
+    const { agents: conditionAgents } = reconstruct({
+      type: 'COMPARISON',
+      operator: 'GREATER_THAN',
+      left: { type: 'FIELD', fieldUniversalIdentifier: 'employees' },
+      right: { type: 'LITERAL', value: 100 },
+    });
+
+    expect(conditionAgents).toMatchObject([
+      {
+        triggers: [
+          {
+            universalIdentifier: CONDITION_TRIGGER_ID,
+            settings: {
+              eventName: 'company.updated',
+              condition: 'headcount > 100',
+            },
+          },
+        ],
+      },
+    ]);
+    expect(conditionAgents[0].triggers?.[0].settings).not.toHaveProperty(
+      'conditionTree',
+    );
+  });
+
+  it('should not export a condition reading a field that is gone', () => {
+    const { agents: conditionAgents, coverage: conditionCoverage } =
+      reconstruct({
+        type: 'FUNCTION_CALL',
+        functionName: 'isDefined',
+        arguments: [{ type: 'FIELD', fieldUniversalIdentifier: 'deleted' }],
+      });
+
+    expect(conditionAgents).toEqual([]);
+    expect(conditionCoverage).toEqual([
+      expect.objectContaining({
+        universalIdentifier: CONDITION_AGENT_UNIVERSAL_IDENTIFIER,
+        status: ApplicationExportCoverageStatus.UNSUPPORTED,
+        reason: expect.stringMatching(/missingField_deleted/),
+      }),
+    ]);
+  });
 });

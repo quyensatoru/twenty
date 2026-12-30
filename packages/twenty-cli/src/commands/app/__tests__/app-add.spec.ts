@@ -100,6 +100,13 @@ describe('app add', () => {
       path: 'src/front-components/invoice-panel.tsx',
       define: 'defineFrontComponent',
     },
+    {
+      entity: 'validation-rule',
+      name: 'invoice-has-amount',
+      options: ['--object', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
+      path: 'src/validation-rules/invoice-has-amount.ts',
+      define: 'defineValidationRule',
+    },
   ])(
     'creates a standalone $entity definition with app-relative JSON paths',
     async ({ entity, name, options, path, define }) => {
@@ -116,6 +123,12 @@ describe('app add', () => {
       const content = await readFile(join(appPath, path), 'utf8');
 
       expect(content).toContain(`export default ${define}({`);
+
+      if (entity === 'validation-rule') {
+        expect(content).toContain(
+          "objectUniversalIdentifier: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'",
+        );
+      }
       expect(content).toMatch(
         /universalIdentifier: '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'/,
       );
@@ -409,6 +422,36 @@ describe('app add', () => {
     expect(content).not.toContain('OnDeleteAction');
     expect(await readdir(join(appPath, 'src/fields'))).toEqual(['invoices.ts']);
   });
+
+  it.each(['ONE_TO_MANY', 'MANY_TO_ONE'])(
+    'leaves onDelete out of a %s relation by default',
+    async (relationType) => {
+      const result = await runJson([
+        'field',
+        '--name',
+        'invoice',
+        '--object',
+        OBJECT_IDENTIFIER,
+        '--type',
+        'RELATION',
+        '--target-object',
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        '--target-field',
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        '--relation-type',
+        relationType,
+      ]);
+
+      expect(result.exitCode, result.stdout).toBe(0);
+      const content = await readFile(
+        join(appPath, 'src/fields/invoice.ts'),
+        'utf8',
+      );
+
+      expect(content).toContain(`relationType: RelationType.${relationType}`);
+      expect(content).not.toContain('onDelete');
+    },
+  );
 
   it('accepts newer universal identifier versions supported by the manifest validator', async () => {
     const identifier = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';

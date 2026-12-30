@@ -19,6 +19,9 @@ export type { Arrayable } from './Arrayable';
 export type { ArraySortDirection } from './ArraySortDirection';
 export type { AssertUnreachable } from './AssertUnreachable';
 export { BlocklistScope } from './BlocklistScope';
+export type { BrandedType, HasBrandedType } from './BrandedType';
+export type { BuiltInSectionKey } from './BuiltInSectionKey';
+export { BUILT_IN_SECTION_KEYS } from './BuiltInSectionKey';
 export { CalendarChannelContactAutoCreationPolicy } from './CalendarChannelContactAutoCreationPolicy';
 export { CalendarChannelSyncStage } from './CalendarChannelSyncStage';
 export { CalendarChannelSyncStatus } from './CalendarChannelSyncStatus';
@@ -30,7 +33,10 @@ export type {
 } from './CallRecordingTranscript';
 export type { CommandMenuConfirmationModalResult } from './CommandMenuConfirmationModalResult';
 export type { CommandMenuConfirmationModalResultBrowserEventDetail } from './CommandMenuConfirmationModalResultBrowserEventDetail';
-export type { CommandMenuContextApi } from './CommandMenuContextApi';
+export type {
+  CommandMenuCurrentView,
+  CommandMenuContextApi,
+} from './CommandMenuContextApi';
 export { CommandMenuItemAvailabilityType } from './CommandMenuItemAvailabilityType';
 export { CommandMenuItemViewType } from './CommandMenuItemViewType';
 export type { ActorMetadata } from './composite-types/actor.composite-type';
@@ -40,6 +46,11 @@ export {
 } from './composite-types/actor.composite-type';
 export type { AddressMetadata } from './composite-types/address.composite-type';
 export { addressCompositeType } from './composite-types/address.composite-type';
+export type {
+  AvatarFile,
+  AvatarMetadata,
+} from './composite-types/avatar.composite-type';
+export { avatarCompositeType } from './composite-types/avatar.composite-type';
 export { compositeTypeDefinitions } from './composite-types/composite-type-definitions';
 export type {
   CompositeProperty,
@@ -73,8 +84,8 @@ export type { ConfirmationModalCaller } from './ConfirmationModalCaller';
 export type { ConnectedAccountEmailFields } from './ConnectedAccountEmailFields';
 export { ConnectedAccountProvider } from './ConnectedAccountProvider';
 export { ContextStorePageType } from './ContextStorePageType';
-export { CoreObjectNameSingular } from './CoreObjectNameSingular';
 export { CrudOperationType } from './CrudOperationType';
+export { DEPRECATED_COMMAND_MENU_CORE_OBJECT_NAME_ALIAS } from './DeprecatedCommandMenuCoreObjectNameAlias';
 export type { EmailAttachment } from './EmailAttachment';
 export type { EmailConnectionParameters } from './EmailConnectionParameters';
 export { EmailOperation } from './EmailOperation';
@@ -86,10 +97,26 @@ export type {
 export type { EnumFieldMetadataType } from './EnumFieldMetadataType';
 export { EventLogTable } from './EventLogTable';
 export type { ExcludeFunctions } from './ExcludeFunctions';
+export type { ExpressionBindings } from './ExpressionBindings';
+export type { ExpressionCompilationResult } from './ExpressionCompilationResult';
+export type { ExpressionDate } from './ExpressionDate';
+export type { ExpressionDatePart } from './ExpressionDatePart';
+export type { ExpressionDateUnit } from './ExpressionDateUnit';
+export type { ExpressionErrorCode } from './ExpressionErrorCode';
+export type { ExpressionErrorParams } from './ExpressionErrorParams';
+export type { ExpressionEvaluationResult } from './ExpressionEvaluationResult';
+export type { ExpressionExtraFunctions } from './ExpressionExtraFunctions';
+export type { ExpressionFieldDescriptor } from './ExpressionFieldDescriptor';
+export type { ExpressionFunctionName } from './ExpressionFunctionName';
+export type { ExpressionInternalFunctionName } from './ExpressionInternalFunctionName';
+export type { ExpressionSyntaxError } from './ExpressionSyntaxError';
+export type { ExpressionSyntaxErrorCode } from './ExpressionSyntaxErrorCode';
+export type { ExpressionToken } from './ExpressionToken';
 export type { ExtractPropertiesThatEndsWithId } from './ExtractPropertiesThatEndsWithId';
 export type { ExtractPropertiesThatEndsWithIds } from './ExtractPropertiesThatEndsWithIds';
 export type { ExtractSerializedRelationProperties } from './ExtractSerializedRelationProperties';
 export { FeatureFlagKey } from './FeatureFlagKey';
+export { FieldDisplayMode } from './FieldDisplayMode';
 export type {
   FieldMetadataDefaultValueFunctionNames,
   FieldMetadataDefaultValueUuidFunction,
@@ -97,6 +124,7 @@ export type {
   FieldMetadataDefaultValueRichText,
   FieldMetadataDefaultValueCurrency,
   FieldMetadataDefaultValueFullName,
+  FieldMetadataDefaultValueAvatar,
   FieldMetadataDefaultValueAddress,
   FieldMetadataDefaultValueLinks,
   FieldMetadataDefaultActor,
@@ -112,6 +140,8 @@ export {
   FIELD_METADATA_TYPES_WITHOUT_DEFAULT_VALUE,
   isFieldMetadataTypeWithDefaultValue,
 } from './FieldMetadataDefaultValue';
+export type { FieldMetadataFormula } from './FieldMetadataFormula';
+export type { FieldMetadataFormulaEvaluation } from './FieldMetadataFormulaEvaluation';
 export type { FieldMetadataMultiItemSettings } from './FieldMetadataMultiItemSettings';
 export { FieldMetadataSettingsOnClickAction } from './FieldMetadataMultiItemSettings';
 export type {
@@ -126,6 +156,8 @@ export type {
   FieldNumberVariant,
   FieldCurrencyFormat,
   FieldLinksVariant,
+  FieldMetadataCategoryOption,
+  FieldMetadataCategoriesSettings,
   FieldMetadataSettingsMapping,
   AllFieldMetadataSettings,
   FieldMetadataSettings,
@@ -148,8 +180,12 @@ export type {
 export { FILTERABLE_FIELD_TYPES } from './FilterableFieldType';
 export { FirstDayOfTheWeek } from './FirstDayOfTheWeek';
 export type { FormatRecordSerializedRelationProperties } from './FormatRecordSerializedRelationProperties';
+export type { FormulaAggregateCall } from './FormulaAggregateCall';
+export type { FormulaAggregateFunctionName } from './FormulaAggregateFunctionName';
+export type { FormulaFieldMetadataType } from './FormulaFieldMetadataType';
 export type { FromTo } from './FromToType';
 export { HTTPMethod } from './HttpMethod';
+export type { IframeMediaPermission } from './IframeMediaPermission';
 export type { IndexOf } from './IndexOf';
 export { IndexType } from './IndexType';
 export type { IsEmptyObject } from './IsEmptyObject';
@@ -178,6 +214,8 @@ export type { MetadataGqlOperationSignature } from './MetadataGqlOperationSignat
 export { MetadataReadability } from './MetadataReadability';
 export { MetadataWritability } from './MetadataWritability';
 export type { ModifiedProperties } from './ModifiedProperties';
+export type { NativePageKey } from './NativePageKey';
+export { NATIVE_PAGE_KEYS } from './NativePageKey';
 export type { NavigateOptions } from './NavigateOptions';
 export { NavigationMenuItemType } from './NavigationMenuItemType';
 export type { NonNullableRequired } from './NonNullableRequired';
@@ -196,9 +234,12 @@ export type {
 } from './ObjectRecordGroupBy';
 export { OrderByDirection } from './ObjectRecordGroupBy';
 export { ObjectRecordGroupByDateGranularity } from './ObjectRecordGroupByDateGranularity';
+export type { ObjectRecordsOperationType } from './ObjectRecordsOperationType';
+export type {
+  UnreadableNestedFieldPermission,
+  ObjectRecordsPermissions,
+} from './ObjectRecordsPermissions';
 export { ObjectSharingReach } from './ObjectSharingReach';
-export type { ObjectsPermissions } from './ObjectsPermissions';
-export type { ObjectsPermissionsByRoleId } from './ObjectsPermissionsByRoleId';
 export { OpenRecordIn } from './OpenRecordIn';
 export type { OrderBy } from './OrderBy';
 export type {
@@ -253,15 +294,20 @@ export type {
 } from './page-layout/PageLayoutWidgetPosition';
 export type { PageLayoutWidgetUniversalConfiguration } from './page-layout/PageLayoutWidgetUniversalConfiguration';
 export { PageLayoutWidgetVerticalListHeightBehavior } from './page-layout/PageLayoutWidgetVerticalListHeightBehavior';
+export { PageLayoutWidth } from './page-layout/PageLayoutWidth';
 export type { RatioAggregateConfig } from './page-layout/RatioAggregateConfig';
 export { WidgetType } from './page-layout/WidgetType';
+export type { PageLayoutFilterType } from './PageLayoutFilterType';
+export type { PanePosition } from './PanePosition';
 export type { PartialFieldMetadataItem } from './PartialFieldMetadataItem';
 export type { PartialFieldMetadataItemOption } from './PartialFieldMetadataOption';
 export type { QueryCursorDirection } from './QueryCursorDirection';
 export type { RecordExportColumn } from './RecordExportColumn';
 export { RecordFilterGroupLogicalOperator } from './RecordFilterGroupLogicalOperator';
+export { RecordFilterOperand } from './RecordFilterOperand';
 export type { RecordFilterValueDependencies } from './RecordFilterValueDependencies';
 export type { RecordGqlFields } from './RecordGqlFields';
+export type { RecordGqlFieldsRelationWithArguments } from './RecordGqlFieldsRelationWithArguments';
 export type {
   UUIDFilterValue,
   IsFilter,
@@ -278,6 +324,7 @@ export type {
   CurrencyFilter,
   UrlFilter,
   FullNameFilter,
+  AvatarFilter,
   AddressFilter,
   LinksFilter,
   ActorFilter,
@@ -296,6 +343,7 @@ export type {
   OrObjectRecordFilter,
   NotObjectRecordFilter,
   LeafObjectRecordFilter,
+  RelationObjectRecordFilter,
   RecordGqlOperationFilter,
 } from './RecordGqlOperationFilter';
 export type { RecordGqlOperationOrderBy } from './RecordGqlOperationOrderBy';
@@ -310,8 +358,6 @@ export { RelationOnDeleteAction } from './RelationOnDeleteAction';
 export { RelationType } from './RelationType';
 export type { RelationUpdatePayload } from './RelationUpdatePayload';
 export type { RemoveSuffix } from './RemoveSuffix';
-export type { RestrictedFieldPermissions } from './RestrictedFieldPermissions';
-export type { RestrictedFieldsPermissions } from './RestrictedFieldsPermissions';
 export type { RowLevelPermissionPredicate } from './RowLevelPermissionPredicate';
 export type { RowLevelPermissionPredicateGroup } from './RowLevelPermissionPredicateGroup';
 export { RowLevelPermissionPredicateGroupLogicalOperator } from './RowLevelPermissionPredicateGroupLogicalOperator';
@@ -320,40 +366,47 @@ export type {
   RelationPredicateValue,
   RowLevelPermissionPredicateValue,
 } from './RowLevelPermissionPredicateValue';
+export type { RowLevelRecordsPermissions } from './RowLevelRecordsPermissions';
 export type { SerializedRelation } from './SerializedRelation';
 export { SERIALIZED_RELATION_BRAND } from './SerializedRelation';
 export { ServerFileFolder } from './ServerFileFolder';
 export { SettingsPath } from './SettingsPath';
 export { SidePanelPages } from './SidePanelPages';
 export type { Sources } from './SourcesType';
+export { StandardObjectNameSingular } from './StandardObjectNameSingular';
 export type {
   StepFilterGroup,
   StepFilter,
   StepFilterWithPotentiallyDeprecatedOperand,
 } from './StepFilters';
 export { StepLogicalOperator } from './StepFilters';
+export type { StoredExpressionTree } from './StoredExpressionTree';
 export type { SupportedViewGroupLoadLimit } from './SupportedViewGroupLoadLimit';
 export type { TagColor } from './TagColor';
 export { TwoFactorAuthenticationStrategy } from './TwoFactorAuthenticationStrategy';
 export { UpgradeHealthEnum } from './UpgradeHealthEnum';
 export type { ValidationRuleBindings } from './ValidationRuleBindings';
-export type { ValidationRuleCompilationResult } from './ValidationRuleCompilationResult';
-export type { ValidationRuleErrorCode } from './ValidationRuleErrorCode';
-export type { ValidationRuleErrorParams } from './ValidationRuleErrorParams';
+export type { ValidationRuleDatabaseEventAction } from './ValidationRuleDatabaseEventAction';
 export type { ValidationRuleEvaluationResult } from './ValidationRuleEvaluationResult';
-export type { ValidationRuleExpressionToken } from './ValidationRuleExpressionToken';
 export type { ValidationRuleFieldDescriptor } from './ValidationRuleFieldDescriptor';
-export type { ValidationRuleFunctionName } from './ValidationRuleFunctionName';
 export { IsValidGraphQLEnumName } from './validators/is-valid-graphql-enum-name.validator';
 export { ViewCalendarLayout } from './ViewCalendarLayout';
+export type {
+  ViewFieldRelationScopeFilter,
+  ViewFieldRelationScopeFilterGroup,
+  ViewFieldRelationScopeSort,
+  ViewFieldRelationScope,
+  UniversalViewFieldRelationScope,
+} from './ViewFieldRelationScope';
 export { ViewFilterGroupLogicalOperator } from './ViewFilterGroupLogicalOperator';
 export { ViewFilterOperand } from './ViewFilterOperand';
 export { ViewFilterOperandDeprecated } from './ViewFilterOperandDeprecated';
+export type { ViewFilterValue } from './ViewFilterValue';
 export { ViewKey } from './ViewKey';
 export { ViewOpenRecordIn } from './ViewOpenRecordIn';
+export { ViewPresetFilter } from './ViewPresetFilter';
 export { ViewSortDirection } from './ViewSortDirection';
 export { ViewType } from './ViewType';
 export { ViewVisibility } from './ViewVisibility';
 export { WebhookSubscriptionChannelType } from './WebhookSubscriptionChannelType';
 export { WebhookSubscriptionStatus } from './WebhookSubscriptionStatus';
-export { WorkflowVisibility } from './WorkflowVisibility';

@@ -1,5 +1,6 @@
+import { NavigationMenuItemType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { v4 as uuidv4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
@@ -7,6 +8,8 @@ import { resolveEntityRelationUniversalIdentifiers } from 'src/engine/metadata-m
 import { type FlatNavigationMenuItemMaps } from 'src/engine/metadata-modules/flat-navigation-menu-item/types/flat-navigation-menu-item-maps.type';
 import { type FlatNavigationMenuItem } from 'src/engine/metadata-modules/flat-navigation-menu-item/types/flat-navigation-menu-item.type';
 import { type CreateNavigationMenuItemInput } from 'src/engine/metadata-modules/navigation-menu-item/dtos/create-navigation-menu-item.input';
+import { NAVIGATION_MENU_ITEM_GRAPHQL_TYPE } from 'src/engine/metadata-modules/navigation-menu-item/enums/navigation-menu-item-graphql-type.enum';
+import { resolveNavigationMenuItemInboxChannelIdOrThrow } from 'src/engine/metadata-modules/navigation-menu-item/utils/resolve-navigation-menu-item-inbox-channel-id-or-throw.util';
 
 export const fromCreateNavigationMenuItemInputToFlatNavigationMenuItemToCreate =
   ({
@@ -18,6 +21,8 @@ export const fromCreateNavigationMenuItemInputToFlatNavigationMenuItemToCreate =
     flatViewMaps,
     flatPageLayoutMaps,
     flatAgentChatChannelMaps,
+    flatWorkflowMaps,
+    flatAgentMaps,
   }: {
     createNavigationMenuItemInput: CreateNavigationMenuItemInput;
     workspaceId: string;
@@ -29,21 +34,26 @@ export const fromCreateNavigationMenuItemInputToFlatNavigationMenuItemToCreate =
     | 'flatViewMaps'
     | 'flatPageLayoutMaps'
     | 'flatAgentChatChannelMaps'
+    | 'flatWorkflowMaps'
+    | 'flatAgentMaps'
   >): FlatNavigationMenuItem => {
-    const id = createNavigationMenuItemInput.id ?? uuidv4();
+    const id = createNavigationMenuItemInput.id ?? v7();
     const now = new Date().toISOString();
+    const inboxChannelId = resolveNavigationMenuItemInboxChannelIdOrThrow(
+      createNavigationMenuItemInput,
+    );
 
     let position = createNavigationMenuItemInput.position;
 
     if (!isDefined(position)) {
       const userWorkspaceIdKey =
         createNavigationMenuItemInput.userWorkspaceId ?? 'null';
-      const folderIdKey = createNavigationMenuItemInput.folderId ?? 'null';
+      const parentIdKey = createNavigationMenuItemInput.parentId ?? 'null';
 
       const existingItems =
-        flatNavigationMenuItemMaps.byUserWorkspaceIdAndFolderId[
+        flatNavigationMenuItemMaps.byUserWorkspaceIdAndParentId[
           userWorkspaceIdKey
-        ]?.[folderIdKey] ?? [];
+        ]?.[parentIdKey] ?? [];
 
       const maxPosition = existingItems.reduce(
         (max, item) => Math.max(max, item.position),
@@ -56,18 +66,22 @@ export const fromCreateNavigationMenuItemInputToFlatNavigationMenuItemToCreate =
     const {
       targetObjectMetadataUniversalIdentifier,
       viewUniversalIdentifier,
-      folderUniversalIdentifier,
+      parentUniversalIdentifier,
       pageLayoutUniversalIdentifier,
       agentChatChannelUniversalIdentifier,
+      workflowUniversalIdentifier,
+      agentUniversalIdentifier,
     } = resolveEntityRelationUniversalIdentifiers({
       metadataName: 'navigationMenuItem',
       foreignKeyValues: {
         targetObjectMetadataId:
           createNavigationMenuItemInput.targetObjectMetadataId,
         viewId: createNavigationMenuItemInput.viewId,
-        folderId: createNavigationMenuItemInput.folderId,
+        parentId: createNavigationMenuItemInput.parentId,
         pageLayoutId: createNavigationMenuItemInput.pageLayoutId,
-        agentChatChannelId: createNavigationMenuItemInput.agentChatChannelId,
+        agentChatChannelId: inboxChannelId,
+        workflowId: createNavigationMenuItemInput.workflowId,
+        agentId: createNavigationMenuItemInput.agentId,
       },
       flatEntityMaps: {
         flatObjectMetadataMaps,
@@ -75,12 +89,18 @@ export const fromCreateNavigationMenuItemInputToFlatNavigationMenuItemToCreate =
         flatNavigationMenuItemMaps,
         flatPageLayoutMaps,
         flatAgentChatChannelMaps,
+        flatWorkflowMaps,
+        flatAgentMaps,
       },
     });
 
     return {
       id,
-      type: createNavigationMenuItemInput.type,
+      type:
+        createNavigationMenuItemInput.type ===
+        NAVIGATION_MENU_ITEM_GRAPHQL_TYPE.INBOX_CHANNEL
+          ? NavigationMenuItemType.AGENT_CHAT_CHANNEL
+          : createNavigationMenuItemInput.type,
       universalIdentifier: id,
       userWorkspaceId: createNavigationMenuItemInput.userWorkspaceId ?? null,
       targetRecordId: createNavigationMenuItemInput.targetRecordId ?? null,
@@ -89,21 +109,32 @@ export const fromCreateNavigationMenuItemInputToFlatNavigationMenuItemToCreate =
       targetObjectMetadataUniversalIdentifier,
       viewId: createNavigationMenuItemInput.viewId ?? null,
       viewUniversalIdentifier,
-      folderId: createNavigationMenuItemInput.folderId ?? null,
-      folderUniversalIdentifier,
+      parentId: createNavigationMenuItemInput.parentId ?? null,
+      parentUniversalIdentifier,
       pageLayoutId: createNavigationMenuItemInput.pageLayoutId ?? null,
       pageLayoutUniversalIdentifier,
-      agentChatChannelId:
-        createNavigationMenuItemInput.agentChatChannelId ?? null,
+      agentChatChannelId: inboxChannelId,
       agentChatChannelUniversalIdentifier,
+      workflowId: createNavigationMenuItemInput.workflowId ?? null,
+      workflowUniversalIdentifier,
+      agentId: createNavigationMenuItemInput.agentId ?? null,
+      agentUniversalIdentifier,
       name: createNavigationMenuItemInput.name ?? null,
       link: createNavigationMenuItemInput.link ?? null,
+      nativePageKey: createNavigationMenuItemInput.nativePageKey ?? null,
+      builtInSectionKey:
+        createNavigationMenuItemInput.builtInSectionKey ?? null,
+      visibleItemLimit: createNavigationMenuItemInput.visibleItemLimit ?? null,
+      conditionalAvailability:
+        createNavigationMenuItemInput.conditionalAvailability ?? null,
       icon: createNavigationMenuItemInput.icon ?? null,
       color: createNavigationMenuItemInput.color ?? null,
       position,
       workspaceId,
       applicationId: flatApplication.id,
       applicationUniversalIdentifier: flatApplication.universalIdentifier,
+      isActive: true,
+      overrides: null,
       createdAt: now,
       updatedAt: now,
     };

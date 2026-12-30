@@ -84,6 +84,8 @@ export const SidePanelPageInfo = ({ pageChip }: SidePanelPageInfoProps) => {
         SidePanelPages.EmailBlockStyle,
         SidePanelPages.AddToMessageList,
         SidePanelPages.ShareRecord,
+        SidePanelPages.MergeWithRecord,
+        SidePanelPages.NavigationMenuItemVisibility,
       ].includes(pageChip.page.page)
     : false;
 

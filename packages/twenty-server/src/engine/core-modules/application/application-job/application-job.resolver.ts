@@ -12,6 +12,7 @@ import { EnqueueJobResultDTO } from 'src/engine/core-modules/application/applica
 import { EnqueueJobInputDTO } from 'src/engine/core-modules/application/application-job/dtos/enqueue-job.input';
 import { EnqueueJobsResultDTO } from 'src/engine/core-modules/application/application-job/dtos/enqueue-jobs-result.dto';
 import { EnqueueJobsInputDTO } from 'src/engine/core-modules/application/application-job/dtos/enqueue-jobs.input';
+import { MessageQueueGraphqlApiExceptionFilter } from 'src/engine/core-modules/message-queue/filters/message-queue-graphql-api-exception.filter';
 import { JobStatusDTO } from 'src/engine/core-modules/message-queue/dtos/job-status.dto';
 import { ApplicationJobService } from 'src/engine/core-modules/application/application-job/services/application-job.service';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
@@ -19,23 +20,31 @@ import { type AuthContextUser } from 'src/engine/core-modules/auth/types/auth-co
 import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
 import { ResolverValidationPipe } from 'src/engine/core-modules/graphql/pipes/resolver-validation.pipe';
 import { type FlatWorkspace } from 'src/engine/core-modules/workspace/types/flat-workspace.type';
+import { getAuthContextLimits } from 'src/engine/core-modules/auth/utils/get-auth-context-limits.util';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { AuthContext } from 'src/engine/decorators/auth/auth-context.decorator';
 import { AuthApplication } from 'src/engine/decorators/auth/auth-application.decorator';
 import { AuthUserWorkspaceId } from 'src/engine/decorators/auth/auth-user-workspace-id.decorator';
 import { AuthUser } from 'src/engine/decorators/auth/auth-user.decorator';
 import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
-import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
-import { AuthPrincipalGuard } from 'src/engine/guards/auth-principal.guard';
+import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
 
 @UseGuards(
-  AuthPrincipalGuard({
-    userSession: false,
-    apiKey: false,
-    oauthClient: false,
-    application: true,
+  AccessPolicyGuard({
+    authPrincipals: {
+      userSession: false,
+      apiKey: false,
+      oauthClient: false,
+      application: true,
+    },
+    requiredPermissionFlags: [],
   }),
-  NoPermissionGuard,
 )
-@UseFilters(ApplicationExceptionFilter, AuthGraphqlApiExceptionFilter)
+@UseFilters(
+  ApplicationExceptionFilter,
+  AuthGraphqlApiExceptionFilter,
+  MessageQueueGraphqlApiExceptionFilter,
+)
 @UsePipes(ResolverValidationPipe)
 @MetadataResolver()
 export class ApplicationJobResolver {
@@ -50,6 +59,7 @@ export class ApplicationJobResolver {
     @AuthUser({ allowUndefined: true }) user: AuthContextUser | undefined,
     @AuthUserWorkspaceId({ allowUndefined: true })
     userWorkspaceId: string | undefined,
+    @AuthContext() authContext: WorkspaceAuthContext,
     @Args('input') input: EnqueueJobInputDTO,
   ): Promise<EnqueueJobResult> {
     return this.applicationJobService.enqueueJob({
@@ -57,6 +67,7 @@ export class ApplicationJobResolver {
       workspaceId: workspace.id,
       userId: user?.id ?? null,
       userWorkspaceId: userWorkspaceId ?? null,
+      limits: getAuthContextLimits(authContext),
       input,
     });
   }
@@ -80,6 +91,7 @@ export class ApplicationJobResolver {
     @AuthUser({ allowUndefined: true }) user: AuthContextUser | undefined,
     @AuthUserWorkspaceId({ allowUndefined: true })
     userWorkspaceId: string | undefined,
+    @AuthContext() authContext: WorkspaceAuthContext,
     @Args('input') input: EnqueueJobsInputDTO,
   ): Promise<EnqueueJobsResult> {
     return this.applicationJobService.enqueueJobs({
@@ -87,6 +99,7 @@ export class ApplicationJobResolver {
       workspaceId: workspace.id,
       userId: user?.id ?? null,
       userWorkspaceId: userWorkspaceId ?? null,
+      limits: getAuthContextLimits(authContext),
       input,
     });
   }

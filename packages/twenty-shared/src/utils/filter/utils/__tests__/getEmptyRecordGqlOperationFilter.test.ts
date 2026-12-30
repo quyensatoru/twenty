@@ -199,6 +199,27 @@ describe('getEmptyRecordGqlOperationFilter', () => {
       expect(result).toHaveProperty('or');
     });
 
+    it('should check workspaceMemberId for the ACTOR workspaceMemberId sub-field', () => {
+      expect(
+        getEmptyRecordGqlOperationFilter(
+          makeParams(
+            FieldMetadataType.ACTOR,
+            ViewFilterOperand.IS_EMPTY,
+            'workspaceMemberId',
+          ),
+        ),
+      ).toEqual({ testField: { workspaceMemberId: { is: 'NULL' } } });
+      expect(
+        getEmptyRecordGqlOperationFilter(
+          makeParams(
+            FieldMetadataType.ACTOR,
+            ViewFilterOperand.IS_NOT_EMPTY,
+            'workspaceMemberId',
+          ),
+        ),
+      ).toEqual({ not: { testField: { workspaceMemberId: { is: 'NULL' } } } });
+    });
+
     it('should handle ARRAY type', () => {
       const result = getEmptyRecordGqlOperationFilter(
         makeParams(FieldMetadataType.ARRAY),
@@ -241,6 +262,51 @@ describe('getEmptyRecordGqlOperationFilter', () => {
       );
 
       expect(result).toHaveProperty('or');
+    });
+
+    it('should check the icon, the emoji and the image for AVATAR type', () => {
+      const result = getEmptyRecordGqlOperationFilter(
+        makeParams(FieldMetadataType.AVATAR),
+      );
+
+      expect(result).toEqual({
+        and: [
+          {
+            or: [
+              { testField: { iconName: { is: 'NULL' } } },
+              { testField: { iconName: { ilike: '' } } },
+            ],
+          },
+          {
+            or: [
+              { testField: { emoji: { is: 'NULL' } } },
+              { testField: { emoji: { ilike: '' } } },
+            ],
+          },
+          { testField: { files: { is: 'NULL' } } },
+        ],
+      });
+    });
+
+    it('should check only the targeted subfield for AVATAR type', () => {
+      const result = getEmptyRecordGqlOperationFilter(
+        makeParams(
+          FieldMetadataType.AVATAR,
+          ViewFilterOperand.IS_EMPTY,
+          'iconColor',
+        ),
+      );
+
+      expect(result).toEqual({
+        and: [
+          {
+            or: [
+              { testField: { iconColor: { is: 'NULL' } } },
+              { testField: { iconColor: { ilike: '' } } },
+            ],
+          },
+        ],
+      });
     });
 
     it('should handle PHONES type without subfield', () => {

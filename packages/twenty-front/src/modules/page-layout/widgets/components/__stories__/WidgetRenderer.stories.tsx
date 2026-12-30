@@ -3,8 +3,10 @@ import { useApolloClient } from '@apollo/client/react';
 import { type MockedResponse } from '@apollo/client/testing';
 import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { IconCalendarEvent } from 'twenty-ui/icon';
 import { CatalogDecorator, type CatalogStory } from 'twenty-ui/testing';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
 import { isMinimalMetadataReadyState } from '@/metadata-store/states/isMinimalMetadataReadyState';
@@ -12,9 +14,16 @@ import { ApolloCoreClientContext } from '@/object-metadata/contexts/ApolloCoreCl
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
 import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 import { PageLayoutContentProvider } from '@/page-layout/contexts/PageLayoutContentContext';
+import { PageLayoutWidgetViewportContext } from '@/page-layout/contexts/PageLayoutWidgetViewportContext';
+import { dashboardFilterEditingIdComponentState } from '@/page-layout/dashboard-filters/states/dashboardFilterEditingIdComponentState';
+import { isSidePanelOpenedState } from '@/side-panel/states/isSidePanelOpenedState';
+import { sidePanelNavigationStackState } from '@/side-panel/states/sidePanelNavigationStackState';
 import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
-import { CoreObjectNameSingular } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import {
+  SidePanelPages,
+  StandardObjectNameSingular,
+} from 'twenty-shared/types';
+import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
 import { setTestObjectMetadataItemsInMetadataStore } from '~/testing/utils/setTestObjectMetadataItemsInMetadataStore';
 
 import { pageLayoutPersistedComponentState } from '@/page-layout/states/pageLayoutPersistedComponentState';
@@ -44,19 +53,21 @@ import {
   FieldDisplayMode,
   FindOneFrontComponentDocument,
   GraphOrderBy,
+  PageLayoutFilterType,
   PageLayoutTabLayoutMode,
   PageLayoutType,
+  PageLayoutWidgetVerticalListHeightBehavior,
   WidgetConfigurationType,
   WidgetType,
+  PageLayoutWidth,
 } from '~/generated-metadata/graphql';
-import { ChipGeneratorsDecorator } from '~/testing/decorators/ChipGeneratorsDecorator';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
 import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
 import { getMockFieldMetadataItemOrThrow } from '~/testing/utils/getMockFieldMetadataItemOrThrow';
 import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
 
 const companyObjectMetadataItem = getMockObjectMetadataItemOrThrow(
-  CoreObjectNameSingular.Company,
+  StandardObjectNameSingular.Company,
 );
 const idField = getMockFieldMetadataItemOrThrow({
   objectMetadataItem: companyObjectMetadataItem,
@@ -146,6 +157,7 @@ const createPageLayoutWithWidget = (
   type: pageLayoutType,
   isSystemSideEffect: false,
   isFirstTabPinned: true,
+  width: PageLayoutWidth.WIDE,
   objectMetadataId: companyObjectMetadataItem.id,
   universalIdentifier: '20202020-0000-0000-0000-000000000001',
   tabs: [
@@ -251,7 +263,6 @@ const meta: Meta<typeof WidgetRenderer> = {
   title: 'Modules/PageLayout/Widgets/WidgetRenderer',
   component: WidgetRenderer,
   decorators: [
-    ChipGeneratorsDecorator,
     (Story) => (
       <MemoryRouter>
         <Story />
@@ -277,6 +288,16 @@ const FRONT_COMPONENT_WIDGET: PageLayoutWidget = {
   },
 };
 
+const FULL_HEIGHT_FRONT_COMPONENT_WIDGET: PageLayoutWidget = {
+  ...FRONT_COMPONENT_WIDGET,
+  position: {
+    __typename: 'PageLayoutWidgetVerticalListPosition',
+    layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
+    index: 0,
+    heightBehavior: PageLayoutWidgetVerticalListHeightBehavior.TAB_VIEWPORT,
+  },
+};
+
 const NUMBER_CHART_WIDGET: PageLayoutWidget = {
   ...makeWidget(WIDGET_ID_NUMBER_CHART, 0, TAB_ID_OVERVIEW),
   type: WidgetType.GRAPH,
@@ -296,14 +317,23 @@ const renderWidgetOnPage = ({
   pageLayoutType,
   presentation,
   isInEditMode = false,
+  fillsViewport = false,
+  layoutMode = PageLayoutTabLayoutMode.VERTICAL_LIST,
+  filters,
 }: {
   widget: PageLayoutWidget;
   pageLayoutType: PageLayoutType;
   presentation: TabPresentation;
   isInEditMode?: boolean;
+  fillsViewport?: boolean;
+  layoutMode?: PageLayoutTabLayoutMode;
+  filters?: PageLayout['filters'];
 }): Story['render'] => {
   return () => {
-    const pageLayoutData = createPageLayoutWithWidget(widget, pageLayoutType);
+    const pageLayoutData = {
+      ...createPageLayoutWithWidget(widget, pageLayoutType),
+      filters,
+    };
 
     setTestObjectMetadataItemsInMetadataStore(
       jotaiStore,
@@ -336,12 +366,14 @@ const renderWidgetOnPage = ({
             <PageLayoutTestWrapper store={jotaiStore}>
               <PageLayoutContentProvider
                 value={{
-                  layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
+                  layoutMode,
                   presentation,
                   tabId: TAB_ID_OVERVIEW,
                 }}
               >
-                <WidgetRenderer widget={widget} />
+                <PageLayoutWidgetViewportContext.Provider value={fillsViewport}>
+                  <WidgetRenderer widget={widget} />
+                </PageLayoutWidgetViewportContext.Provider>
               </PageLayoutContentProvider>
             </PageLayoutTestWrapper>
           </CoreClientProviderWrapper>
@@ -387,6 +419,78 @@ const expectLoadingFrontComponentFrame = async ({
   );
 };
 
+const expectFrontComponentZoomRouting = async ({
+  canvasElement,
+  shouldPreventPageZoom,
+}: {
+  canvasElement: HTMLElement;
+  shouldPreventPageZoom: boolean;
+}) => {
+  const card = await within(canvasElement).findByTestId(
+    WIDGET_ID_FRONT_COMPONENT,
+  );
+  const frontComponentContainer = card.querySelector<HTMLElement>(
+    ':scope > div:last-child > div',
+  );
+
+  assertIsDefinedOrThrow(frontComponentContainer);
+
+  const eventTarget = canvasElement.ownerDocument.createElement('div');
+  const handleWheel = fn();
+
+  eventTarget.addEventListener('wheel', handleWheel);
+  frontComponentContainer.append(eventTarget);
+
+  try {
+    for (const modifier of [
+      { ctrlKey: true },
+      { ctrlKey: true, metaKey: true },
+    ]) {
+      const zoomEvent = new WheelEvent('wheel', {
+        ...modifier,
+        bubbles: true,
+        cancelable: true,
+        deltaY: -100,
+      });
+
+      eventTarget.dispatchEvent(zoomEvent);
+
+      expect(zoomEvent.defaultPrevented).toBe(shouldPreventPageZoom);
+      expect(handleWheel).toHaveBeenLastCalledWith(zoomEvent);
+    }
+
+    for (const modifier of [{}, { metaKey: true }]) {
+      const scrollEvent = new WheelEvent('wheel', {
+        ...modifier,
+        bubbles: true,
+        cancelable: true,
+        deltaY: 100,
+      });
+
+      eventTarget.dispatchEvent(scrollEvent);
+
+      expect(scrollEvent.defaultPrevented).toBe(false);
+      expect(handleWheel).toHaveBeenLastCalledWith(scrollEvent);
+    }
+
+    expect(handleWheel).toHaveBeenCalledTimes(4);
+
+    const outsideZoomEvent = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      deltaY: -100,
+    });
+
+    canvasElement.dispatchEvent(outsideZoomEvent);
+
+    expect(outsideZoomEvent.defaultPrevented).toBe(false);
+  } finally {
+    eventTarget.removeEventListener('wheel', handleWheel);
+    eventTarget.remove();
+  }
+};
+
 export const StandaloneFrontComponentLoading: Story = {
   render: renderWidgetOnPage({
     widget: FRONT_COMPONENT_WIDGET,
@@ -407,6 +511,11 @@ export const StandaloneFrontComponentLoading: Story = {
       expect(style.borderRadius).toBe('0px');
       expect(style.padding).toBe('0px');
     }
+
+    await expectFrontComponentZoomRouting({
+      canvasElement,
+      shouldPreventPageZoom: true,
+    });
   },
 };
 
@@ -420,6 +529,11 @@ export const StackedFrontComponentLoading: Story = {
     await expectLoadingFrontComponentFrame({
       canvasElement,
       outerFrame: true,
+    });
+
+    await expectFrontComponentZoomRouting({
+      canvasElement,
+      shouldPreventPageZoom: false,
     });
   },
 };
@@ -435,10 +549,11 @@ export const DashboardFrontComponentLoading: Story = {
 
 export const EditingFrontComponentLoading: Story = {
   render: renderWidgetOnPage({
-    widget: FRONT_COMPONENT_WIDGET,
+    widget: FULL_HEIGHT_FRONT_COMPONENT_WIDGET,
     pageLayoutType: PageLayoutType.DASHBOARD,
     presentation: 'solo',
     isInEditMode: true,
+    fillsViewport: true,
   }),
   play: StackedFrontComponentLoading.play,
 };
@@ -454,7 +569,42 @@ export const RecordFrontComponentLoading: Story = {
       canvasElement,
       outerFrame: false,
     });
+
+    await expectFrontComponentZoomRouting({
+      canvasElement,
+      shouldPreventPageZoom: false,
+    });
   },
+};
+
+export const FullHeightFrontComponentLoading: Story = {
+  render: renderWidgetOnPage({
+    widget: FULL_HEIGHT_FRONT_COMPONENT_WIDGET,
+    pageLayoutType: PageLayoutType.RECORD_PAGE,
+    presentation: 'stack',
+    fillsViewport: true,
+  }),
+  play: async ({ canvasElement }) => {
+    await expectLoadingFrontComponentFrame({
+      canvasElement,
+      outerFrame: false,
+    });
+    await expectFrontComponentZoomRouting({
+      canvasElement,
+      shouldPreventPageZoom: true,
+    });
+  },
+};
+
+export const LegacyCanvasFrontComponentLoading: Story = {
+  render: renderWidgetOnPage({
+    widget: FRONT_COMPONENT_WIDGET,
+    pageLayoutType: PageLayoutType.RECORD_PAGE,
+    presentation: 'solo',
+    layoutMode: PageLayoutTabLayoutMode.CANVAS,
+    fillsViewport: true,
+  }),
+  play: FullHeightFrontComponentLoading.play,
 };
 
 export const StandaloneChart: Story = {
@@ -470,6 +620,73 @@ export const StandaloneChart: Story = {
 
     expect(getComputedStyle(card).borderWidth).toBe('0px');
     expect(getComputedStyle(card).borderRadius).toBe('0px');
+  },
+};
+
+export const HighlightedByDashboardDateFilter: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      dashboardFilterEditingIdComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_TEST_INSTANCE_ID,
+      }),
+      'reporting-period',
+    );
+    jotaiStore.set(isSidePanelOpenedState.atom, true);
+    jotaiStore.set(sidePanelNavigationStackState.atom, [
+      {
+        page: SidePanelPages.DashboardFilterSettings,
+        pageTitle: 'Reporting period',
+        pageIcon: IconCalendarEvent,
+        pageId: 'dashboard-filter-settings',
+        pageLayoutSidePanelTarget: {
+          pageLayoutId: PAGE_LAYOUT_TEST_INSTANCE_ID,
+          targetRecordIdentifier: {
+            id: 'dashboard-record',
+            targetObjectNameSingular: 'dashboard',
+          },
+        },
+      },
+    ]);
+
+    return () => {
+      jotaiStore.set(isSidePanelOpenedState.atom, false);
+      jotaiStore.set(sidePanelNavigationStackState.atom, []);
+    };
+  },
+  render: renderWidgetOnPage({
+    widget: NUMBER_CHART_WIDGET,
+    pageLayoutType: PageLayoutType.DASHBOARD,
+    presentation: 'solo',
+    isInEditMode: true,
+    filters: [
+      {
+        id: 'reporting-period',
+        type: PageLayoutFilterType.DATE,
+        label: 'Reporting period',
+        position: 0,
+        bindings: [
+          {
+            id: 'reporting-period-binding',
+            pageLayoutWidgetId: WIDGET_ID_NUMBER_CHART,
+            fieldMetadataId: createdAtField.id,
+          },
+        ],
+      },
+    ],
+  }),
+  play: async ({ canvasElement }) => {
+    const card = await within(canvasElement).findByTestId(
+      WIDGET_ID_NUMBER_CHART,
+    );
+    const accentProbe = canvasElement.ownerDocument.createElement('span');
+    accentProbe.style.color = themeCssVariables.accent.accent9;
+    canvasElement.append(accentProbe);
+
+    await waitFor(() =>
+      expect(getComputedStyle(card).borderTopColor).toBe(
+        getComputedStyle(accentProbe).color,
+      ),
+    );
   },
 };
 
@@ -1398,6 +1615,36 @@ export const WithOneToManyRelationFieldWidget: Story = {
   },
 };
 
+const ONE_TO_MANY_RELATION_FIELD_WIDGET: PageLayoutWidget = {
+  isSystemSideEffect: false,
+  universalIdentifier: 'universal-identifier-mock',
+  __typename: 'PageLayoutWidget',
+  applicationId: '',
+  isActive: true,
+  id: WIDGET_ID_ONE_TO_MANY_RELATION,
+  pageLayoutTabId: TAB_ID_OVERVIEW,
+  type: WidgetType.FIELD,
+  title: 'People',
+  objectMetadataId: companyObjectMetadataItem.id,
+  position: {
+    layoutMode: PageLayoutTabLayoutMode.GRID,
+    __typename: 'PageLayoutWidgetGridPosition',
+    row: 0,
+    column: 0,
+    rowSpan: 1,
+    columnSpan: 2,
+  },
+  configuration: {
+    __typename: 'FieldConfiguration',
+    configurationType: WidgetConfigurationType.FIELD,
+    fieldMetadataId: companyPeopleField.id,
+    fieldDisplayMode: FieldDisplayMode.FIELD,
+  },
+  createdAt: '2024-01-01T00:00:00Z',
+  updatedAt: '2024-01-01T00:00:00Z',
+  deletedAt: null,
+};
+
 export const OneToManyRelationFieldWidgetWithSeeAllButton: Story = {
   parameters: {
     docs: {
@@ -1407,37 +1654,8 @@ export const OneToManyRelationFieldWidgetWithSeeAllButton: Story = {
       },
     },
   },
-  render: () => {
-    const widget: PageLayoutWidget = {
-      isSystemSideEffect: false,
-      universalIdentifier: 'universal-identifier-mock',
-      __typename: 'PageLayoutWidget',
-      applicationId: '',
-      isActive: true,
-      id: WIDGET_ID_ONE_TO_MANY_RELATION,
-      pageLayoutTabId: TAB_ID_OVERVIEW,
-      type: WidgetType.FIELD,
-      title: 'People',
-      objectMetadataId: companyObjectMetadataItem.id,
-      position: {
-        layoutMode: PageLayoutTabLayoutMode.GRID,
-        __typename: 'PageLayoutWidgetGridPosition',
-        row: 0,
-        column: 0,
-        rowSpan: 1,
-        columnSpan: 2,
-      },
-      configuration: {
-        __typename: 'FieldConfiguration',
-        configurationType: WidgetConfigurationType.FIELD,
-        fieldMetadataId: companyPeopleField.id,
-        fieldDisplayMode: FieldDisplayMode.FIELD,
-      },
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-01-01T00:00:00Z',
-      deletedAt: null,
-    };
-
+  args: { widget: ONE_TO_MANY_RELATION_FIELD_WIDGET },
+  render: ({ widget }) => {
     setTestObjectMetadataItemsInMetadataStore(
       jotaiStore,
       getTestEnrichedObjectMetadataItemsMock(),
@@ -1549,11 +1767,32 @@ export const OneToManyRelationFieldWidgetWithSeeAllButton: Story = {
   },
 };
 
+export const UnavailableRelationTableView: Story = {
+  args: {
+    widget: {
+      ...ONE_TO_MANY_RELATION_FIELD_WIDGET,
+      configuration: {
+        __typename: 'FieldConfiguration',
+        configurationType: WidgetConfigurationType.FIELD,
+        fieldMetadataId: companyPeopleField.id,
+        fieldDisplayMode: FieldDisplayMode.TABLE,
+        viewId: 'unavailable-view-id',
+      },
+    },
+  },
+  render: OneToManyRelationFieldWidgetWithSeeAllButton.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    expect(await canvas.findByText('View unavailable')).toBeVisible();
+    expect(
+      canvas.queryByRole('button', { name: 'Edit relation' }),
+    ).not.toBeInTheDocument();
+  },
+};
+
 export const OnMobile: Story = {
   parameters: {
-    viewport: {
-      defaultViewport: 'mobile1',
-    },
     docs: {
       description: {
         story: 'Widget on mobile viewport should use the flush variant.',
@@ -1651,6 +1890,7 @@ export const OnMobile: Story = {
       </div>
     );
   },
+  globals: { viewport: { value: 'mobile1' } },
 };
 
 export const InSidePanel: Story = {
@@ -1902,16 +2142,16 @@ export const Catalog: CatalogStory<Story, typeof WidgetRenderer> = {
       jotaiStore.set(currentUserWorkspaceState.atom, {
         permissionFlags: [],
         twoFactorAuthenticationMethodSummary: null,
-        objectsPermissions: [
+        objectRecordsPermissions: [
           {
             objectMetadataId: companyObjectMetadataItem.id,
-            canReadObjectRecords: false,
-            canUpdateObjectRecords: false,
-            canSoftDeleteObjectRecords: false,
-            canDestroyObjectRecords: false,
-            restrictedFields: {},
-            rowLevelPermissionPredicates: [],
-            rowLevelPermissionPredicateGroups: [],
+            canCreateAllRecords: false,
+            canReadAllRecords: false,
+            canUpdateAllRecords: false,
+            canSoftDeleteAllRecords: false,
+            canDestroyAllRecords: false,
+            unreadableFields: [],
+            uneditableFields: [],
           },
         ],
       });
@@ -1919,16 +2159,16 @@ export const Catalog: CatalogStory<Story, typeof WidgetRenderer> = {
       jotaiStore.set(currentUserWorkspaceState.atom, {
         permissionFlags: [],
         twoFactorAuthenticationMethodSummary: null,
-        objectsPermissions: [
+        objectRecordsPermissions: [
           {
             objectMetadataId: companyObjectMetadataItem.id,
-            canReadObjectRecords: true,
-            canUpdateObjectRecords: true,
-            canSoftDeleteObjectRecords: true,
-            canDestroyObjectRecords: true,
-            restrictedFields: {},
-            rowLevelPermissionPredicates: [],
-            rowLevelPermissionPredicateGroups: [],
+            canCreateAllRecords: true,
+            canReadAllRecords: true,
+            canUpdateAllRecords: true,
+            canSoftDeleteAllRecords: true,
+            canDestroyAllRecords: true,
+            unreadableFields: [],
+            uneditableFields: [],
           },
         ],
       });
@@ -1941,6 +2181,7 @@ export const Catalog: CatalogStory<Story, typeof WidgetRenderer> = {
       type: pageLayoutType,
       isSystemSideEffect: false,
       isFirstTabPinned: true,
+      width: PageLayoutWidth.WIDE,
       objectMetadataId: companyObjectMetadataItem.id,
       universalIdentifier: '20202020-0000-0000-0000-000000000001',
       tabs:

@@ -3,14 +3,18 @@ import { AdvancedFilterSidePanelContainer } from '@/object-record/advanced-filte
 import { RecordFilterGroupsComponentInstanceContext } from '@/object-record/record-filter-group/states/context/RecordFilterGroupsComponentInstanceContext';
 import { RecordFiltersComponentInstanceContext } from '@/object-record/record-filter/states/context/RecordFiltersComponentInstanceContext';
 import { getRecordIndexIdFromObjectNamePluralAndViewId } from '@/object-record/utils/getRecordIndexIdFromObjectNamePluralAndViewId';
+import { pageLayoutDraftComponentState } from '@/page-layout/states/pageLayoutDraftComponentState';
 import { useRecordTableWidgetFilterCallbacks } from '@/page-layout/widgets/record-table/hooks/useRecordTableWidgetFilterCallbacks';
-import { useRecordTableWidgetViewForDisplay } from '@/page-layout/widgets/record-table/hooks/useRecordTableWidgetViewForDisplay';
 import { RecordTableSettingsFiltersInitializeStateEffect } from '@/side-panel/pages/page-layout/components/record-table-settings/RecordTableSettingsFiltersInitializeStateEffect';
+import { useDashboardFilterAdvancedFilterProps } from '@/side-panel/pages/page-layout/hooks/useDashboardFilterAdvancedFilterProps';
 import { InputLabel } from '@/ui/input/components/internal/InputLabel/InputLabel';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { type View } from '@/views/types/View';
+import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
 import { styled } from '@linaria/react';
-import { t } from '@lingui/core/macro';
-import { isDefined } from 'twenty-shared/utils';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
+import { FeatureFlagKey, PageLayoutType } from '~/generated-metadata/graphql';
 
 const StyledFilterSettingsContainer = styled.div`
   display: flex;
@@ -20,42 +24,50 @@ const StyledFilterSettingsContainer = styled.div`
 `;
 
 type RecordTableSettingsFiltersProps = {
-  viewId: string;
+  view: View;
   widgetId: string;
   pageLayoutId: string;
-  objectMetadataId: string;
 };
 
 export const RecordTableSettingsFilters = ({
-  viewId,
+  view,
   widgetId,
   pageLayoutId,
-  objectMetadataId,
 }: RecordTableSettingsFiltersProps) => {
-  const { view } = useRecordTableWidgetViewForDisplay({
-    viewId,
-    widgetId,
-    pageLayoutId,
-  });
+  const { t } = useLingui();
   const { objectMetadataItem } = useObjectMetadataItemById({
-    objectId: objectMetadataId,
+    objectId: view.objectMetadataId,
   });
 
   const recordIndexId = getRecordIndexIdFromObjectNamePluralAndViewId(
     objectMetadataItem.namePlural,
-    viewId,
+    view.id,
   );
 
   const { handleFilterUpdate } = useRecordTableWidgetFilterCallbacks({
     pageLayoutId,
     widgetId,
-    viewId,
+    viewId: view.id,
     recordIndexId,
   });
 
-  if (!isDefined(view)) {
-    return null;
-  }
+  const isDashboardFiltersEnabled = useIsFeatureEnabled(
+    FeatureFlagKey.IS_DASHBOARD_FILTERS_ENABLED,
+  );
+  const pageLayoutDraft = useAtomComponentStateValue(
+    pageLayoutDraftComponentState,
+    pageLayoutId,
+  );
+  const {
+    shouldOfferRecordEntryForEveryRelation,
+    RootRecordFilterColumn,
+    leadingFilterRules,
+  } = useDashboardFilterAdvancedFilterProps({
+    objectMetadataId: objectMetadataItem.id,
+    isEnabled:
+      isDashboardFiltersEnabled &&
+      pageLayoutDraft.type === PageLayoutType.DASHBOARD,
+  });
 
   return (
     <StyledFilterSettingsContainer>
@@ -70,6 +82,11 @@ export const RecordTableSettingsFilters = ({
             objectMetadataItem={objectMetadataItem}
             isWorkflowFindRecords={false}
             onUpdate={handleFilterUpdate}
+            shouldOfferRecordEntryForEveryRelation={
+              shouldOfferRecordEntryForEveryRelation
+            }
+            RootRecordFilterColumn={RootRecordFilterColumn}
+            leadingFilterRules={leadingFilterRules}
           />
           <RecordTableSettingsFiltersInitializeStateEffect view={view} />
         </RecordFiltersComponentInstanceContext.Provider>

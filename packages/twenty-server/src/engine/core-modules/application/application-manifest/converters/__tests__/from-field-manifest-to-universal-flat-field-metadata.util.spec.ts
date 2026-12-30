@@ -5,12 +5,14 @@ import {
 import {
   type FieldMetadataDefaultActor,
   FieldMetadataType,
-  MetadataWritability,
+  RelationOnDeleteAction,
+  RelationType,
 } from 'twenty-shared/types';
 
 import { fromFieldManifestToUniversalFlatFieldMetadata } from 'src/engine/core-modules/application/application-manifest/converters/from-field-manifest-to-universal-flat-field-metadata.util';
 
 const APP_UID = '11111111-1111-1111-1111-111111111111';
+const OTHER_APP_UID = '44444444-4444-4444-4444-444444444444';
 const OBJECT_UID = '22222222-2222-2222-2222-222222222222';
 const FIELD_UID = '33333333-3333-3333-3333-333333333333';
 const NOW = '2026-05-15T10:00:00.000Z';
@@ -159,52 +161,12 @@ describe('fromFieldManifestToUniversalFlatFieldMetadata', () => {
     });
   });
 
-  describe('writability', () => {
-    it('defaults to OPEN when omitted from the manifest', () => {
-      const result = fromFieldManifestToUniversalFlatFieldMetadata({
-        fieldManifest: buildFieldManifest({}),
-        applicationUniversalIdentifier: APP_UID,
-        now: NOW,
-      });
-
-      expect(result.writability).toBe(MetadataWritability.OPEN);
-    });
-
-    it('carries the manifest value through', () => {
-      const result = fromFieldManifestToUniversalFlatFieldMetadata({
-        fieldManifest: buildFieldManifest({
-          writability: MetadataWritability.APPLICATION,
-        }),
-        applicationUniversalIdentifier: APP_UID,
-        now: NOW,
-      });
-
-      expect(result.writability).toBe(MetadataWritability.APPLICATION);
-    });
-  });
-
   describe('disabledFieldPermissionActions', () => {
-    it.each([MetadataWritability.APPLICATION, MetadataWritability.SYSTEM])(
-      'disables updates when omitted and writability is %s',
-      (writability) => {
-        const result = fromFieldManifestToUniversalFlatFieldMetadata({
-          fieldManifest: buildFieldManifest({ writability }),
-          applicationUniversalIdentifier: APP_UID,
-          now: NOW,
-        });
-
-        expect(result.disabledFieldPermissionActions).toEqual([
-          'canUpdateFieldValue',
-        ]);
-      },
-    );
-
     it.each<[FieldPermissionAction[]]>([[[]], [['canReadFieldValue']]])(
-      'keeps an explicit value %j over the writability default',
+      'keeps an explicit value %j',
       (disabledFieldPermissionActions) => {
         const result = fromFieldManifestToUniversalFlatFieldMetadata({
           fieldManifest: buildFieldManifest({
-            writability: MetadataWritability.APPLICATION,
             disabledFieldPermissionActions,
           }),
           applicationUniversalIdentifier: APP_UID,
@@ -217,11 +179,9 @@ describe('fromFieldManifestToUniversalFlatFieldMetadata', () => {
       },
     );
 
-    it('is null when omitted and writability is OPEN', () => {
+    it('is null when omitted', () => {
       const result = fromFieldManifestToUniversalFlatFieldMetadata({
-        fieldManifest: buildFieldManifest({
-          writability: MetadataWritability.OPEN,
-        }),
+        fieldManifest: buildFieldManifest({}),
         applicationUniversalIdentifier: APP_UID,
         now: NOW,
       });
@@ -298,6 +258,77 @@ describe('fromFieldManifestToUniversalFlatFieldMetadata', () => {
       });
 
       expect(result.options).toBeNull();
+    });
+  });
+
+  describe('relation onDelete', () => {
+    const convertRelation = ({
+      relationType = RelationType.MANY_TO_ONE,
+      onDelete,
+      existingObjectApplicationUniversalIdentifier,
+    }: {
+      relationType?: RelationType;
+      onDelete?: RelationOnDeleteAction;
+      existingObjectApplicationUniversalIdentifier?: string;
+    }) =>
+      fromFieldManifestToUniversalFlatFieldMetadata({
+        fieldManifest: buildFieldManifest({
+          type: FieldMetadataType.RELATION,
+          relationTargetFieldMetadataUniversalIdentifier: 'target-field',
+          relationTargetObjectMetadataUniversalIdentifier: 'target-object',
+          universalSettings: { relationType, onDelete },
+        }),
+        applicationUniversalIdentifier: APP_UID,
+        now: NOW,
+        existingObjectApplicationUniversalIdentifier,
+      }).universalSettings;
+
+    it('defaults to SET_NULL on an object of another application', () => {
+      expect(
+        convertRelation({
+          existingObjectApplicationUniversalIdentifier: OTHER_APP_UID,
+        }),
+      ).toEqual({
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: RelationOnDeleteAction.SET_NULL,
+      });
+    });
+
+    it.each([
+      RelationOnDeleteAction.CASCADE,
+      RelationOnDeleteAction.SET_NULL,
+      RelationOnDeleteAction.RESTRICT,
+      RelationOnDeleteAction.NO_ACTION,
+    ])(
+      'keeps an explicit %s on an object of another application',
+      (onDelete) => {
+        expect(
+          convertRelation({
+            onDelete,
+            existingObjectApplicationUniversalIdentifier: OTHER_APP_UID,
+          }),
+        ).toEqual({ relationType: RelationType.MANY_TO_ONE, onDelete });
+      },
+    );
+
+    it.each([
+      { title: 'created by the manifest', objectApplication: undefined },
+      { title: 'already owned by the application', objectApplication: APP_UID },
+    ])('stays omitted on an object $title', ({ objectApplication }) => {
+      expect(
+        convertRelation({
+          existingObjectApplicationUniversalIdentifier: objectApplication,
+        }),
+      ).toEqual({ relationType: RelationType.MANY_TO_ONE });
+    });
+
+    it('stays omitted on the one to many side', () => {
+      expect(
+        convertRelation({
+          relationType: RelationType.ONE_TO_MANY,
+          existingObjectApplicationUniversalIdentifier: OTHER_APP_UID,
+        }),
+      ).toEqual({ relationType: RelationType.ONE_TO_MANY });
     });
   });
 });

@@ -1,0 +1,109 @@
+import { fieldMetadataItemByIdSelector } from '@/object-metadata/states/fieldMetadataItemByIdSelector';
+import { filterSelectableFieldOptions } from '@/object-record/record-field/ui/utils/filterSelectableFieldOptions';
+import { useSetDashboardFilterValue } from '@/page-layout/dashboard-filters/hooks/useSetDashboardFilterValue';
+import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
+import { useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
+import {
+  arrayOfStringsOrVariablesSchema,
+  isDefined,
+  isNonEmptyArray,
+} from 'twenty-shared/utils';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { IconCircleOff } from 'twenty-ui/icon';
+import { Tag } from 'twenty-ui/primitives/data-display';
+import { normalizeSearchText } from 'twenty-ui/utilities';
+import {
+  type PageLayoutFilter,
+  type PageLayoutFilterDefaultValue,
+} from '~/generated-metadata/graphql';
+
+const NO_VALUE_OPTION_VALUE = '';
+
+type DashboardSelectFilterDropdownContentProps = {
+  selectFilter: Pick<PageLayoutFilter, 'id' | 'label' | 'fieldMetadataId'>;
+  filterValue: PageLayoutFilterDefaultValue;
+};
+
+export const DashboardSelectFilterDropdownContent = ({
+  selectFilter,
+  filterValue,
+}: DashboardSelectFilterDropdownContentProps) => {
+  const { t } = useLingui();
+  const { setDashboardFilterValue } = useSetDashboardFilterValue();
+  const { foundFieldMetadataItem: sourceFieldMetadataItem } =
+    useAtomFamilySelectorValue(fieldMetadataItemByIdSelector, {
+      fieldMetadataItemId: selectFilter.fieldMetadataId ?? '',
+    });
+
+  const selectedOptionValues =
+    arrayOfStringsOrVariablesSchema.safeParse(filterValue.value).data ?? [];
+  const [searchFilter, setSearchFilter] = useState('');
+  const normalizedSearchFilter = normalizeSearchText(searchFilter);
+  const options = filterSelectableFieldOptions({
+    options: sourceFieldMetadataItem?.options ?? [],
+    selectedValues: selectedOptionValues,
+  }).filter(({ label }) =>
+    normalizeSearchText(label).includes(normalizedSearchFilter),
+  );
+  const isNoValueOptionVisible = normalizeSearchText(t`No value`).includes(
+    normalizedSearchFilter,
+  );
+
+  const handleSelectedOptionValuesChange = (optionValues: string[]) => {
+    // Field order keeps re-ticked values equal to the saved ones; options deleted from the field drop out.
+    const orderedOptionValues = [
+      NO_VALUE_OPTION_VALUE,
+      ...(sourceFieldMetadataItem?.options ?? []).map(({ value }) => value),
+    ].filter((value) => optionValues.includes(value));
+
+    setDashboardFilterValue({
+      filterId: selectFilter.id,
+      value: {
+        operand: filterValue.operand,
+        value: isNonEmptyArray(orderedOptionValues)
+          ? JSON.stringify(orderedOptionValues)
+          : '',
+      },
+    });
+  };
+
+  return (
+    <>
+      <Dropdown.Search
+        autoFocus
+        value={searchFilter}
+        onValueChange={setSearchFilter}
+        placeholder={t`Search`}
+        aria-label={t`Search ${selectFilter.label} options`}
+      />
+      <Dropdown.Separator />
+      <Dropdown.Section scrollable>
+        <Dropdown.SelectionGroup
+          multiple
+          aria-label={selectFilter.label}
+          value={selectedOptionValues}
+          onValueChange={handleSelectedOptionValuesChange}
+        >
+          {isNoValueOptionVisible && (
+            <Dropdown.OptionItem
+              value={NO_VALUE_OPTION_VALUE}
+              startIcon={<IconCircleOff />}
+            >
+              {t`No value`}
+            </Dropdown.OptionItem>
+          )}
+          {options.map((option) => (
+            <Dropdown.OptionItem key={option.id} value={option.value}>
+              {isDefined(option.color) ? (
+                <Tag color={option.color}>{option.label}</Tag>
+              ) : (
+                option.label
+              )}
+            </Dropdown.OptionItem>
+          ))}
+        </Dropdown.SelectionGroup>
+      </Dropdown.Section>
+    </>
+  );
+};

@@ -38,6 +38,54 @@ export const STANDARD_PAGE_LAYOUT_UNIVERSAL_IDENTIFIERS = {
         },
       },
     },
+    filters: {
+      owner: {
+        universalIdentifier: '20202020-d211-4d11-8d11-da5ab0a21001',
+        bindings: {
+          dealsByCompany: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a31001',
+          },
+          pipelineValueByStage: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a31002',
+          },
+          revenueTimeline: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a31003',
+          },
+          opportunitiesByOwner: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a31004',
+          },
+          dealsCreatedThisMonth: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a31005',
+          },
+          dealValueCreatedThisMonth: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a31006',
+          },
+        },
+      },
+      closeDate: {
+        universalIdentifier: '20202020-d211-4d11-8d11-da5ab0a21003',
+        bindings: {
+          dealsByCompany: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a33001',
+          },
+          pipelineValueByStage: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a33002',
+          },
+          revenueTimeline: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a33003',
+          },
+          opportunitiesByOwner: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a33004',
+          },
+          dealsCreatedThisMonth: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a33005',
+          },
+          dealValueCreatedThisMonth: {
+            universalIdentifier: '20202020-d311-4d11-8d11-da5ab0a33006',
+          },
+        },
+      },
+    },
   },
   workspaceMemberRecordPage: buildStandardObjectRecordPageLayout({
     objectUniversalIdentifier:
@@ -290,36 +338,6 @@ export const STANDARD_PAGE_LAYOUT_UNIVERSAL_IDENTIFIERS = {
       },
     },
   }),
-  workflowRecordPage: buildStandardObjectRecordPageLayout({
-    objectUniversalIdentifier: STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workflow,
-    tabs: {
-      flow: {
-        title: 'Flow',
-        widgets: {
-          workflow: 'Flow',
-        },
-      },
-    },
-  }),
-  workflowVersionRecordPage: buildStandardObjectRecordPageLayout({
-    objectUniversalIdentifier:
-      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workflowVersion,
-    tabs: {
-      home: {
-        title: 'Home',
-        widgets: {
-          fields: 'Fields',
-          workflow: 'Workflow',
-        },
-      },
-      flow: {
-        title: 'Flow',
-        widgets: {
-          workflowVersion: 'Flow',
-        },
-      },
-    },
-  }),
   workflowRunRecordPage: buildStandardObjectRecordPageLayout({
     objectUniversalIdentifier:
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workflowRun,
@@ -328,7 +346,6 @@ export const STANDARD_PAGE_LAYOUT_UNIVERSAL_IDENTIFIERS = {
         title: 'Home',
         widgets: {
           fields: 'Fields',
-          workflow: 'Workflow',
         },
       },
       flow: {
@@ -339,9 +356,9 @@ export const STANDARD_PAGE_LAYOUT_UNIVERSAL_IDENTIFIERS = {
       },
     },
   }),
-  agentChatThreadRecordPage: buildStandardObjectRecordPageLayout({
+  inboxThreadRecordPage: buildStandardObjectRecordPageLayout({
     objectUniversalIdentifier:
-      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.agentChatThread,
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.inboxThread,
     tabs: {
       chat: {
         title: 'Chat',
@@ -437,6 +454,55 @@ export const STANDARD_PAGE_LAYOUT_UNIVERSAL_IDENTIFIERS = {
       },
     },
   }),
+  callRecordPage: buildStandardObjectRecordPageLayout({
+    objectUniversalIdentifier: STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.call,
+    tabs: {
+      home: {
+        title: 'Home',
+        widgets: {
+          fields: 'Fields',
+          participants: 'Participants',
+          callRecordings: 'Call Recordings',
+        },
+      },
+      timeline: {
+        title: 'Timeline',
+        widgets: {
+          timeline: 'Timeline',
+        },
+      },
+      summary: {
+        title: 'Summary',
+        widgets: {
+          summary: 'Summary',
+        },
+      },
+      recording: {
+        title: 'Recording',
+        widgets: {
+          transcript: 'Transcript',
+        },
+      },
+    },
+  }),
+  callParticipantRecordPage: buildStandardObjectRecordPageLayout({
+    objectUniversalIdentifier:
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callParticipant,
+    tabs: {
+      home: {
+        title: 'Home',
+        widgets: {
+          fields: 'Fields',
+        },
+      },
+      timeline: {
+        title: 'Timeline',
+        widgets: {
+          timeline: 'Timeline',
+        },
+      },
+    },
+  }),
   callRecordingRecordPage: buildStandardObjectRecordPageLayout({
     objectUniversalIdentifier:
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording,
@@ -508,24 +574,6 @@ export const STANDARD_PAGE_LAYOUT_UNIVERSAL_IDENTIFIERS = {
   messageParticipantRecordPage: buildStandardObjectRecordPageLayout({
     objectUniversalIdentifier:
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.messageParticipant,
-    tabs: {
-      home: {
-        title: 'Home',
-        widgets: {
-          fields: 'Fields',
-        },
-      },
-      timeline: {
-        title: 'Timeline',
-        widgets: {
-          timeline: 'Timeline',
-        },
-      },
-    },
-  }),
-  workflowAutomatedTriggerRecordPage: buildStandardObjectRecordPageLayout({
-    objectUniversalIdentifier:
-      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workflowAutomatedTrigger,
     tabs: {
       home: {
         title: 'Home',

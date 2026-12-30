@@ -11,6 +11,9 @@ import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotke
 import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { useCanDeleteView } from '@/views/hooks/useCanDeleteView';
+import { useViewPickerVisibleViews } from '@/views/view-picker/hooks/useViewPickerVisibleViews';
+import { viewPickerReferenceViewIdComponentState } from '@/views/view-picker/states/viewPickerReferenceViewIdComponentState';
 import { ViewPickerEditButton } from '@/views/view-picker/components/ViewPickerEditButton';
 import { ViewPickerIconAndNameContainer } from '@/views/view-picker/components/ViewPickerIconAndNameContainer';
 import { ViewPickerSaveButtonContainer } from '@/views/view-picker/components/ViewPickerSaveButtonContainer';
@@ -22,10 +25,11 @@ import { viewPickerInputNameComponentState } from '@/views/view-picker/states/vi
 import { viewPickerIsDirtyComponentState } from '@/views/view-picker/states/viewPickerIsDirtyComponentState';
 import { viewPickerIsPersistingComponentState } from '@/views/view-picker/states/viewPickerIsPersistingComponentState';
 import { viewPickerSelectedIconComponentState } from '@/views/view-picker/states/viewPickerSelectedIconComponentState';
-import { t } from '@lingui/core/macro';
 import { IconChevronLeft } from 'twenty-ui/icon';
+import { useLingui } from '@lingui/react/macro';
 
 export const ViewPickerContentEditMode = () => {
+  const { t } = useLingui();
   const dropdownId = useAvailableComponentInstanceIdOrThrow(
     DropdownComponentInstanceContext,
   );
@@ -42,6 +46,14 @@ export const ViewPickerContentEditMode = () => {
   );
   const setViewPickerIsDirty = useSetAtomComponentState(
     viewPickerIsDirtyComponentState,
+  );
+
+  const viewPickerReferenceViewId = useAtomComponentStateValue(
+    viewPickerReferenceViewIdComponentState,
+  );
+  const { visibleViews } = useViewPickerVisibleViews();
+  const canDeleteView = useCanDeleteView(
+    visibleViews.find(({ id }) => id === viewPickerReferenceViewId),
   );
 
   const { updateViewFromCurrentState } = useUpdateViewFromCurrentState();
@@ -98,12 +110,16 @@ export const ViewPickerContentEditMode = () => {
           />
         </ViewPickerIconAndNameContainer>
       </DropdownMenuItemsContainer>
-      <DropdownMenuSeparator />
-      <DropdownMenuItemsContainer scrollable={false}>
-        <ViewPickerSaveButtonContainer>
-          <ViewPickerEditButton />
-        </ViewPickerSaveButtonContainer>
-      </DropdownMenuItemsContainer>
+      {canDeleteView && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItemsContainer scrollable={false}>
+            <ViewPickerSaveButtonContainer>
+              <ViewPickerEditButton />
+            </ViewPickerSaveButtonContainer>
+          </DropdownMenuItemsContainer>
+        </>
+      )}
     </LegacyDropdownContent>
   );
 };

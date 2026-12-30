@@ -6,6 +6,7 @@ import {
 } from 'src/engine/core-modules/logic-function/logic-function-drivers/interfaces/logic-function-driver.interface';
 
 import { ApplicationDependencyFilesService } from 'src/engine/core-modules/application/application-package/application-dependency-files.service';
+import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
 import { CacheLockService } from 'src/engine/core-modules/cache-lock/cache-lock.service';
 import { InjectCacheStorage } from 'src/engine/core-modules/cache-storage/decorators/cache-storage.decorator';
 import { CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
@@ -13,9 +14,11 @@ import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/typ
 import { DisabledDriver } from 'src/engine/core-modules/logic-function/logic-function-drivers/drivers/disabled.driver';
 import { LambdaDriver } from 'src/engine/core-modules/logic-function/logic-function-drivers/drivers/lambda.driver';
 import { LocalDriver } from 'src/engine/core-modules/logic-function/logic-function-drivers/drivers/local.driver';
+import { LambdaNetworkService } from 'src/engine/core-modules/logic-function/logic-function-drivers/drivers/lambda/services/lambda-network.service';
 import { getLambdaConnectionOptions } from 'src/engine/core-modules/logic-function/logic-function-drivers/drivers/lambda/utils/get-lambda-connection-options.util';
 import { LogicFunctionResourceService } from 'src/engine/core-modules/logic-function/logic-function-resource/logic-function-resource.service';
 import { SdkClientArchiveService } from 'src/engine/core-modules/sdk-client/sdk-client-archive.service';
+import { SecureHttpClientService } from 'src/engine/core-modules/secure-http-client/secure-http-client.service';
 import { DriverFactoryBase } from 'src/engine/core-modules/twenty-config/dynamic-factory.base';
 import { ConfigVariablesGroup } from 'src/engine/core-modules/twenty-config/enums/config-variables-group.enum';
 import { ConfigGroupHashService } from 'src/engine/core-modules/twenty-config/services/config-group-hash.service';
@@ -32,8 +35,11 @@ export class LogicFunctionDriverFactory extends DriverFactoryBase<LogicFunctionD
     private readonly sdkClientArchiveService: SdkClientArchiveService,
     private readonly cacheLockService: CacheLockService,
     private readonly workspaceCacheService: WorkspaceCacheService,
+    private readonly coreEntityCacheService: CoreEntityCacheService,
     @InjectCacheStorage(CacheStorageNamespace.ModuleApplications)
     private readonly cacheStorageService: CacheStorageService,
+    private readonly secureHttpClientService: SecureHttpClientService,
+    private readonly lambdaNetworkService: LambdaNetworkService,
   ) {
     super(twentyConfigService, configGroupHashService);
   }
@@ -53,7 +59,7 @@ export class LogicFunctionDriverFactory extends DriverFactoryBase<LogicFunctionD
 
     switch (driverType) {
       case LogicFunctionDriverType.DISABLED:
-        return new DisabledDriver();
+        return new DisabledDriver(this.secureHttpClientService);
 
       case LogicFunctionDriverType.LOCAL:
         return new LocalDriver({
@@ -61,6 +67,13 @@ export class LogicFunctionDriverFactory extends DriverFactoryBase<LogicFunctionD
           sdkClientArchiveService: this.sdkClientArchiveService,
           cacheLockService: this.cacheLockService,
           workspaceCacheService: this.workspaceCacheService,
+          secureHttpClientService: this.secureHttpClientService,
+          maxConcurrentExecutions: this.twentyConfigService.get(
+            'LOGIC_FUNCTION_LOCAL_MAX_CONCURRENT_EXECUTIONS',
+          ),
+          maxOldSpaceSizeMb: this.twentyConfigService.get(
+            'LOGIC_FUNCTION_LOCAL_MAX_OLD_SPACE_SIZE_MB',
+          ),
         });
 
       case LogicFunctionDriverType.LAMBDA: {
@@ -71,8 +84,13 @@ export class LogicFunctionDriverFactory extends DriverFactoryBase<LogicFunctionD
           cacheLockService: this.cacheLockService,
           cacheStorageService: this.cacheStorageService,
           workspaceCacheService: this.workspaceCacheService,
+          coreEntityCacheService: this.coreEntityCacheService,
           ...getLambdaConnectionOptions(this.twentyConfigService),
           sdkClientArchiveService: this.sdkClientArchiveService,
+          lambdaNetworkService: this.lambdaNetworkService,
+          executorMemoryMb: this.twentyConfigService.get(
+            'LOGIC_FUNCTION_LAMBDA_MEMORY_MB',
+          ),
         });
       }
 

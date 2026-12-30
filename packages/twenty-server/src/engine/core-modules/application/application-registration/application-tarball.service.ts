@@ -29,7 +29,7 @@ import {
 } from 'src/engine/core-modules/application/application-registration/application-registration.exception';
 import { ApplicationRegistrationService } from 'src/engine/core-modules/application/application-registration/application-registration.service';
 import { ApplicationRegistrationSourceType } from 'src/engine/core-modules/application/application-registration/enums/application-registration-source-type.enum';
-import { fromManifestApplicationToDisplayFields } from 'src/engine/core-modules/application/application-registration/utils/from-manifest-application-to-display-fields.util';
+import { fromManifestApplicationToRegistrationFields } from 'src/engine/core-modules/application/application-registration/utils/from-manifest-application-to-registration-fields.util';
 import { getTarballUploadCompletionLockName } from 'src/engine/core-modules/application/application-registration/utils/get-tarball-upload-completion-lock-name.util';
 import { ApplicationService } from 'src/engine/core-modules/application/application.service';
 import { CacheLockService } from 'src/engine/core-modules/cache-lock/cache-lock.service';
@@ -41,7 +41,8 @@ import {
 } from 'src/engine/core-modules/file/file-upload/services/file-upload-completion.service';
 import { FILE_STATUS } from 'src/engine/core-modules/file/types/file-status.type';
 import { findReservedVariableNamesInApplicationManifest } from 'src/engine/core-modules/application/utils/find-reserved-variable-names-in-application-manifest.util';
-import { removeFileFolderFromFileEntityPath } from 'src/engine/core-modules/file/utils/remove-file-folder-from-file-entity-path.utils';
+import { toApplicationBillingPricesOrThrow } from 'src/engine/core-modules/application/utils/to-application-billing-prices-or-throw.util';
+import { removeFileFolderFromFileEntityPath } from 'src/engine/core-modules/file/utils/remove-file-folder-from-file-entity-path.util';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 import type { ApplicationManifest, Manifest } from 'twenty-shared/application';
@@ -326,7 +327,6 @@ export class ApplicationTarballService {
         additionalFields: {
           tarballFileId: savedFile.id,
           isListed: false,
-          isVetted: false,
           ownerWorkspaceId,
         },
         publishedVersion: isDefined(packageJson?.version)
@@ -476,6 +476,8 @@ export class ApplicationTarballService {
       );
     }
 
+    toApplicationBillingPricesOrThrow(manifest.application.billing?.prices);
+
     const reservedVariableNames =
       findReservedVariableNamesInApplicationManifest(manifest.application);
 
@@ -597,10 +599,9 @@ export class ApplicationTarballService {
       name: manifest.application?.displayName ?? 'Unknown App',
       sourceType: ApplicationRegistrationSourceType.TARBALL,
       manifest,
-      ...fromManifestApplicationToDisplayFields(manifest.application),
+      ...fromManifestApplicationToRegistrationFields(manifest.application),
       latestAvailableVersion: null,
       isListed: false,
-      isVetted: false,
       oAuthClientId: v4(),
       oAuthRedirectUris: [],
       oAuthScopes: [],

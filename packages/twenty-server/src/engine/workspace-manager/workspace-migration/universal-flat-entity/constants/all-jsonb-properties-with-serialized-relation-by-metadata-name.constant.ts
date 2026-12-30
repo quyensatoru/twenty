@@ -14,17 +14,25 @@ export const ALL_JSONB_PROPERTIES_WITH_SERIALIZED_RELATION_BY_METADATA_NAME = {
   },
   viewField: {
     overrides: 'overrides',
+    relationScope: 'relationScope',
   },
   viewGroup: {},
   viewFieldGroup: {},
-  viewFilter: {},
-  viewFilterGroup: {},
-  viewSort: {},
+  viewFilter: {
+    overrides: 'overrides',
+  },
+  viewFilterGroup: {
+    overrides: 'overrides',
+  },
+  viewSort: {
+    overrides: 'overrides',
+  },
   index: {},
   role: {},
   roleTarget: {},
   rowLevelPermissionPredicate: {},
   rowLevelPermissionPredicateGroup: {},
+  rowLevelPermissionRule: {},
   logicFunction: {},
   webhook: {},
   mcpServer: {},
@@ -32,6 +40,8 @@ export const ALL_JSONB_PROPERTIES_WITH_SERIALIZED_RELATION_BY_METADATA_NAME = {
   skill: {},
   pageLayout: {},
   pageLayoutTab: {},
+  pageLayoutFilter: {},
+  pageLayoutFilterBinding: {},
   pageLayoutWidget: {
     configuration: 'configuration',
     overrides: 'overrides',
@@ -41,6 +51,7 @@ export const ALL_JSONB_PROPERTIES_WITH_SERIALIZED_RELATION_BY_METADATA_NAME = {
   },
   navigationMenuItem: {},
   rolePermissionFlag: {},
+  roleApplication: {},
   permissionFlag: {},
   objectPermission: {},
   fieldPermission: {},
@@ -50,7 +61,13 @@ export const ALL_JSONB_PROPERTIES_WITH_SERIALIZED_RELATION_BY_METADATA_NAME = {
   applicationVariable: {},
   connectionProvider: {},
   messagingProvider: {},
+  eventMetadata: {},
+  trigger: {
+    settings: 'settings',
+  },
   timelineActivityType: {},
+  fieldMetadataOption: {},
+  relatedRecordPath: {},
   validationRule: {},
   searchFieldMetadata: {},
   agentChatChannel: {},
@@ -60,7 +77,7 @@ export const ALL_JSONB_PROPERTIES_WITH_SERIALIZED_RELATION_BY_METADATA_NAME = {
   workflowVersion: {},
 } as const satisfies {
   [P in AllMetadataName]: Partial<{
-    // TODO prastoin: improve strict typing to recursively serach for nested SerializedRelation
+    // TODO prastoin: improve strict typing to recursively search for nested SerializedRelation
     [K in ExtractJsonbProperties<MetadataEntity<P>>]: K;
   }>;
 };

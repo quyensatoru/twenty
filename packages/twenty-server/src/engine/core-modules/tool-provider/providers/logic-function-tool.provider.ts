@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
 
-import { isDefined } from 'twenty-shared/utils';
+import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
 import {
   buildToolInputJsonSchema,
   DEFAULT_TOOL_INPUT_SCHEMA,
 } from 'twenty-shared/logic-function';
 
-import { canCallerReachApplication } from 'src/engine/core-modules/application/utils/can-caller-reach-application.util';
+import { LogicFunctionExecutorService } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
+import { LogicFunctionPermissionService } from 'src/engine/core-modules/logic-function/logic-function-permission/logic-function-permission.service';
 import { type GenerateDescriptorOptions } from 'src/engine/core-modules/tool-provider/interfaces/generate-descriptor-options.type';
-import { type ToolProvider } from 'src/engine/core-modules/tool-provider/interfaces/tool-provider.interface';
-import { type ToolProviderContext } from 'src/engine/core-modules/tool-provider/interfaces/tool-provider-context.type';
+import {
+  type ToolProvider,
+  type ToolProviderExecuteArgs,
+} from 'src/engine/core-modules/tool-provider/interfaces/tool-provider.interface';
+import { type ToolContext } from 'src/engine/core-modules/tool-provider/types/tool-context.type';
 
 import { ToolCategory } from 'twenty-shared/ai';
 import { type ToolDescriptor } from 'src/engine/core-modules/tool-provider/types/tool-descriptor.type';
@@ -25,28 +29,58 @@ export class LogicFunctionToolProvider implements ToolProvider {
 
   constructor(
     private readonly flatEntityMapsCacheService: WorkspaceManyOrAllFlatEntityMapsCacheService,
+    private readonly logicFunctionExecutorService: LogicFunctionExecutorService,
+    private readonly logicFunctionPermissionService: LogicFunctionPermissionService,
   ) {}
 
-  async isAvailable(_context: ToolProviderContext): Promise<boolean> {
-    return true;
+  // A logic function checks its caller, so a context without one is offered none
+  async isAvailable(context: ToolContext): Promise<boolean> {
+    return isDefined(context.authContext);
   }
 
-  // Unreachable: logic function descriptors are dispatched inline by ToolExecutorService.
-  async executeStaticTool(
-    toolName: string,
-    _args: Record<string, unknown>,
-    _context: ToolProviderContext,
-  ): Promise<ToolOutput> {
-    throw new Error(
-      `LogicFunctionToolProvider does not emit static-kind descriptors (tool: ${toolName})`,
-    );
+  async execute({
+    descriptor: { name, executionRef },
+    args,
+    context,
+  }: ToolProviderExecuteArgs): Promise<ToolOutput> {
+    if (executionRef.kind !== 'logic_function') {
+      throw new Error(`Expected a logic function ref (tool: ${name})`);
+    }
+
+    assertIsDefinedOrThrow(context.authContext);
+
+    const result = await this.logicFunctionExecutorService.execute({
+      logicFunctionId: executionRef.logicFunctionId,
+      workspaceId: context.workspaceId,
+      payload: args,
+      authContext: context.authContext,
+    });
+
+    if (result.error) {
+      return {
+        success: false,
+        message: 'Logic function execution failed',
+        error: result.error.errorMessage,
+      };
+    }
+
+    return {
+      success: true,
+      message: 'Logic function executed successfully',
+      result: result.data ?? undefined,
+    };
   }
 
   async generateDescriptors(
-    context: ToolProviderContext,
+    context: ToolContext,
     options?: GenerateDescriptorOptions,
   ): Promise<(ToolIndexEntry | ToolDescriptor)[]> {
     const includeSchemas = options?.includeSchemas ?? true;
+    const { authContext } = context;
+
+    if (!isDefined(authContext)) {
+      return [];
+    }
 
     const {
       flatLogicFunctionMaps,
@@ -77,18 +111,19 @@ export class LogicFunctionToolProvider implements ToolProvider {
       flatObjectMetadataMaps.byUniversalIdentifier[objectUniversalIdentifier]
         ?.labelSingular;
 
-    const logicFunctionsWithSchema = Object.values(
-      flatLogicFunctionMaps.byUniversalIdentifier,
-    ).filter(
-      (fn): fn is FlatLogicFunction =>
-        isDefined(fn) &&
-        isDefined(fn.toolTriggerSettings) &&
-        fn.deletedAt === null &&
-        canCallerReachApplication({
-          callingApplication: context.application,
-          applicationId: fn.applicationId,
-        }),
-    );
+    const logicFunctionsWithSchema =
+      await this.logicFunctionPermissionService.findInvokableLogicFunctions({
+        authContext,
+        callingApplication: context.application,
+        flatLogicFunctions: Object.values(
+          flatLogicFunctionMaps.byUniversalIdentifier,
+        ).filter(
+          (fn): fn is FlatLogicFunction =>
+            isDefined(fn) &&
+            isDefined(fn.toolTriggerSettings) &&
+            fn.deletedAt === null,
+        ),
+      });
 
     const descriptors: (ToolIndexEntry | ToolDescriptor)[] = [];
 
@@ -102,6 +137,7 @@ export class LogicFunctionToolProvider implements ToolProvider {
           logicFunction.description ||
           `Execute the ${logicFunction.name} logic function`,
         category: ToolCategory.LOGIC_FUNCTION,
+        isOpenWorld: true,
         executionRef: {
           kind: 'logic_function',
           logicFunctionId: logicFunction.id,

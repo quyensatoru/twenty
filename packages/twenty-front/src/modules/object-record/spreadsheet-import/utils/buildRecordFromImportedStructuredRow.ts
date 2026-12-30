@@ -60,8 +60,9 @@ const buildRelationConnectFieldRecord = (
     Record<FieldMetadataType, Record<string, ((value: any) => any) | undefined>>
   >,
 ) => {
-  if (fieldMetadataItem.relation?.type !== RelationType.MANY_TO_ONE)
+  if (fieldMetadataItem.relation?.type !== RelationType.MANY_TO_ONE) {
     return undefined;
+  }
 
   const relationConnectFields = spreadsheetImportFields.filter(
     (field) =>
@@ -70,12 +71,16 @@ const buildRelationConnectFieldRecord = (
       isNonEmptyString(importedStructuredRow[field.key]),
   );
 
-  if (relationConnectFields.length === 0) return undefined;
+  if (relationConnectFields.length === 0) {
+    return undefined;
+  }
 
   const relationConnectFieldValue = relationConnectFields.reduce(
     (acc, field) => {
       const uniqueFieldMetadataItem = field.uniqueFieldMetadataItem;
-      if (!isDefined(uniqueFieldMetadataItem)) return acc;
+      if (!isDefined(uniqueFieldMetadataItem)) {
+        return acc;
+      }
 
       if (
         isCompositeFieldType(uniqueFieldMetadataItem.type) &&
@@ -174,10 +179,35 @@ export const buildRecordFromImportedStructuredRow = ({
           number: z.string(),
           callingCode: z.string(),
           countryCode: z.string(),
+          category: z.string().nullable().optional(),
         }),
       ),
     )
     .catch([]);
+
+  const emailCategoriesJSONSchema = z
+    .preprocess(
+      (value) => {
+        try {
+          if (typeof value !== 'string') {
+            return {};
+          }
+          return JSON.parse(value);
+        } catch {
+          return {};
+        }
+      },
+      z.record(z.string(), z.string()),
+    )
+    .transform((categories) =>
+      Object.fromEntries(
+        Object.entries(categories).map(([email, category]) => [
+          email.toLowerCase(),
+          category,
+        ]),
+      ),
+    )
+    .catch({});
 
   const recordToBuild: Record<string, any> = {};
 
@@ -205,6 +235,7 @@ export const buildRecordFromImportedStructuredRow = ({
       primaryPhoneCountryCode: castToString,
       primaryPhoneNumber: castToString,
       primaryPhoneCallingCode: castToString,
+      primaryPhoneCategory: castToString,
       additionalPhones: phoneArrayJSONSchema.parse,
     },
 
@@ -217,6 +248,7 @@ export const buildRecordFromImportedStructuredRow = ({
     [FieldMetadataType.EMAILS]: {
       primaryEmail: (value: unknown) => castToString(value).toLowerCase(),
       additionalEmails: stringArrayJSONSchema.parse,
+      categories: emailCategoriesJSONSchema.parse,
     },
     [FieldMetadataType.FULL_NAME]: {
       firstName: undefined,
@@ -418,6 +450,7 @@ export const buildRecordFromImportedStructuredRow = ({
       case FieldMetadataType.MORPH_RELATION:
       case FieldMetadataType.POSITION:
       case FieldMetadataType.TS_VECTOR:
+      case FieldMetadataType.AVATAR:
         break;
       default:
         assertUnreachable(field.type);

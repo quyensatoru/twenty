@@ -16,10 +16,13 @@ import { mockedPublicWorkspaceDataBySubdomain } from '~/testing/mock-data/public
 import { mockedUserData } from '~/testing/mock-data/users';
 
 import { GET_PUBLIC_WORKSPACE_DATA_BY_DOMAIN } from '@/auth/graphql/queries/getPublicWorkspaceDataByDomain';
+import { GET_BILLING_APPLICATION_INCLUSIONS } from '@/settings/billing/graphql/queries/getBillingApplicationInclusions';
+import { BILLING_PARTNER_CODE } from '@/settings/billing/graphql/queries/billingPartnerCode';
 import { BILLING_PORTAL_SESSION } from '@/settings/billing/graphql/queries/billingPortalSession';
 import { GET_RESOURCE_CREDIT_USAGE } from '@/settings/billing/graphql/queries/getResourceCreditUsage';
-import { LIST_PLANS } from '@/settings/billing/graphql/queries/listPlans';
-import { GET_ROLE } from '@/settings/roles/graphql/queries/getRoleQuery';
+import { BILLING_PLANS } from '@/settings/billing/graphql/queries/billingPlans';
+import { mockedPermissionFlags } from '~/testing/mock-data/permission-flags';
+import { GET_PERMISSION_FLAGS } from '@/settings/roles/graphql/queries/getPermissionFlagsQuery';
 import { GET_ROLES } from '@/settings/roles/graphql/queries/getRolesQuery';
 import { mockBillingPlans } from '~/testing/mock-data/billing-plans';
 import { mockedCompanyRecords } from '~/testing/mock-data/generated/data/companies/mock-companies-data';
@@ -186,22 +189,14 @@ export const graphqlMocks = {
         data: { minimalMetadata: mockedMinimalMetadata },
       });
     }),
-    metadataGraphql.query('FindAllViews', () => {
-      return HttpResponse.json({
-        data: { getViews: mockedViews },
-      });
-    }),
-    metadataGraphql.query('FindFieldsWidgetViews', () => {
+    metadataGraphql.query('FindManyViews', ({ variables }) => {
       return HttpResponse.json({
         data: {
-          getViews: mockedViews.filter((view) => view.type === 'FIELDS_WIDGET'),
-        },
-      });
-    }),
-    metadataGraphql.query('FindTableWidgetViews', () => {
-      return HttpResponse.json({
-        data: {
-          getViews: mockedViews.filter((view) => view.type === 'TABLE_WIDGET'),
+          getViews: mockedViews.filter(
+            (view) =>
+              !isDefined(variables.objectMetadataId) ||
+              view.objectMetadataId === variables.objectMetadataId,
+          ),
         },
       });
     }),
@@ -528,20 +523,17 @@ export const graphqlMocks = {
       return HttpResponse.json({
         data: {
           getRoles: mockedRoles,
-          getPermissionFlags: [],
         },
       });
     }),
-    graphql.query(getOperationName(GET_ROLE) ?? '', ({ variables }) => {
-      const role = mockedRoles.find((role) => role.id === variables.id);
-
+    graphql.query(getOperationName(GET_PERMISSION_FLAGS) ?? '', () => {
       return HttpResponse.json({
         data: {
-          getRole: role ?? null,
+          getPermissionFlags: mockedPermissionFlags,
         },
       });
     }),
-    graphql.query(getOperationName(LIST_PLANS) ?? '', () => {
+    graphql.query(getOperationName(BILLING_PLANS) ?? '', () => {
       return HttpResponse.json({
         data: mockBillingPlans,
       });
@@ -562,6 +554,21 @@ export const graphqlMocks = {
               unitPriceCents: 1,
             },
           ],
+        },
+      });
+    }),
+    graphql.query(
+      getOperationName(GET_BILLING_APPLICATION_INCLUSIONS) ?? '',
+      () => HttpResponse.json({ data: { billingApplicationInclusions: [] } }),
+    ),
+    graphql.query(getOperationName(BILLING_PARTNER_CODE) ?? '', () => {
+      return HttpResponse.json({
+        data: {
+          billingPartnerCode: {
+            __typename: 'BillingPartnerCode',
+            partnerCode: null,
+            isEditable: true,
+          },
         },
       });
     }),
@@ -690,6 +697,25 @@ export const graphqlMocks = {
               operations: ['*.created', '*.updated'],
               description: 'Slack notifications for lead updates',
               secret: 'sample-secret',
+              role: {
+                __typename: 'Role',
+                id: '20202020-1c25-4d02-bf25-6aeccf7ea419',
+              },
+            },
+          ],
+        },
+      });
+    }),
+    metadataGraphql.query('GetApiKeyRoles', () => {
+      return HttpResponse.json({
+        data: {
+          getApiKeyRoles: [
+            {
+              __typename: 'Role',
+              id: '20202020-1c25-4d02-bf25-6aeccf7ea419',
+              label: 'Admin',
+              icon: 'IconUserCog',
+              canBeAssignedToApiKeys: true,
             },
           ],
         },
@@ -707,6 +733,10 @@ export const graphqlMocks = {
             operations: ['*.created', '*.updated'],
             description: 'Slack notifications for lead updates',
             secret: 'sample-secret',
+            role: {
+              __typename: 'Role',
+              id: '20202020-1c25-4d02-bf25-6aeccf7ea419',
+            },
           },
         },
       });

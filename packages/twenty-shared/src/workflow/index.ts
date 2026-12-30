@@ -8,13 +8,18 @@
  */
 
 export { CAPTURE_ALL_VARIABLE_TAG_INNER_REGEX } from './constants/CaptureAllVariableTagInnerRegex';
+export { CODE_STEP_SOURCE_MAX_LENGTH } from './constants/CodeStepSourceMaxLength';
 export { CONTENT_TYPE_VALUES_HTTP_REQUEST } from './constants/ContentTypeValuesHttpRequest';
-export { IF_ELSE_BRANCH_POSITION_OFFSETS } from './constants/IfElseBranchPositionOffsets';
 export { OBJECTS_BLOCKED_FROM_AUTOMATION } from './constants/ObjectsBlockedFromAutomation';
 export { OBJECTS_SYNCED_FROM_CONNECTED_ACCOUNTS } from './constants/ObjectsSyncedFromConnectedAccounts';
+export { STEP_FILTER_EMPTINESS_OPERAND_BY_OPERAND } from './constants/StepFilterEmptinessOperandByOperand';
 export { STEP_RETRY_DELAYS_MS } from './constants/StepRetryDelaysMs';
 export { TRIGGER_STEP_ID } from './constants/TriggerStepId';
 export { WORKFLOW_ACTION_FEATURE_FLAGS } from './constants/WorkflowActionFeatureFlags';
+export { WORKFLOW_AI_AGENT_GENERATE_STEP_DEFAULT_NAME } from './constants/WorkflowAiAgentGenerateStepDefaultName';
+export type { WorkflowAiAgentStepConfigIssueCode } from './constants/WorkflowAiAgentStepConfigIssueMessages';
+export { WORKFLOW_AI_AGENT_STEP_CONFIG_ISSUE_MESSAGES } from './constants/WorkflowAiAgentStepConfigIssueMessages';
+export { WORKFLOW_TRIGGER_DEFAULT_NAMES } from './constants/WorkflowTriggerDefaultNames';
 export { WORKFLOW_TRIGGER_METADATA_KEY } from './constants/WorkflowTriggerMetadataKey';
 export { WORKFLOW_TRIGGER_METADATA_LABEL } from './constants/WorkflowTriggerMetadataLabel';
 export { WORKFLOW_TRIGGER_METADATA_WORKSPACE_MEMBER_ID_KEY } from './constants/WorkflowTriggerMetadataWorkspaceMemberIdKey';
@@ -34,6 +39,9 @@ export { computeWorkflowLayout } from './layout/utils/compute-workflow-layout.ut
 export { agentResponseFormatSchema } from './schemas/agent-response-format-schema';
 export { workflowAiAgentActionSchema } from './schemas/ai-agent-action-schema';
 export { workflowAiAgentActionSettingsSchema } from './schemas/ai-agent-action-settings-schema';
+export { workflowAiAgentConversationConfigSchema } from './schemas/ai-agent-conversation-config-schema';
+export { workflowAiAgentInlineConfigSchema } from './schemas/ai-agent-inline-config-schema';
+export { workflowAppEventTriggerSchema } from './schemas/app-event-trigger-schema';
 export { baseTriggerSchema } from './schemas/base-trigger-schema';
 export { baseWorkflowActionSchema } from './schemas/base-workflow-action-schema';
 export { baseWorkflowActionSettingsSchema } from './schemas/base-workflow-action-settings-schema';
@@ -46,7 +54,10 @@ export {
   workflowClassifyActionSettingsSchema,
 } from './schemas/classify-action-settings-schema';
 export { workflowCodeActionSchema } from './schemas/code-action-schema';
-export { workflowCodeActionSettingsSchema } from './schemas/code-action-settings-schema';
+export {
+  workflowCodeActionInputSchema,
+  workflowCodeActionSettingsSchema,
+} from './schemas/code-action-settings-schema';
 export { workflowCreateCalendarEventActionSchema } from './schemas/create-calendar-event-action-schema';
 export { workflowCreateCalendarEventActionSettingsSchema } from './schemas/create-calendar-event-action-settings-schema';
 export { workflowCreateRecordActionSchema } from './schemas/create-record-action-schema';
@@ -80,6 +91,8 @@ export { workflowIteratorActionSettingsSchema } from './schemas/iterator-action-
 export { workflowLogicFunctionActionSchema } from './schemas/logic-function-action-schema';
 export { workflowLogicFunctionActionSettingsSchema } from './schemas/logic-function-action-settings-schema';
 export { workflowManualTriggerSchema } from './schemas/manual-trigger-schema';
+export { workflowMcpToolActionSchema } from './schemas/mcp-tool-action-schema';
+export { workflowMcpToolActionSettingsSchema } from './schemas/mcp-tool-action-settings-schema';
 export { objectRecordSchema } from './schemas/object-record-schema';
 export { workflowPickRecordActionSchema } from './schemas/pick-record-action-schema';
 export {
@@ -88,6 +101,7 @@ export {
 } from './schemas/pick-record-action-settings-schema';
 export { recordFilterGroupSchema } from './schemas/record-filter-group-schema';
 export { recordFilterSchema } from './schemas/record-filter-schema';
+export { recordSortSchema } from './schemas/record-sort-schema';
 export { workflowSendChatMessageActionSchema } from './schemas/send-chat-message-action-schema';
 export { workflowSendChatMessageActionSettingsSchema } from './schemas/send-chat-message-action-settings-schema';
 export { workflowSendEmailActionSchema } from './schemas/send-email-action-schema';
@@ -126,14 +140,21 @@ export { workflowRunStepStatusSchema } from './schemas/workflow-run-step-status-
 export { workflowStepWaitSchema } from './schemas/workflow-step-wait-schema';
 export { workflowTriggerSchema } from './schemas/workflow-trigger-schema';
 export { workflowVariableReferenceSchema } from './schemas/workflow-variable-reference-schema';
+export { convertStepFiltersToExpressionNode } from './step-filter-expression/convertStepFiltersToExpressionNode';
 export type { EmailRecipients } from './types/EmailRecipients';
 export type { FunctionInput } from './types/FunctionInput';
 export type {
   RecordSchemaType,
+  FilesSchemaType,
   InputSchemaPropertyType,
   InputSchemaProperty,
   InputSchema,
 } from './types/InputSchema';
+export type { StepFilterConversionEvent } from './types/StepFilterConversionEvent';
+export type { StepFilterConversionFailure } from './types/StepFilterConversionFailure';
+export type { StepFilterConversionFailureReason } from './types/StepFilterConversionFailureReason';
+export type { StepFilterConversionMode } from './types/StepFilterConversionMode';
+export type { StepFiltersToExpressionNodeConversion } from './types/StepFiltersToExpressionNodeConversion';
 export type { StepIfElseBranch } from './types/StepIfElseBranch';
 export { WorkflowActionType } from './types/WorkflowActionType';
 export type { WorkflowAttachment } from './types/WorkflowAttachment';
@@ -157,22 +178,27 @@ export type {
   AiAgentStepLogDetails,
 } from './types/WorkflowRunStepLog';
 export type { WorkflowStepWait } from './types/WorkflowStepWait';
+export { addInputSchemaPropertyPositions } from './utils/addInputSchemaPropertyPositions';
 export { canObjectBeManagedByAutomation } from './utils/canObjectBeManagedByAutomation';
 export { extractRawVariableNamePart } from './utils/extractRawVariableNameParts';
+export { getDefaultMcpToolInputFromJsonSchema } from './utils/getDefaultMcpToolInputFromJsonSchema';
 export { getFunctionInputFromInputSchema } from './utils/getFunctionInputFromInputSchema';
+export { getStepFilterOperands } from './utils/getStepFilterOperands';
+export { getWorkflowAiAgentStepConfigIssues } from './utils/getWorkflowAiAgentStepConfigIssues';
 export { getWorkflowRunContext } from './utils/getWorkflowRunContext';
+export { hasWorkflowAiAgentConfig } from './utils/hasWorkflowAiAgentConfig';
+export { isAgentRunnableAsWorkflowStep } from './utils/isAgentRunnableAsWorkflowStep';
 export { isObjectSyncedFromConnectedAccounts } from './utils/isObjectSyncedFromConnectedAccounts';
 export { isStandaloneVariableString } from './utils/isStandaloneVariableString';
+export { isWorkflowAiAgentGenerateStep } from './utils/isWorkflowAiAgentGenerateStep';
 export { parseBooleanFromStringValue } from './utils/parseBooleanFromStringValue';
-export { parseDataFromContentType } from './utils/parseDataFromContentType';
 export {
   needsEscaping,
   escapePathSegment,
   joinVariablePath,
   parseVariablePath,
 } from './utils/variable-path.util';
-export { MALFORMED_WORKFLOW_VALIDATION_ISSUE_CODES } from './validation/constants/malformed-workflow-validation-issue-codes.constant';
-export { NON_ACTIVABLE_WORKFLOW_VALIDATION_ISSUE_CODES } from './validation/constants/non-activable-workflow-validation-issue-codes.constant';
+export { WORKFLOW_VALIDATION_ISSUE_BLOCKING_LEVEL_BY_CODE } from './validation/constants/workflow-validation-issue-blocking-level-by-code.constant';
 export { isIfElseStepInput } from './validation/guards/isIfElseStepInput';
 export { isIteratorStepInput } from './validation/guards/isIteratorStepInput';
 export type {
@@ -186,20 +212,27 @@ export type {
   ValidatableWorkflowTrigger,
   ValidatableWorkflow,
 } from './validation/types/WorkflowValidation';
+export type { WorkflowValidationBlockingLevelFilter } from './validation/types/WorkflowValidationBlockingLevelFilter';
+export type { WorkflowValidationIssueBlockingLevel } from './validation/types/WorkflowValidationIssueBlockingLevel';
 export type { WorkflowGraph } from './validation/utils/build-workflow-graph.util';
 export { buildWorkflowGraph } from './validation/utils/build-workflow-graph.util';
 export { extractVariablesFromInput } from './validation/utils/extract-variables-from-input.util';
+export { getClosestCandidates } from './validation/utils/get-closest-candidates.util';
 export { getEditDistance } from './validation/utils/get-edit-distance.util';
 export {
   getStepInput,
   getStepOutgoingStepIds,
 } from './validation/utils/get-step-outgoing-step-ids.util';
 export { getVariablePathSuggestions } from './validation/utils/get-variable-path-suggestions.util';
+export { isWorkflowValidationIssueBlockingActivation } from './validation/utils/is-workflow-validation-issue-blocking-activation.util';
+export { isWorkflowValidationIssueBlockingSave } from './validation/utils/is-workflow-validation-issue-blocking-save.util';
 export { validateWorkflowExecutionPaths } from './validation/utils/validate-workflow-execution-paths.util';
 export { validateWorkflowGraph } from './validation/utils/validate-workflow-graph.util';
 export { validateWorkflowStepParams } from './validation/utils/validate-workflow-step-params.util';
 export { validateWorkflowVariableReferences } from './validation/utils/validate-workflow-variable-references.util';
 export { validateWorkflowStructure } from './validation/validate-workflow-structure.util';
+export { OUTPUT_SCHEMA_MAX_COLLECTED_PATHS } from './workflow-schema/constants/OutputSchemaMaxCollectedPaths';
+export { VARIABLE_PATH_MAX_LENGTH } from './workflow-schema/constants/VariablePathMaxLength';
 export { isBaseOutputSchemaV2 } from './workflow-schema/guards/isBaseOutputSchemaV2';
 export type {
   LeafType,
@@ -226,7 +259,9 @@ export type {
   OutputSchemaV2,
   VariableSearchResult,
 } from './workflow-schema/types/OutputSchema';
+export { buildAppEventTriggerOutputSchema } from './workflow-schema/utils/build-app-event-trigger-output-schema';
 export { buildManualTriggerMetadataNode } from './workflow-schema/utils/build-manual-trigger-metadata-node';
+export { canRunReadVariable } from './workflow-schema/utils/can-run-read-variable';
 export { collectOutputSchemaPaths } from './workflow-schema/utils/collect-output-schema-paths';
 export type { OutputSchemaPathFailure } from './workflow-schema/utils/find-output-schema-path-failure';
 export { findOutputSchemaPathFailure } from './workflow-schema/utils/find-output-schema-path-failure';
@@ -234,6 +269,8 @@ export {
   isFlattenedArrayOutputSchema,
   getCurrentItemSchemaFromFlattenedArrayOutputSchema,
 } from './workflow-schema/utils/flattened-array-output-schema';
+export { getCachedSortedSchemaKeys } from './workflow-schema/utils/get-cached-sorted-schema-keys';
+export { isOutputSchemaPersisted } from './workflow-schema/utils/is-output-schema-persisted';
 export { navigateOutputSchemaProperty } from './workflow-schema/utils/navigate-output-schema-property';
 export type { ResolvedVariable } from './workflow-schema/utils/resolve-variable-path-in-output-schema';
 export {

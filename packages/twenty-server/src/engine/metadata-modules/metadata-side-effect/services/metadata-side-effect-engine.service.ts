@@ -17,7 +17,10 @@ import {
   METADATA_SIDE_EFFECT_OPERATIONS,
   type MetadataSideEffectOperation,
 } from 'src/engine/metadata-modules/metadata-side-effect/types/metadata-side-effect-operation.type';
-import { type MetadataSideEffectFailure } from 'src/engine/metadata-modules/metadata-side-effect/types/metadata-side-effect-result.type';
+import {
+  type MetadataSideEffectFailure,
+  type MetadataSideEffectWarning,
+} from 'src/engine/metadata-modules/metadata-side-effect/types/metadata-side-effect-result.type';
 import { type SystemSideEffectUniversalIdentifierCollision } from 'src/engine/metadata-modules/metadata-side-effect/types/system-side-effect-universal-identifier-collision.type';
 import { mapSystemSideEffectCollisionToFailure } from 'src/engine/metadata-modules/metadata-side-effect/utils/map-system-side-effect-collision-to-failure.util';
 import { EMPTY_ORCHESTRATOR_FAILURE_REPORT } from 'src/engine/workspace-manager/workspace-migration/constant/empty-orchestrator-failure-report.constant';
@@ -98,6 +101,10 @@ export class MetadataSideEffectEngineService {
     const systemSideEffectUniversalIdentifierCollisions: SystemSideEffectUniversalIdentifierCollision[] =
       [];
     const sideEffectFailures: MetadataSideEffectFailure[] = [];
+    // Several entities of one migration can lead a handler to the same warning
+    const warningByKey = new Map<string, MetadataSideEffectWarning>();
+    const cascadeDeletionParentByUniversalIdentifier: Record<string, string> =
+      {};
 
     const triggerMatrix =
       allFlatEntityOperationRecordByMetadataName as unknown as GenericAllFlatEntityOperationRecordByMetadataName;
@@ -139,6 +146,13 @@ export class MetadataSideEffectEngineService {
             continue;
           }
 
+          for (const warning of sideEffectResult.warnings ?? []) {
+            warningByKey.set(
+              `${warning.metadataName}:${warning.universalIdentifier}:${warning.message}`,
+              warning,
+            );
+          }
+
           if (sideEffectResult.status === 'noop') {
             continue;
           }
@@ -148,6 +162,9 @@ export class MetadataSideEffectEngineService {
             sideEffectOperations:
               sideEffectResult.operations as unknown as GenericMetadataSideEffectOperationsByMetadataName,
             systemSideEffectUniversalIdentifierCollisions,
+            parentDeletionUniversalIdentifier:
+              triggerFlatEntity.universalIdentifier,
+            cascadeDeletionParentByUniversalIdentifier,
           });
         }
       }
@@ -181,6 +198,8 @@ export class MetadataSideEffectEngineService {
       status: 'success',
       allFlatEntityOperationRecordByMetadataName:
         expandedMatrix as unknown as AllFlatEntityOperationRecordByMetadataName,
+      cascadeDeletionParentByUniversalIdentifier,
+      warnings: [...warningByKey.values()],
     };
   }
 
@@ -188,10 +207,14 @@ export class MetadataSideEffectEngineService {
     expandedMatrix,
     sideEffectOperations,
     systemSideEffectUniversalIdentifierCollisions,
+    parentDeletionUniversalIdentifier,
+    cascadeDeletionParentByUniversalIdentifier,
   }: {
     expandedMatrix: GenericAllFlatEntityOperationRecordByMetadataName;
     sideEffectOperations: GenericMetadataSideEffectOperationsByMetadataName;
     systemSideEffectUniversalIdentifierCollisions: SystemSideEffectUniversalIdentifierCollision[];
+    parentDeletionUniversalIdentifier: string;
+    cascadeDeletionParentByUniversalIdentifier: Record<string, string>;
   }): void {
     for (const metadataName of Object.keys(sideEffectOperations)) {
       const operationBuckets = sideEffectOperations[metadataName];
@@ -207,13 +230,19 @@ export class MetadataSideEffectEngineService {
         );
 
         for (const sideEffectFlatEntity of sideEffectFlatEntities) {
-          this.addToOperationIfAbsent({
+          const isAdded = this.addToOperationIfAbsent({
             expandedMatrix,
             operation,
             metadataName,
             flatEntity: sideEffectFlatEntity,
             systemSideEffectUniversalIdentifierCollisions,
           });
+
+          if (isAdded && operation === 'delete') {
+            cascadeDeletionParentByUniversalIdentifier[
+              sideEffectFlatEntity.universalIdentifier
+            ] = parentDeletionUniversalIdentifier;
+          }
         }
       }
     }
@@ -255,7 +284,7 @@ export class MetadataSideEffectEngineService {
     metadataName: string;
     flatEntity: GenericUniversalFlatEntity;
     systemSideEffectUniversalIdentifierCollisions: SystemSideEffectUniversalIdentifierCollision[];
-  }): void {
+  }): boolean {
     const operations = (expandedMatrix[metadataName] ??= {
       flatEntityToCreate: {},
       flatEntityToUpdate: {},
@@ -276,10 +305,12 @@ export class MetadataSideEffectEngineService {
         systemSideEffectUniversalIdentifierCollisions,
       });
 
-      return;
+      return false;
     }
 
     flatEntityRecord[flatEntity.universalIdentifier] = flatEntity;
+
+    return true;
   }
 
   private recordUniversalIdentifierCollisionIfNeeded({

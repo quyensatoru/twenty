@@ -21,6 +21,8 @@ export const FILTER_OPERANDS_MAP = {
   TEXT: [
     ViewFilterOperand.CONTAINS,
     ViewFilterOperand.DOES_NOT_CONTAIN,
+    ViewFilterOperand.IS,
+    ViewFilterOperand.IS_NOT,
     ...emptyOperands,
   ],
   EMAILS: [
@@ -78,6 +80,7 @@ export const FILTER_OPERANDS_MAP = {
     ViewFilterOperand.IS_TODAY,
     ViewFilterOperand.IS_BEFORE,
     ViewFilterOperand.IS_AFTER,
+    ViewFilterOperand.IS_BETWEEN,
     ...emptyOperands,
   ],
   DATE: [
@@ -88,6 +91,7 @@ export const FILTER_OPERANDS_MAP = {
     ViewFilterOperand.IS_TODAY,
     ViewFilterOperand.IS_BEFORE,
     ViewFilterOperand.IS_AFTER,
+    ViewFilterOperand.IS_BETWEEN,
     ...emptyOperands,
   ],
   RATING: [
@@ -117,4 +121,5 @@ export const FILTER_OPERANDS_MAP = {
   BOOLEAN: [ViewFilterOperand.IS],
   TS_VECTOR: [ViewFilterOperand.VECTOR_SEARCH],
   UUID: [ViewFilterOperand.IS, ViewFilterOperand.IS_NOT, ...emptyOperands],
+  AVATAR: emptyOperands,
 } as const satisfies FilterOperandMap;

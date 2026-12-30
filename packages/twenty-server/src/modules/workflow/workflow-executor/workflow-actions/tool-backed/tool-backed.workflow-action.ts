@@ -60,14 +60,26 @@ export abstract class ToolBackedWorkflowAction<
     return resolveWorkflowInput(input, context) as TInput;
   }
 
+  protected async toToolInput(resolvedInput: TInput): Promise<ToolInput> {
+    return resolvedInput;
+  }
+
   protected abstract buildStepLog(
     args: BuildStepLogArgs<TInput>,
   ): WorkflowRunStepLog;
 
   protected buildToolExecutionContext(
     runInfo: WorkflowRunInfo,
+    _stepId: string,
   ): Promise<ToolExecutionContext> {
     return Promise.resolve({ workspaceId: runInfo.workspaceId });
+  }
+
+  protected executeTool(
+    toolInput: ToolInput,
+    context: ToolExecutionContext,
+  ): Promise<ToolOutput> {
+    return this.getTool().execute(toolInput, context);
   }
 
   async execute({
@@ -88,9 +100,9 @@ export abstract class ToolBackedWorkflowAction<
     );
 
     const startedAt = Date.now();
-    const toolOutput = await this.getTool().execute(
-      resolvedInput,
-      await this.buildToolExecutionContext(runInfo),
+    const toolOutput = await this.executeTool(
+      await this.toToolInput(resolvedInput),
+      await this.buildToolExecutionContext(runInfo, currentStepId),
     );
     const durationMs = Date.now() - startedAt;
 

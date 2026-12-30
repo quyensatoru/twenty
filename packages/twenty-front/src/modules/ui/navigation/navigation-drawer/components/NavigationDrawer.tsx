@@ -11,8 +11,6 @@ import { NAVIGATION_DRAWER_CONSTRAINTS } from '@/ui/navigation/navigation-drawer
 import { NavigationDrawerWidthEffect } from '@/ui/navigation/components/NavigationDrawerWidthEffect';
 import { NAVIGATION_DRAWER_CLICK_OUTSIDE_ID } from '@/ui/navigation/navigation-drawer/constants/NavigationDrawerClickOutsideId';
 import { isNavigationDrawerExpandedState } from '@/ui/navigation/states/isNavigationDrawerExpanded';
-import { navigationDrawerActiveTabState } from '@/ui/navigation/states/navigationDrawerActiveTabState';
-import { NAVIGATION_DRAWER_TABS } from '@/ui/navigation/states/navigationDrawerTabs';
 import {
   NAVIGATION_DRAWER_WIDTH_VAR,
   navigationDrawerWidthState,
@@ -50,6 +48,10 @@ const StyledAnimatedContainer = styled.div<{
     width: ${({ isExpanded }) =>
       isExpanded ? 'calc(100vw / var(--t-zoom, 1))' : '0'};
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
 const StyledContainer = styled.div<{
@@ -67,16 +69,20 @@ const StyledContainer = styled.div<{
   }
 `;
 
-const StyledContent = styled.div`
+const StyledContent = styled.div<{ isExpanded: boolean }>`
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: ${themeCssVariables.spacing[2]};
   min-height: 0;
-  padding-left: ${themeCssVariables.spacing[2]};
+  padding-left: ${({ isExpanded }) =>
+    isExpanded
+      ? themeCssVariables.spacing['1.5']
+      : themeCssVariables.spacing[2]};
 
   @media (max-width: ${MOBILE_VIEWPORT}px) {
     gap: ${themeCssVariables.spacing[4]};
+    padding-left: ${themeCssVariables.spacing[2]};
     padding-right: ${themeCssVariables.spacing[2]};
   }
 `;
@@ -98,9 +104,6 @@ export const NavigationDrawer = ({
   const [navigationDrawerWidth, setNavigationDrawerWidth] = useAtomState(
     navigationDrawerWidthState,
   );
-  const setNavigationDrawerActiveTab = useSetAtomState(
-    navigationDrawerActiveTabState,
-  );
   const setIsResizablePanelDragging = useSetAtomState(
     isResizablePanelDraggingState,
   );
@@ -114,7 +117,6 @@ export const NavigationDrawer = ({
     );
     setIsNavigationDrawerExpanded(false);
     setLiveWidth(null);
-    setNavigationDrawerActiveTab(NAVIGATION_DRAWER_TABS.NAVIGATION_MENU);
     setIsResizing(false);
     setIsResizablePanelDragging(false);
   };
@@ -156,7 +158,7 @@ export const NavigationDrawer = ({
       >
         <StyledContainer isExpanded={isExpanded}>
           {header}
-          <StyledContent>{children}</StyledContent>
+          <StyledContent isExpanded={isExpanded}>{children}</StyledContent>
         </StyledContainer>
 
         {isNavigationDrawerExpanded && !isMobile && (

@@ -1,7 +1,6 @@
 /* @license Enterprise */
 
-import { type ValidationRuleBindings } from 'twenty-shared/types';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
@@ -11,21 +10,21 @@ import { type CreateValidationRuleInput } from 'src/engine/metadata-modules/vali
 
 export const fromCreateValidationRuleInputToFlatValidationRuleToCreate = ({
   createValidationRuleInput,
-  bindings,
+  tree,
   workspaceId,
   flatApplication,
   flatObjectMetadataMaps,
   flatFieldMetadataMaps,
 }: {
   createValidationRuleInput: CreateValidationRuleInput;
-  bindings: ValidationRuleBindings;
+  tree: FlatValidationRule['tree'];
   workspaceId: string;
   flatApplication: FlatApplication;
 } & Pick<
   AllFlatEntityMaps,
   'flatObjectMetadataMaps' | 'flatFieldMetadataMaps'
 >): FlatValidationRule => {
-  const id = v4();
+  const id = v7();
   const now = new Date().toISOString();
   const errorFieldMetadataId =
     createValidationRuleInput.errorFieldMetadataId ?? null;
@@ -55,8 +54,7 @@ export const fromCreateValidationRuleInputToFlatValidationRuleToCreate = ({
     name: createValidationRuleInput.name.trim(),
     description: createValidationRuleInput.description ?? null,
     icon: createValidationRuleInput.icon ?? null,
-    expression: createValidationRuleInput.expression,
-    bindings,
+    tree,
     message: createValidationRuleInput.message.trim(),
     isActive: createValidationRuleInput.isActive ?? true,
     createdAt: now,

@@ -1,6 +1,26 @@
+import { getDeclaredLegacyRoleRecordsPermissionsKeys } from 'twenty-shared/application';
+import { isDefined } from 'twenty-shared/utils';
+
 import { createValidationResult } from '@/sdk/define/common/utils/create-validation-result';
 import { type DefineEntity } from '@/sdk/define/common/types/define-entity.type';
+import { getDeprecatedRecordsPermissionsWarnings } from '@/sdk/define/roles/get-deprecated-records-permissions-warnings';
+import { getShadowedRowLevelPermissionRuleWarnings } from '@/sdk/define/roles/get-shadowed-row-level-permission-rule-warnings';
 import { type RoleConfig } from '@/sdk/define/roles/role-config';
+import { validateRecordsPermissions } from '@/sdk/define/roles/validate-records-permissions';
+
+const keepEachPermissionFlagOnce = <
+  TConfig extends Pick<RoleConfig, 'permissionFlagUniversalIdentifiers'>,
+>(
+  config: TConfig,
+): TConfig =>
+  isDefined(config.permissionFlagUniversalIdentifiers)
+    ? {
+        ...config,
+        permissionFlagUniversalIdentifiers: [
+          ...new Set(config.permissionFlagUniversalIdentifiers),
+        ],
+      }
+    : config;
 
 export const defineRole: DefineEntity<RoleConfig> = (config) => {
   const errors = [];
@@ -18,6 +38,28 @@ export const defineRole: DefineEntity<RoleConfig> = (config) => {
       if (!permission.objectUniversalIdentifier) {
         errors.push('Object permission must have an objectUniversalIdentifier');
       }
+    }
+  }
+
+  const applicationUniversalIdentifiers = new Set<string>();
+
+  for (const permission of config.applicationPermissions ?? []) {
+    if (!permission.applicationUniversalIdentifier) {
+      errors.push(
+        'Application permission must have an applicationUniversalIdentifier',
+      );
+    } else if (
+      applicationUniversalIdentifiers.has(
+        permission.applicationUniversalIdentifier,
+      )
+    ) {
+      errors.push(
+        `Duplicate application permission for "${permission.applicationUniversalIdentifier}"`,
+      );
+    } else {
+      applicationUniversalIdentifiers.add(
+        permission.applicationUniversalIdentifier,
+      );
     }
   }
 
@@ -112,5 +154,35 @@ export const defineRole: DefineEntity<RoleConfig> = (config) => {
     }
   }
 
-  return createValidationResult({ config, errors });
+  // Same rule as the server sync: predicates may still sit next to recordsPermissions, grants may not
+  const conflictingDeprecatedKeys = isDefined(config.recordsPermissions)
+    ? getDeclaredLegacyRoleRecordsPermissionsKeys({ role: config }).filter(
+        (deprecatedKey) =>
+          deprecatedKey !== 'rowLevelPermissionPredicates' &&
+          deprecatedKey !== 'rowLevelPermissionPredicateGroups',
+      )
+    : [];
+
+  if (conflictingDeprecatedKeys.length > 0) {
+    errors.push(
+      `Role declares recordsPermissions together with the deprecated properties ${conflictingDeprecatedKeys.join(', ')}. Move them into recordsPermissions.`,
+    );
+  }
+
+  return createValidationResult({
+    config: keepEachPermissionFlagOnce(config),
+    errors: [...errors, ...validateRecordsPermissions(config)],
+    warnings: [
+      ...(isDefined(config.canAccessAllAgentChatChannels)
+        ? [
+            'canAccessAllAgentChatChannels is deprecated. Use canAccessAllInboxChannels instead.',
+          ]
+        : []),
+      ...getDeprecatedRecordsPermissionsWarnings({
+        label: config.label,
+        role: config,
+      }),
+      ...getShadowedRowLevelPermissionRuleWarnings(config),
+    ],
+  });
 };

@@ -42,6 +42,16 @@ twenty app build
 
 This typechecks and bundles the app into a temporary CLI snapshot. Use `--json` to inspect the manifest and artifact metadata. `twenty app publish` creates the package itself; no separate tarball build is required.
 
+Builds retain frontend and logic-function entry files, their imported local helpers and types, local TypeScript configuration, and nested CSS and assets. Original paths and bytes are preserved in a source inventory. Dependencies in `node_modules`, unrelated files, and imports outside the app directory (including symlink targets) are excluded from the inventory. These exclusions do not prevent existing apps from building. If you use `package.json#files`, include these retained sources or publishing reports the missing files. Older installed packages need to be rebuilt and published to gain this inventory. `twenty app pull` restores frontend components, logic functions and their inventoried local dependencies on servers supporting those exports. Logic functions require a current per-function inventory; rebuild and apply or publish older applications before pulling their sources.
+
+### Source inventory compatibility
+
+Uploading the complete source inventory requires Twenty server **2.59.0 or later**. Upgrade the server before using `twenty app apply` or `twenty app dev` with imported CSS, JavaScript, images, or fonts. Older servers accept only `.ts`, `.tsx`, and `.json` in the source folder and reject the additional file types. Local builds still work without a server; this CLI does not automatically omit sources for older servers.
+
+### Source and bundle path conflicts
+
+If a build reports `Application source <path> collides with a built application file`, an original file would overwrite generated output. For example, `src/run.ts` produces `src/run.mjs`, so another entry cannot import an existing source file at `src/run.mjs`. Rename the imported file (for example, to `src/run-helper.mjs`) and update its imports, then build again. The CLI stops before copying the conflicting file.
+
 ## Deploying to a server (tarball)
 
 For apps you don't want publicly available — proprietary tools, enterprise-only integrations, or experimental builds — you can deploy a tarball directly to a Twenty server.
@@ -61,17 +71,17 @@ twenty auth login --url https://your-twenty-server.com --name production
 Build and upload your app to the server in one step:
 
 ```bash filename="Terminal"
-twenty app publish --private
-# To deploy to a specific remote:
-# twenty app publish --private --remote production
+twenty app publish --private --remote production
 ```
+
+The explicit `--remote production` selects the connection saved above, even if another remote is your default. Saving a named remote does not switch an existing default.
 
 ### Sharing a deployed app
 
 Tarball apps are not listed in the public marketplace, so other workspaces on the same server won't discover them by browsing. To share a deployed app:
 
 1. Go to **Settings > Developers > Apps** and open your app under **My apps**
-2. In the **Distribution** tab, click **Copy share link**
+2. In the **Distribution** tab, click **Copy sharing link**
 3. Share this link with users on other workspaces — it takes them directly to the app's install page
 
 The share link uses the server's base URL (without any workspace subdomain) so it works for any workspace on the server.
@@ -83,8 +93,8 @@ When updating an already deployed tarball app, the server requires the `version`
 To release an update:
 
 1. Bump the `version` field in your `package.json` (e.g. `1.2.3` → `1.2.4`, `1.3.0`, or `2.0.0`)
-2. Run `twenty app publish --private` (or `twenty app publish --private --remote production`)
-3. Workspaces that have the app installed and enabled auto-upgrade for it (in the app's General tab) are upgraded automatically in the background; the others will see the upgrade available in their settings
+2. Run `twenty app publish --private --remote production`
+3. Workspaces that have the app installed and enabled auto-upgrade for it (in the app's Overview tab) are upgraded automatically in the background; the others will see the upgrade available in their settings
 
 <Note>
   Pre-release tags work as expected: bumping `1.0.0-rc.1` → `1.0.0-rc.2` is
@@ -123,7 +133,7 @@ The value is a standard [semver range](https://github.com/npm/node-semver#ranges
 - If `engines.twenty` is set and the target server's version does not satisfy the range, the deploy (tarball upload) or install is rejected with a `SERVER_VERSION_INCOMPATIBLE` error and a message indicating both the required range and the actual server version.
 - If `engines.twenty` is **not set**, no version check runs and the app is accepted on any server version (backward-compatible with existing apps). A blank value is rejected as an invalid range.
 - The marketplace does not list an app whose latest version declares an `engines.twenty` range the server does not satisfy, or an invalid one. The app stays registered and visible in the admin panel.
-- If the server has no `APP_VERSION` configured, the check is skipped.
+- The server's version is the one its completed upgrade reached, not the `APP_VERSION` variable. If the server cannot determine it, the check fails with an `INVALID_SERVER_VERSION` error rather than being skipped.
 
 <Note>
   The server is the authoritative check — it validates `engines.twenty` on both
@@ -223,7 +233,7 @@ The `ci.yml` and `cd.yml` workflows reference reusable actions at `@main`, so ac
 
 ## Publishing to npm
 
-Publishing to npm makes your app eligible for the Twenty marketplace. After catalog sync and any required [server-route setup](#setting-up-server-routes), workspaces can browse, install, and upgrade it from the UI. Community apps appear when users turn off the **Vetted only** filter.
+Publishing to npm makes your app eligible for the Twenty marketplace. After catalog sync and any required [server-route setup](#setting-up-server-routes), workspaces can browse, install, and upgrade it from the UI once it passes the [marketplace review](/developers/extend/apps/operations/marketplace-review).
 
 ### Requirements
 
@@ -237,6 +247,8 @@ Publishing to npm makes your app eligible for the Twenty marketplace. After cata
   "keywords": ["twenty-app"]
 }
 ```
+
+Your roles must also follow the [rules for roles outside the workspace Custom application](/developers/extend/apps/config/roles#roles-outside-the-workspace-custom-application): only agents can hold them, and they declare no field or row-level permissions. Otherwise `twenty app publish` fails with `INVALID_INPUT` and lists the offending roles.
 
 ### Marketplace metadata
 
@@ -252,7 +264,7 @@ export default defineApplication({
 });
 ```
 
-See the [defineApplication accordion](/developers/extend/apps/config/application#marketplace-metadata) in the Building Apps page for the full list of marketplace fields (`author`, `category`, `aboutDescription`, `websiteUrl`, `termsUrl`, etc.).
+See [Application Config](/developers/extend/apps/config/application#marketplace-metadata) for the full list of marketplace fields (`author`, `category`, `websiteUrl`, `termsUrl`, etc.).
 
 #### Recommended gallery image dimensions
 
@@ -289,7 +301,7 @@ The standalone CLI has no catalog-sync command. Wait for the server catalog sync
 The metadata shown in the marketplace comes from your `defineApplication()` config — see [Marketplace metadata](#marketplace-metadata) above.
 
 <Note>
-If your app does not define an `aboutDescription` in `defineApplication()`, the marketplace will automatically use your package's `README.md` from npm as the about page content. This means you can maintain a single README for both npm and the Twenty marketplace. If you want a different description in the marketplace, explicitly set `aboutDescription`.
+The marketplace about page shows your app's `README.md`: the build copies it into the manifest as `aboutDescription`, which is not a `defineApplication()` option. This means you maintain a single README for both npm and the Twenty marketplace.
 
 The About tab renders markdown text only. Images do not render, whether they use markdown syntax or `<img>` tags, and raw HTML such as badges or `<div align="center">` blocks shows as plain text.
 
@@ -373,31 +385,29 @@ If you have trouble claiming your app, contact us on [Discord](https://discord.g
   This configuration is already managed for you on Twenty Cloud.
 </Accordion>
 
-## Marketplace visibility and vetting
+## Marketplace visibility and review
 
-Claiming establishes ownership; it does not grant a **Vetted** badge. The marketplace defaults to **Vetted only**. To find community apps, go to **Settings > Applications > Marketplace**, open the filter, and uncheck **Vetted only**. You can also share your app's direct install page using **My apps > your app > Distribution > Copy sharing link**.
+Every app listed in the marketplace has passed Twenty's security and quality review. A newly published app stays unlisted until it passes the [marketplace review](/developers/extend/apps/operations/marketplace-review); claiming establishes ownership but does not list it.
 
-The Vetted label currently applies to apps maintained by Twenty, for which the team can vouch for security and quality. Third-party apps can be published and installed without this label.
+An unlisted app can still be installed. In **Settings > Apps > Marketplace**, open the filter and turn on **Show unlisted apps**, or share the app's direct install page using **My apps > your app > Distribution > Copy sharing link**. Workspaces see a warning that the app has not been reviewed by Twenty.
 
-The proposed [third-party marketplace vetting checklist](/developers/extend/apps/operations/marketplace-vetting)
-is a work in progress. It describes version-specific review criteria and evidence,
-not an available certification program.
-
-If your app is still missing with **Vetted only** turned off, confirm catalog sync has completed, all required server variables are filled in, and any server-route setup is complete.
+If your app is listed but still missing from the marketplace, confirm catalog sync has completed, all required server variables are filled in, and any server-route setup is complete.
 
 ## Installing apps
 
 Once an app is published (npm) or deployed (tarball), workspaces can install it through the UI.
 
-Go to the **Settings > Applications** page in Twenty, where both marketplace and tarball-deployed apps can be browsed and installed.
+Go to the **Settings > Apps** page in Twenty, where both marketplace and tarball-deployed apps can be browsed and installed.
 
 {/* TODO: add screenshot of the UI when the app is registered */}
 
-You can also install apps from the command line:
+From the app directory, install its published version into the target workspace:
 
 ```bash filename="Terminal"
-twenty app install
+twenty app install --remote production
 ```
+
+Use the name of the remote for the workspace where you want the app installed. To install without a local project, pass `--universal-identifier <id>`.
 
 <Note>
 The server enforces semver versioning on install, mirroring the rules on deploy:
@@ -405,7 +415,7 @@ The server enforces semver versioning on install, mirroring the rules on deploy:
 - Installing the same version that is already installed in your workspace is rejected with an `APP_ALREADY_INSTALLED` error.
 - Installing a lower version than the one currently installed is rejected with a `CANNOT_DOWNGRADE_APPLICATION` error.
 
-To install a newer version, deploy or publish it first, then re-run `twenty app install`.
+To install a newer version, deploy or publish it first, then re-run `twenty app install --remote production`.
 
 </Note>
 

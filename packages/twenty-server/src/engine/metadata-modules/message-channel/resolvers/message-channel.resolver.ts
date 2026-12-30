@@ -1,6 +1,7 @@
 import { UseGuards, UseInterceptors, UseFilters } from '@nestjs/common';
 import {
   Args,
+  Context,
   Int,
   Mutation,
   Parent,
@@ -8,6 +9,7 @@ import {
   ResolveField,
 } from '@nestjs/graphql';
 
+import DataLoader from 'dataloader';
 import { PermissionFlagType } from 'twenty-shared/constants';
 import { isDefined } from 'twenty-shared/utils';
 
@@ -23,17 +25,14 @@ import { AuthUserWorkspaceId } from 'src/engine/decorators/auth/auth-user-worksp
 import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
 import { AllowSuspendedWorkspace } from 'src/engine/decorators/auth/allow-suspended-workspace.decorator';
 import { CustomPermissionGuard } from 'src/engine/guards/custom-permission.guard';
-import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
-import { SettingsPermissionGuard } from 'src/engine/guards/settings-permission.guard';
-import { AuthPrincipalGuard } from 'src/engine/guards/auth-principal.guard';
 import { ConnectedAccountMetadataService } from 'src/engine/metadata-modules/connected-account/connected-account-metadata.service';
+import { CONNECTED_ACCOUNT_USER_SESSION_ACCESS_POLICY } from 'src/engine/metadata-modules/connected-account/constants/connected-account-user-session-access-policy.constant';
 import { ConnectedAccountPublicDTO } from 'src/engine/metadata-modules/connected-account/dtos/connected-account-public.dto';
 import { CreateEmailGroupChannelInput } from 'src/engine/metadata-modules/message-channel/dtos/create-email-group-channel.input';
 import { UpdateEmailGroupChannelInput } from 'src/engine/metadata-modules/message-channel/dtos/update-email-group-channel.input';
 import { CreateEmailGroupChannelOutput } from 'src/engine/metadata-modules/message-channel/dtos/create-email-group-channel.output';
 import { MessageChannelDTO } from 'src/engine/metadata-modules/message-channel/dtos/message-channel.dto';
 import { UpdateMessageChannelInput } from 'src/engine/metadata-modules/message-channel/dtos/update-message-channel.input';
-import { type MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
 import { MessageChannelGraphqlApiExceptionInterceptor } from 'src/engine/metadata-modules/message-channel/interceptors/message-channel-graphql-api-exception.interceptor';
 import { MessageChannelMetadataService } from 'src/engine/metadata-modules/message-channel/message-channel-metadata.service';
 import { ApplicationMessageChannelsService } from 'src/engine/metadata-modules/message-channel/services/application-message-channels.service';
@@ -42,6 +41,7 @@ import {
   MessageChannelExceptionCode,
 } from 'src/engine/metadata-modules/message-channel/message-channel.exception';
 import { MessageFolderEntity } from 'src/engine/metadata-modules/message-folder/entities/message-folder.entity';
+import { ApplicationMessageSendService } from 'src/engine/metadata-modules/message-channel/services/application-message-send.service';
 import { MessagingProcessGroupEmailActionsService } from 'src/modules/messaging/message-import-manager/services/messaging-process-group-email-actions.service';
 import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
@@ -52,9 +52,12 @@ import {
   MessageChannelType,
   MessageFolderPendingSyncAction,
 } from 'twenty-shared/types';
+import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
+import { type AccessPolicy } from 'src/engine/guards/types/access-policy.type';
+import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 
-@UseGuards(
-  AuthPrincipalGuard({
+const MESSAGE_CHANNEL_ACCESS_POLICY: AccessPolicy = {
+  authPrincipals: {
     userSession: {
       standard: true,
       impersonated: true,
@@ -64,12 +67,34 @@ import {
     apiKey: true,
     oauthClient: true,
     application: true,
-  }),
-)
+  },
+  requiredPermissionFlags: [],
+};
+
+const EMAIL_GROUP_CHANNEL_ACCESS_POLICY: AccessPolicy = {
+  authPrincipals: {
+    userSession: {
+      standard: true,
+      impersonated: true,
+      playground: true,
+      workspaceAgnostic: false,
+    },
+    apiKey: true,
+    oauthClient: true,
+    application: true,
+  },
+  requiredPermissionFlags: [PermissionFlagType.WORKSPACE],
+};
+
 @UseInterceptors(MessageChannelGraphqlApiExceptionInterceptor)
 @MetadataResolver(() => MessageChannelDTO)
 @UseFilters(AuthGraphqlApiExceptionFilter)
 export class MessageChannelResolver {
+  private readonly startableChannelLoadersByRequest = new WeakMap<
+    object,
+    DataLoader<MessageChannelDTO, boolean, string>
+  >();
+
   constructor(
     private readonly messageChannelMetadataService: MessageChannelMetadataService,
     private readonly connectedAccountMetadataService: ConnectedAccountMetadataService,
@@ -77,9 +102,11 @@ export class MessageChannelResolver {
     @InjectWorkspaceScopedRepository(MessageFolderEntity)
     private readonly messageFolderRepository: WorkspaceScopedRepository<MessageFolderEntity>,
     private readonly messagingProcessGroupEmailActionsService: MessagingProcessGroupEmailActionsService,
+    private readonly applicationMessageSendService: ApplicationMessageSendService,
   ) {}
 
   @ResolveField('importProgress', () => Int, { nullable: true })
+  @UseGuards(NoPermissionGuard)
   async importProgress(
     @Parent() messageChannel: MessageChannelDTO,
     @AuthWorkspace() workspace: WorkspaceEntity,
@@ -90,9 +117,67 @@ export class MessageChannelResolver {
     });
   }
 
+  @ResolveField('canStartConversation', () => Boolean)
+  @UseGuards(NoPermissionGuard)
+  async canStartConversation(
+    @Parent() messageChannel: MessageChannelDTO,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: object,
+    @AuthUserWorkspaceId({ allowUndefined: true }) userWorkspaceId?: string,
+  ): Promise<boolean> {
+    if (!isDefined(userWorkspaceId)) {
+      return false;
+    }
+
+    return this.findStartableChannelLoader({
+      context,
+      userWorkspaceId,
+      workspaceId: workspace.id,
+    }).load(messageChannel);
+  }
+
+  private findStartableChannelLoader({
+    context,
+    userWorkspaceId,
+    workspaceId,
+  }: {
+    context: object;
+    userWorkspaceId: string;
+    workspaceId: string;
+  }): DataLoader<MessageChannelDTO, boolean, string> {
+    const existingLoader = this.startableChannelLoadersByRequest.get(context);
+
+    if (isDefined(existingLoader)) {
+      return existingLoader;
+    }
+
+    const loader = new DataLoader<MessageChannelDTO, boolean, string>(
+      async (messageChannels) => {
+        const startableMessageChannelIds =
+          await this.applicationMessageSendService.findStartableMessageChannelIds(
+            {
+              messageChannels: [...messageChannels],
+              userWorkspaceId,
+              workspaceId,
+            },
+          );
+
+        return messageChannels.map(({ id }) =>
+          startableMessageChannelIds.has(id),
+        );
+      },
+      { cacheKeyFn: ({ id }) => id },
+    );
+
+    this.startableChannelLoadersByRequest.set(context, loader);
+
+    return loader;
+  }
+
   @ResolveField('connectedAccount', () => ConnectedAccountPublicDTO, {
     nullable: true,
   })
+  @UseGuards(NoPermissionGuard)
   async connectedAccount(
     @Parent() messageChannel: MessageChannelDTO,
     @AuthWorkspace() workspace: WorkspaceEntity,
@@ -142,7 +227,7 @@ export class MessageChannelResolver {
   }
 
   @Query(() => [MessageChannelDTO])
-  @UseGuards(NoPermissionGuard)
+  @UseGuards(AccessPolicyGuard(MESSAGE_CHANNEL_ACCESS_POLICY))
   @AllowSuspendedWorkspace()
   async myMessageChannels(
     @AuthWorkspace() workspace: WorkspaceEntity,
@@ -170,20 +255,20 @@ export class MessageChannelResolver {
   }
 
   @Mutation(() => MessageChannelDTO)
-  @UseGuards(CustomPermissionGuard)
+  @UseGuards(
+    AccessPolicyGuard(CONNECTED_ACCOUNT_USER_SESSION_ACCESS_POLICY),
+    CustomPermissionGuard,
+  )
   async updateMessageChannel(
     @Args('input') input: UpdateMessageChannelInput,
     @AuthWorkspace() workspace: WorkspaceEntity,
     @AuthUserWorkspaceId() userWorkspaceId: string,
-    @AuthApplication({ allowUndefined: true }) application?: FlatApplication,
   ): Promise<MessageChannelDTO> {
     const messageChannel =
       await this.messageChannelMetadataService.verifyAdministrableByCaller({
         id: input.id,
         userWorkspaceId,
         workspaceId: workspace.id,
-        applicationId: application?.id,
-        agentId: undefined,
       });
 
     // app channel settings belong to the creating app and go through updateAppMessageChannel
@@ -230,7 +315,7 @@ export class MessageChannelResolver {
       input.update.excludeGroupEmails !== messageChannel.excludeGroupEmails
     ) {
       await this.messagingProcessGroupEmailActionsService.markMessageChannelAsPendingGroupEmailsAction(
-        messageChannel as unknown as MessageChannelEntity,
+        messageChannel,
         workspace.id,
         input.update.excludeGroupEmails
           ? MessageChannelPendingGroupEmailsAction.GROUP_EMAILS_DELETION
@@ -246,7 +331,7 @@ export class MessageChannelResolver {
   }
 
   @Mutation(() => CreateEmailGroupChannelOutput)
-  @UseGuards(SettingsPermissionGuard(PermissionFlagType.WORKSPACE))
+  @UseGuards(AccessPolicyGuard(EMAIL_GROUP_CHANNEL_ACCESS_POLICY))
   async createEmailGroupChannel(
     @Args('input') input: CreateEmailGroupChannelInput,
     @AuthWorkspace() workspace: WorkspaceEntity,
@@ -261,7 +346,7 @@ export class MessageChannelResolver {
   }
 
   @Mutation(() => MessageChannelDTO)
-  @UseGuards(SettingsPermissionGuard(PermissionFlagType.WORKSPACE))
+  @UseGuards(AccessPolicyGuard(EMAIL_GROUP_CHANNEL_ACCESS_POLICY))
   async updateEmailGroupChannel(
     @Args('input') input: UpdateEmailGroupChannelInput,
     @AuthWorkspace() workspace: WorkspaceEntity,
@@ -276,7 +361,7 @@ export class MessageChannelResolver {
   }
 
   @Mutation(() => MessageChannelDTO)
-  @UseGuards(SettingsPermissionGuard(PermissionFlagType.WORKSPACE))
+  @UseGuards(AccessPolicyGuard(EMAIL_GROUP_CHANNEL_ACCESS_POLICY))
   async deleteEmailGroupChannel(
     @Args('id', { type: () => UUIDScalarType }) id: string,
     @AuthWorkspace() workspace: WorkspaceEntity,

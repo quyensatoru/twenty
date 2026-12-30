@@ -1,9 +1,9 @@
 import { isUndefined } from '@sniptt/guards';
-import { CoreApiClient } from 'twenty-client-sdk/core';
 import {
   defineLogicFunction,
   type DatabaseEventPayload,
   type ObjectRecordBaseEvent,
+  STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
 import { SCHEDULE_RECALL_BOT_ON_CALL_RECORDING_UPDATE_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
@@ -15,6 +15,7 @@ import {
   type ResumePendingCallRecordingResult,
 } from 'src/logic-functions/flows/resume-pending-call-recording.util';
 import { buildRetryableStepFailure } from 'src/logic-functions/utils/build-step-failure.util';
+import { createCoreApiClientRunningAsApplication } from 'src/logic-functions/utils/create-core-api-client-running-as-application.util';
 import { isNonEmptyString } from 'src/logic-functions/utils/is-non-empty-string.util';
 
 const CALL_RECORDING_OBJECT_NAME = 'callRecording';
@@ -86,7 +87,7 @@ export const scheduleRecallBotOnCallRecordingUpdateHandler = async (
   }
 
   const result = await resumePendingCallRecording({
-    client: new CoreApiClient(),
+    client: createCoreApiClientRunningAsApplication(),
     callRecordingId: event.recordId,
     now: new Date(),
   });
@@ -130,6 +131,8 @@ const resolveDiffAfterValues = (
   };
 };
 
+const CALL_RECORDING = STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording;
+
 export default defineLogicFunction({
   universalIdentifier:
     SCHEDULE_RECALL_BOT_ON_CALL_RECORDING_UPDATE_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
@@ -138,8 +141,15 @@ export default defineLogicFunction({
     'Resumes Recall bot scheduling as soon as a call recording transitions back to pending, and arms its follow-up in case that fails.',
   timeoutSeconds: 60,
   handler: scheduleRecallBotOnCallRecordingUpdateHandler,
-  databaseEventTriggerSettings: {
-    eventName: `${CALL_RECORDING_OBJECT_NAME}.updated`,
-    updatedFields: PENDING_TRANSITION_FIELDS,
+  eventTriggerSettings: {
+    on: 'recordEvent',
+    objectUniversalIdentifier: CALL_RECORDING.universalIdentifier,
+    action: 'updated',
+    watchedFieldUniversalIdentifiers: [
+      CALL_RECORDING.fields.recordingRequestStatus.universalIdentifier,
+      CALL_RECORDING.fields.status.universalIdentifier,
+      CALL_RECORDING.fields.externalBotId.universalIdentifier,
+      CALL_RECORDING.fields.calendarEvent.universalIdentifier,
+    ],
   },
 });

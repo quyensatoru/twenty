@@ -1,27 +1,17 @@
-import { ChartColorGradientOption } from '@/side-panel/pages/page-layout/components/dropdown-content/ChartColorGradientOption';
-import { ChartColorPaletteOption } from '@/side-panel/pages/page-layout/components/dropdown-content/ChartColorPaletteOption';
+import { MulticolorSample } from '@/side-panel/pages/page-layout/components/dropdown-content/MulticolorSample';
+import { parseGraphColor } from '@/page-layout/widgets/graph/utils/parseGraphColor';
 import { usePageLayoutSidePanelTarget } from '@/side-panel/pages/page-layout/hooks/usePageLayoutSidePanelTarget';
 import { useUpdateCurrentWidgetConfig } from '@/side-panel/pages/page-layout/hooks/useUpdateCurrentWidgetConfig';
 import { useWidgetInEditMode } from '@/side-panel/pages/page-layout/hooks/useWidgetInEditMode';
 import { type ChartConfiguration } from '@/side-panel/pages/page-layout/types/ChartConfiguration';
 import { isWidgetConfigurationOfType } from '@/side-panel/pages/page-layout/utils/isWidgetConfigurationOfType';
-import { ChartSettingsDropdownSection } from '@/side-panel/pages/page-layout/components/chart-settings/ChartSettingsDropdownSection';
-import { t } from '@lingui/core/macro';
-import { useState } from 'react';
-import { capitalize, isDefined, isNonEmptyArray } from 'twenty-shared/utils';
+import { ThemeColorPickerMenu } from '@/ui/input/components/ThemeColorPickerMenu';
+import { isDefined } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
-import { Dropdown } from 'twenty-ui/components/navigation';
-import { MAIN_COLOR_NAMES, type ThemeColor } from 'twenty-ui/theme';
-import { filterBySearchQuery } from '~/utils/filterBySearchQuery';
-
-type ColorOption = {
-  id: string;
-  name: string;
-  colorName: ThemeColor | 'auto';
-};
+import { useLingui } from '@lingui/react/macro';
 
 export const ChartColorSelectionDropdownContent = () => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const { t } = useLingui();
   const { pageLayoutId } = usePageLayoutSidePanelTarget();
   const { widgetInEditMode } = useWidgetInEditMode(pageLayoutId);
 
@@ -55,79 +45,20 @@ export const ChartColorSelectionDropdownContent = () => {
     return null;
   }
 
-  const currentColor = configuration.color;
-
-  const colorOptions: ColorOption[] = [
-    {
-      id: 'auto',
-      name: t`Default palette`,
-      colorName: 'auto',
-    },
-    ...MAIN_COLOR_NAMES.map((colorName) => ({
-      id: colorName,
-      name: capitalize(colorName),
-      colorName: colorName,
-    })),
-  ];
-
-  const filteredColorOptions = filterBySearchQuery({
-    items: colorOptions,
-    searchQuery,
-    getSearchableValues: (item) => [item.name],
-  });
-
-  const handleSelectColor = (colorName: ThemeColor | 'auto') => {
-    updateCurrentWidgetConfig({
-      configToUpdate: {
-        color: colorName,
-      },
-    });
-  };
-
-  const regularColorOptions = filteredColorOptions.filter(
-    (option): option is ColorOption & { colorName: ThemeColor } =>
-      option.colorName !== 'auto',
-  );
-  const hasDefaultPalette = filteredColorOptions.some(
-    (option) => option.colorName === 'auto',
-  );
+  const currentColor = parseGraphColor(configuration.color) ?? 'auto';
 
   return (
-    <>
-      <Dropdown.Search
-        placeholder={t`Search colors`}
-        aria-label={t`Search colors`}
-        onValueChange={setSearchQuery}
-        value={searchQuery}
-      />
-      <ChartSettingsDropdownSection>
-        <Dropdown.SelectionGroup
-          aria-label={t`Colors`}
-          value={currentColor ?? 'auto'}
-          onValueChange={(value) => {
-            const selectedColor = colorOptions.find(
-              (option) => option.id === value,
-            );
-            if (isDefined(selectedColor)) {
-              handleSelectColor(selectedColor.colorName);
-            }
-          }}
-        >
-          {hasDefaultPalette && <ChartColorPaletteOption />}
-          {hasDefaultPalette && isNonEmptyArray(regularColorOptions) && (
-            <Dropdown.Separator />
-          )}
-          {regularColorOptions.map((colorOption) => (
-            <ChartColorGradientOption
-              key={colorOption.id}
-              colorOption={colorOption}
-            />
-          ))}
-        </Dropdown.SelectionGroup>
-        {!isNonEmptyArray(filteredColorOptions) && (
-          <Dropdown.Empty>{t`No results found`}</Dropdown.Empty>
-        )}
-      </ChartSettingsDropdownSection>
-    </>
+    <ThemeColorPickerMenu
+      selectedColor={currentColor === 'auto' ? undefined : currentColor}
+      onSelectColor={(color) =>
+        updateCurrentWidgetConfig({ configToUpdate: { color } })
+      }
+      pinnedOptionLabel={t`Default palette`}
+      pinnedOptionStartIcon={<MulticolorSample />}
+      isPinnedOptionSelected={currentColor === 'auto'}
+      onSelectPinnedOption={() =>
+        updateCurrentWidgetConfig({ configToUpdate: { color: 'auto' } })
+      }
+    />
   );
 };

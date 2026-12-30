@@ -4,6 +4,8 @@ import { validate as uuidValidate, version as uuidVersion } from 'uuid';
 import {
   MINIMUM_UNIVERSAL_IDENTIFIER_UUID_VERSION,
   type Manifest,
+  formatApplicationManifestRoleViolation,
+  getApplicationManifestRoleViolations,
   type PageLayoutManifest,
   type PageLayoutTabManifest,
   type PageLayoutWidgetManifest,
@@ -17,7 +19,7 @@ import {
   type PageLayoutWidgetUniversalConfiguration,
   RelationType,
 } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 import {
   getDuplicateValues,
   type ManifestField,
@@ -26,7 +28,9 @@ import {
 import { getFrontComponentWidgetAvailabilityWarnings } from '@/app/manifest/utils/get-front-component-widget-availability-warnings';
 import { getPageLayoutDeprecationWarnings } from '@/app/manifest/utils/get-page-layout-deprecation-warnings';
 import { getUnresolvedLabelIdentifierWarnings } from '@/app/manifest/utils/get-unresolved-label-identifier-warnings';
+import { validateSettingsMenuItemSlugs } from '@/app/manifest/utils/validate-settings-menu-item-slugs';
 import { validateTimelineActivityTypes } from '@/app/manifest/utils/validate-timeline-activity-types';
+import { validateValidationRules } from '@/app/manifest/utils/validate-validation-rules';
 
 const VALID_RELATION_TYPES: string[] = [
   RelationType.MANY_TO_ONE,
@@ -65,6 +69,7 @@ const findUniversalIdentifiers = (obj: object): string[] => {
       key === 'postInstallLogicFunction' ||
       key === 'preInstallLogicFunction' ||
       key === 'uninstallLogicFunction' ||
+      key === 'permissionsApprovalLogicFunction' ||
       key === 'healthCheckLogicFunction' ||
       key === 'identifyAccountLogicFunction' ||
       key === 'authorizeLogicFunction' ||
@@ -72,6 +77,7 @@ const findUniversalIdentifiers = (obj: object): string[] => {
       key === 'onConnectLogicFunction' ||
       key === 'onDisconnectLogicFunction' ||
       key === 'sendMessageLogicFunction' ||
+      key === 'markThreadAsReadLogicFunction' ||
       key === 'connectionProvider' ||
       key === 'settingsFrontComponent' ||
       key === 'input' ||
@@ -112,17 +118,6 @@ const validateRelationFields = (fields: ManifestField[]): string[] => {
       errors.push(
         `Relation field "${field.name}" has invalid relationType "${settings.relationType}". ` +
           `Expected ${VALID_RELATION_TYPES.join(' or ')}.`,
-      );
-      continue;
-    }
-
-    if (
-      settings.relationType === RelationType.MANY_TO_ONE &&
-      !settings.joinColumnName
-    ) {
-      errors.push(
-        `MANY_TO_ONE relation field "${field.name}" is missing joinColumnName. ` +
-          `MANY_TO_ONE relations must declare a joinColumnName in universalSettings.`,
       );
     }
   }
@@ -269,6 +264,10 @@ export const manifestValidate = (manifest: Manifest) => {
       manifest,
       pageLayoutWidgets,
     }),
+    ...getApplicationManifestRoleViolations({ manifest }).map(
+      (violation) =>
+        `${formatApplicationManifestRoleViolation(violation)} Publishing and syncing to a workspace fail unless this is the workspace custom app.`,
+    ),
   ];
 
   const universalIdentifiers = findUniversalIdentifiers(manifest);
@@ -287,6 +286,19 @@ export const manifestValidate = (manifest: Manifest) => {
   if (invalidUniversalIdentifiers.length > 0) {
     errors.push(
       `Invalid universal identifiers: ${invalidUniversalIdentifiers.join(', ')}`,
+    );
+  }
+
+  const hasConnectedAccountPrice = (
+    manifest.application.billing?.prices ?? []
+  ).some(({ per }) => per === 'CONNECTED_ACCOUNT');
+
+  if (
+    hasConnectedAccountPrice &&
+    !isNonEmptyArray(manifest.connectionProviders)
+  ) {
+    errors.push(
+      'A billing price per CONNECTED_ACCOUNT needs a connection provider: without one no account is ever connected and the price is never billed.',
     );
   }
 
@@ -331,6 +343,9 @@ export const manifestValidate = (manifest: Manifest) => {
   errors.push(...validateGraphWidgets(pageLayoutWidgets));
 
   errors.push(...validateTimelineActivityTypes(manifest));
+
+  errors.push(...validateValidationRules(manifest));
+  errors.push(...validateSettingsMenuItemSlugs(manifest));
 
   return { errors, warnings, isValid: errors.length === 0 };
 };

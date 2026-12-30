@@ -3,9 +3,9 @@ import { type FrontComponentExecutionContext } from 'twenty-sdk/front-component'
 
 import { FRONT_COMPONENT_CONTEXT_KEY } from 'twenty-sdk/front-component-renderer';
 
-import { getFrontComponentExecutionContext } from '@/remote/worker/environment/utils/getFrontComponentExecutionContext';
-import { setFrontComponentExecutionContext } from '@/remote/worker/environment/utils/setFrontComponentExecutionContext';
-import { loadFrontComponentModule } from '@/remote/worker/module-loading/utils/loadFrontComponentModule';
+import { getFrontComponentExecutionContext } from '@/remote/environment/utils/getFrontComponentExecutionContext';
+import { setFrontComponentExecutionContext } from '@/remote/environment/utils/setFrontComponentExecutionContext';
+import { loadFrontComponentModule } from '@/remote/module-loading/utils/loadFrontComponentModule';
 import { attachRemoteRenderRootToWorkerDocument } from '@/remote/worker/rendering/utils/attachRemoteRenderRootToWorkerDocument';
 import { waitForScheduledReactCommit } from '@/remote/worker/rendering/utils/waitForScheduledReactCommit';
 import { renderFrontComponent } from '../renderFrontComponent';
@@ -20,7 +20,7 @@ jest.mock(
   }),
 );
 
-jest.mock('@/remote/worker/fetch-proxy/utils/installHostFetchProxy', () => ({
+jest.mock('@/remote/fetch-proxy/utils/installHostFetchProxy', () => ({
   installHostFetchProxy: jest.fn(),
 }));
 
@@ -31,12 +31,9 @@ jest.mock(
   }),
 );
 
-jest.mock(
-  '@/remote/worker/module-loading/utils/loadFrontComponentModule',
-  () => ({
-    loadFrontComponentModule: jest.fn(),
-  }),
-);
+jest.mock('@/remote/module-loading/utils/loadFrontComponentModule', () => ({
+  loadFrontComponentModule: jest.fn(),
+}));
 
 const createConnection = (): RemoteConnection => ({
   mutate: jest.fn(),
@@ -85,6 +82,48 @@ const readExecutionContextWhenModuleLoads = async (
 describe('renderFrontComponent', () => {
   beforeEach(() => {
     delete (globalThis as Record<string, unknown>)[FRONT_COMPONENT_CONTEXT_KEY];
+  });
+
+  it('passes the supplied data and waits for initial rendering', async () => {
+    const componentProps = { records: [{ id: 'sample', name: 'Example' }] };
+    const initialRenderControl = { resolve: () => {} };
+    const initialRender = new Promise<void>((resolve) => {
+      initialRenderControl.resolve = resolve;
+    });
+    const render = jest.fn(() => initialRender);
+    jest
+      .mocked(loadFrontComponentModule)
+      .mockResolvedValue({ default: render });
+    const onReady = jest.fn();
+    const result = renderFrontComponent({
+      connection: createConnection(),
+      renderContext: { ...COMPONENT_RENDER_CONTEXT, componentProps },
+      hostFetch: jest.fn(),
+    }).then(onReady);
+
+    await Promise.resolve();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledWith({}, componentProps);
+    expect(onReady).not.toHaveBeenCalled();
+    initialRenderControl.resolve();
+    await result;
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates asynchronous initial rendering failures', async () => {
+    jest.mocked(loadFrontComponentModule).mockResolvedValue({
+      default: async () => {
+        throw new Error('Component failed');
+      },
+    });
+
+    await expect(
+      renderFrontComponent({
+        connection: createConnection(),
+        renderContext: COMPONENT_RENDER_CONTEXT,
+        hostFetch: jest.fn(),
+      }),
+    ).rejects.toThrow('Component failed');
   });
 
   it('should fail closed when the host fetch bridge is unavailable', async () => {

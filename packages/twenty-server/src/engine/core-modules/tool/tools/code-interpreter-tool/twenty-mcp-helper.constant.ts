@@ -15,7 +15,7 @@ class TwentyMCP:
     Two categories of tools exist behind /mcp:
 
      - MCP-native: execute_tool, learn_tools, load_skills,
-       search_help_center, get_tool_catalog, list_object_metadata_names,
+       search_help_center, get_tool_catalog, get_workspace_schema,
        list_skills. These are the 7 surfaces exposed directly.
 
      - Workspace catalog: 250+ CRUD / view / workflow / dashboard tools
@@ -158,7 +158,7 @@ class TwentyMCP:
             result = self.call_tool('find_many_' + plural, {
                 'limit': 200,
                 'select': select_fields,
-                **self._nest_field_path(field, {'in': chunk}),
+                'filter': self._nest_field_path(field, {'in': chunk}),
             })
             for record in (result.get('records', []) if isinstance(result, dict) else []):
                 key = self._read_field_path(record, field)
@@ -188,7 +188,7 @@ class TwentyMCP:
     def _raw_mcp_call(self, name: str, arguments: dict = None):
         """Low-level: issue a tools/call against the MCP surface verbatim."""
         response = requests.post(
-            f"{self.url}/mcp",
+            f"{self.url}/mcp?mode=meta",
             headers={"Authorization": f"Bearer {self.token}"},
             json={
                 "jsonrpc": "2.0",

@@ -2,38 +2,40 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CronModule } from 'src/engine/core-modules/cron/cron.module';
-import { RecordShareModule } from 'src/engine/core-modules/record-share/record-share.module';
+import { PermissionsModule } from 'src/engine/permissions/permissions.module';
+import { RunIdentityModule } from 'src/engine/core-modules/run-identity/run-identity.module';
+import { TriggerRowsReadinessModule } from 'src/engine/core-modules/trigger/trigger-rows-readiness.module';
 import { ThrottlerModule } from 'src/engine/core-modules/throttler/throttler.module';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { AiAgentExecutionModule } from 'src/engine/metadata-modules/ai/ai-agent-execution/ai-agent-execution.module';
-import { AgentCronTriggerCronCommand } from 'src/engine/metadata-modules/ai/ai-agent-trigger/crons/agent-cron-trigger.cron.command';
-import { AgentCronTriggerCronJob } from 'src/engine/metadata-modules/ai/ai-agent-trigger/crons/agent-cron-trigger.cron.job';
-import { CallAgentDatabaseEventTriggersJob } from 'src/engine/metadata-modules/ai/ai-agent-trigger/jobs/call-agent-database-event-triggers.job';
 import { RunAgentTriggerJob } from 'src/engine/metadata-modules/ai/ai-agent-trigger/jobs/run-agent-trigger.job';
 import { AgentTriggerRunnerService } from 'src/engine/metadata-modules/ai/ai-agent-trigger/services/agent-trigger-runner.service';
+import { AgentTriggerTargetService } from 'src/engine/metadata-modules/ai/ai-agent-trigger/services/agent-trigger-target.service';
 import { AgentTriggerThrottlerService } from 'src/engine/metadata-modules/ai/ai-agent-trigger/services/agent-trigger-throttler.service';
 import { AgentEntity } from 'src/engine/metadata-modules/ai/ai-agent/entities/agent.entity';
 import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/provide-workspace-scoped-repository';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
+import { DatabaseEventTriggerConditionModule } from 'src/engine/workspace-event-emitter/database-event-trigger-condition.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([AgentEntity, WorkspaceEntity]),
     AiAgentExecutionModule,
     CronModule,
-    RecordShareModule,
+    PermissionsModule,
+    RunIdentityModule,
     ThrottlerModule,
+    TriggerRowsReadinessModule,
     WorkspaceCacheModule,
+    DatabaseEventTriggerConditionModule,
   ],
   providers: [
     provideWorkspaceScopedRepository(AgentEntity),
-    AgentCronTriggerCronCommand,
-    AgentCronTriggerCronJob,
     AgentTriggerRunnerService,
+    AgentTriggerTargetService,
     AgentTriggerThrottlerService,
-    CallAgentDatabaseEventTriggersJob,
     RunAgentTriggerJob,
   ],
-  exports: [AgentCronTriggerCronCommand],
+  exports: [AgentTriggerTargetService],
 })
 export class AiAgentTriggerModule {}

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { WorkspaceMigrationRunnerActionHandler } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/interfaces/workspace-migration-runner-action-handler-service.interface';
 
@@ -30,17 +30,13 @@ export class CreateNavigationMenuItemActionHandlerService extends WorkspaceMigra
     flatApplication,
     workspaceId,
   }: WorkspaceMigrationActionRunnerArgs<UniversalCreateNavigationMenuItemAction>): Promise<FlatCreateNavigationMenuItemAction> {
-    const {
-      targetObjectMetadataId,
-      folderId,
-      viewId,
-      pageLayoutId,
-      agentChatChannelId,
-    } = resolveUniversalRelationIdentifiersToIds({
-      flatEntityMaps: allFlatEntityMaps,
-      metadataName: action.metadataName,
-      universalForeignKeyValues: action.flatEntity,
-    });
+    const createdIdByUniversalIdentifier = Object.fromEntries(
+      action.flatEntities.map(({ universalIdentifier }) => [
+        universalIdentifier,
+        action.createdEntityIdByUniversalIdentifier?.[universalIdentifier] ??
+          v7(),
+      ]),
+    );
 
     const emptyUniversalForeignKeyAggregators =
       getUniversalFlatEntityEmptyForeignKeyAggregators({
@@ -49,18 +45,44 @@ export class CreateNavigationMenuItemActionHandlerService extends WorkspaceMigra
 
     return {
       ...action,
-      flatEntity: {
-        ...action.flatEntity,
-        targetObjectMetadataId,
-        folderId,
-        viewId,
-        pageLayoutId,
-        agentChatChannelId,
-        applicationId: flatApplication.id,
-        id: action.id ?? v4(),
-        workspaceId,
-        ...emptyUniversalForeignKeyAggregators,
-      },
+      flatEntities: this.transpileUniversalFlatEntitiesOrThrow({
+        universalFlatEntities: action.flatEntities,
+        transpileUniversalFlatEntity: (universalFlatEntity) => {
+          const {
+            targetObjectMetadataId,
+            parentId,
+            viewId,
+            pageLayoutId,
+            agentChatChannelId,
+            workflowId,
+            agentId,
+          } = resolveUniversalRelationIdentifiersToIds({
+            flatEntityMaps: allFlatEntityMaps,
+            metadataName: action.metadataName,
+            universalForeignKeyValues: universalFlatEntity,
+            preallocatedIdByUniversalIdentifierByMetadataName: {
+              navigationMenuItem: createdIdByUniversalIdentifier,
+            },
+          });
+
+          return {
+            ...universalFlatEntity,
+            targetObjectMetadataId,
+            parentId,
+            viewId,
+            pageLayoutId,
+            agentChatChannelId,
+            workflowId,
+            agentId,
+            applicationId: flatApplication.id,
+            id: createdIdByUniversalIdentifier[
+              universalFlatEntity.universalIdentifier
+            ],
+            workspaceId,
+            ...emptyUniversalForeignKeyAggregators,
+          };
+        },
+      }),
     };
   }
 
@@ -68,11 +90,11 @@ export class CreateNavigationMenuItemActionHandlerService extends WorkspaceMigra
     context: WorkspaceMigrationActionRunnerContext<FlatCreateNavigationMenuItemAction>,
   ): Promise<void> {
     const { flatAction, queryRunner } = context;
-    const { flatEntity } = flatAction;
+    const { flatEntities } = flatAction;
 
     await this.insertFlatEntitiesInRepository({
       queryRunner,
-      flatEntities: [flatEntity],
+      flatEntities,
     });
   }
 

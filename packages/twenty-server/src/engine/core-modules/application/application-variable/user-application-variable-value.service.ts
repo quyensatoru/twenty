@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
 import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
@@ -17,6 +17,7 @@ import { type WorkspaceMemberApplicationVariablesDTO } from 'src/engine/core-mod
 import { UserApplicationVariableValueEntity } from 'src/engine/core-modules/application/application-variable/user-application-variable-value.entity';
 import { toUserApplicationVariableValues } from 'src/engine/core-modules/application/application-variable/utils/to-user-application-variable-values.util';
 import { findActiveFlatApplicationByUniversalIdentifier } from 'src/engine/core-modules/application/utils/find-active-flat-application-by-universal-identifier.util';
+import { isReservedEnvVariableName } from 'src/engine/core-modules/logic-function/logic-function-executor/utils/is-reserved-env-variable-name.util';
 import { type PlaintextString } from 'src/engine/core-modules/secret-encryption/branded-strings/plaintext-string.type';
 import { SecretEncryptionService } from 'src/engine/core-modules/secret-encryption/secret-encryption.service';
 import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
@@ -39,6 +40,10 @@ type GetEnvVariablesArgs = ApplicationVariableTarget & {
 
 @Injectable()
 export class UserApplicationVariableValueService {
+  private readonly logger = new Logger(
+    UserApplicationVariableValueService.name,
+  );
+
   constructor(
     @InjectWorkspaceScopedRepository(UserApplicationVariableValueEntity)
     private readonly userApplicationVariableValueRepository: WorkspaceScopedRepository<UserApplicationVariableValueEntity>,
@@ -67,6 +72,56 @@ export class UserApplicationVariableValueService {
       userWorkspaceId,
       flatUserApplicationVariables,
     });
+  }
+
+  async findSecretValuesOfAllMembers({
+    workspaceId,
+    applicationId,
+    flatApplicationVariableMaps,
+  }: ApplicationVariableTarget & {
+    flatApplicationVariableMaps?: FlatApplicationVariableMaps;
+  }): Promise<string[]> {
+    const flatSecretUserApplicationVariables = (
+      await this.findFlatUserApplicationVariables({
+        workspaceId,
+        applicationId,
+        flatApplicationVariableMaps,
+      })
+    ).filter(({ isSecret }) => isSecret);
+
+    if (!isNonEmptyArray(flatSecretUserApplicationVariables)) {
+      return [];
+    }
+
+    const { userApplicationVariableValueMaps } =
+      await this.workspaceCacheService.getOrRecompute(workspaceId, [
+        'userApplicationVariableValueMaps',
+      ]);
+
+    return flatSecretUserApplicationVariables.flatMap(({ id }) =>
+      Object.values(
+        userApplicationVariableValueMaps.byApplicationVariableId[id] ?? {},
+      )
+        .filter(isDefined)
+        .flatMap((value) => {
+          // Only used to redact, so one unreadable value must not fail every run in the workspace.
+          try {
+            return [
+              this.applicationVariableService.getDisplayValue({
+                value,
+                workspaceId,
+                isSecret: false,
+              }),
+            ];
+          } catch {
+            this.logger.warn(
+              `Skipped an unreadable value of application variable ${id} in workspace ${workspaceId} while collecting values to redact`,
+            );
+
+            return [];
+          }
+        }),
+    );
   }
 
   async getPublicEnvVariables({
@@ -267,7 +322,9 @@ export class UserApplicationVariableValueService {
 
     return Object.fromEntries(
       toUserApplicationVariableValues({
-        flatUserApplicationVariables,
+        flatUserApplicationVariables: flatUserApplicationVariables.filter(
+          ({ key }) => !isReservedEnvVariableName(key),
+        ),
         userApplicationVariableValueMaps,
         userWorkspaceId,
         shouldMaskSecret: false,

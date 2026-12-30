@@ -1,10 +1,12 @@
+import { getFieldMetadataItemCategories } from '@/object-metadata/utils/getFieldMetadataItemCategories';
+import { isCompositeSubFieldAvailableForField } from '@/object-metadata/utils/isCompositeSubFieldAvailableForField';
 import { getLinksVariant } from '@/object-record/spreadsheet-import/utils/getLinksVariant';
-import { t } from '@lingui/core/macro';
 import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
 import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { isCompositeFieldType } from '@/object-record/object-filter-dropdown/utils/isCompositeFieldType';
 
+import { getCategorySelectFieldType } from '@/object-record/spreadsheet-import/utils/getCategorySelectFieldType';
 import { getSpreadSheetFieldValidationDefinitions } from '@/object-record/spreadsheet-import/utils/getSpreadSheetFieldValidationDefinitions';
 import { getRelationConnectSubFieldKey } from '@/object-record/spreadsheet-import/utils/spreadSheetGetRelationConnectSubFieldKey';
 import { getCompositeSubFieldKey } from '@/object-record/spreadsheet-import/utils/spreadsheetImportGetCompositeSubFieldKey';
@@ -23,8 +25,9 @@ import {
   getUniqueConstraintsFields,
   isDefined,
 } from 'twenty-shared/utils';
-import { useIcons } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { FieldMetadataType, RelationType } from '~/generated-metadata/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 const getSourceLocaleAlternateMatches = ({
   label,
@@ -36,6 +39,7 @@ const getSourceLocaleAlternateMatches = ({
   label === sourceLocaleLabel ? {} : { alternateMatches: [sourceLocaleLabel] };
 
 export const useBuildSpreadsheetImportFields = () => {
+  const { t } = useLingui();
   const { getIcon } = useIcons();
   const objectMetadataItems = useAtomStateValue(objectMetadataItemsSelector);
 
@@ -103,6 +107,7 @@ export const useBuildSpreadsheetImportFields = () => {
       case FieldMetadataType.MORPH_RELATION:
       case FieldMetadataType.ACTOR:
       case FieldMetadataType.TS_VECTOR:
+      case FieldMetadataType.AVATAR:
         return [];
 
       default:
@@ -121,12 +126,11 @@ export const useBuildSpreadsheetImportFields = () => {
       fieldMetadataItemId: fieldMetadataItem.id,
       fieldType: { type: 'input' },
       fieldMetadataType: fieldMetadataItem.type,
-      fieldValidationDefinitions: getSpreadSheetFieldValidationDefinitions(
-        fieldMetadataItem.type,
-        fieldMetadataItem.label,
-        undefined,
-        getLinksVariant(fieldMetadataItem),
-      ),
+      fieldValidationDefinitions: getSpreadSheetFieldValidationDefinitions({
+        type: fieldMetadataItem.type,
+        fieldName: fieldMetadataItem.label,
+        linksVariant: getLinksVariant(fieldMetadataItem),
+      }),
       isNestedField: false,
       ...overrides,
     };
@@ -142,8 +146,18 @@ export const useBuildSpreadsheetImportFields = () => {
     const spreadsheetImportFields: SpreadsheetImportField[] = [];
 
     SETTINGS_COMPOSITE_FIELD_TYPE_CONFIGS[fieldType].subFields.forEach(
-      ({ subFieldName, isImportable, subFieldLabel }) => {
-        if (!isImportable) return;
+      (subField) => {
+        const { subFieldName, isImportable, subFieldLabel } = subField;
+
+        if (
+          !isImportable ||
+          !isCompositeSubFieldAvailableForField({ subField, fieldMetadataItem })
+        ) {
+          return;
+        }
+
+        const categories = getFieldMetadataItemCategories(fieldMetadataItem);
+
         const label = getCompositeSubFieldLabelWithFieldLabel(
           fieldMetadataItem,
           t(subFieldLabel),
@@ -161,15 +175,19 @@ export const useBuildSpreadsheetImportFields = () => {
             }),
             key: getCompositeSubFieldKey(fieldMetadataItem, subFieldName),
             fieldValidationDefinitions:
-              getSpreadSheetFieldValidationDefinitions(
-                fieldMetadataItem.type,
-                label,
-                subFieldName,
-                getLinksVariant(fieldMetadataItem),
-              ),
+              getSpreadSheetFieldValidationDefinitions({
+                type: fieldMetadataItem.type,
+                fieldName: label,
+                subFieldKey: subFieldName,
+                linksVariant: getLinksVariant(fieldMetadataItem),
+                categoryValues: categories.map((category) => category.value),
+              }),
             isNestedField: true,
             isCompositeSubField: true,
             compositeSubFieldKey: subFieldName,
+            ...(subFieldName === 'primaryPhoneCategory' && {
+              fieldType: getCategorySelectFieldType({ categories, getIcon }),
+            }),
           }),
         );
       },
@@ -198,7 +216,9 @@ export const useBuildSpreadsheetImportFields = () => {
         isImportable,
         isIncludedInUniqueConstraint,
       }) => {
-        if (!isImportable || !isIncludedInUniqueConstraint) return;
+        if (!isImportable || !isIncludedInUniqueConstraint) {
+          return;
+        }
 
         const label = getRelationConnectSubFieldLabel(
           fieldMetadataItem,
@@ -225,12 +245,12 @@ export const useBuildSpreadsheetImportFields = () => {
               subFieldName,
             ),
             fieldValidationDefinitions:
-              getSpreadSheetFieldValidationDefinitions(
-                uniqueConstraintField.type,
-                uniqueConstraintField.name,
-                subFieldName,
-                getLinksVariant(uniqueConstraintField),
-              ),
+              getSpreadSheetFieldValidationDefinitions({
+                type: uniqueConstraintField.type,
+                fieldName: uniqueConstraintField.name,
+                subFieldKey: subFieldName,
+                linksVariant: getLinksVariant(uniqueConstraintField),
+              }),
             isNestedField: true,
             isCompositeSubField: true,
             compositeSubFieldKey: subFieldName,
@@ -260,10 +280,10 @@ export const useBuildSpreadsheetImportFields = () => {
           })) || [],
         ...(isDefined(subFieldOverrides) ? subFieldOverrides : {}),
       },
-      fieldValidationDefinitions: getSpreadSheetFieldValidationDefinitions(
-        fieldMetadataItem.type,
-        `${fieldMetadataItem.label} (ID)`,
-      ),
+      fieldValidationDefinitions: getSpreadSheetFieldValidationDefinitions({
+        type: fieldMetadataItem.type,
+        fieldName: `${fieldMetadataItem.label} (ID)`,
+      }),
     });
 
   const handleRelationField = (fieldMetadataItem: FieldMetadataItem) => {

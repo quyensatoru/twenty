@@ -6,7 +6,7 @@ description: TypeScript del lado del servidor que se ejecuta dentro de Twenty, a
 import { PageBanner } from "/snippets/page-banner.mdx"
 import { CardTitle } from "/snippets/card-title.mdx"
 
-## Qué cubre la capa lógica
+## Qué cubre la capa lógica {#what-the-logic-layer-covers}
 
 La **capa de lógica** de una app de Twenty es el código que *se ejecuta* — controladores de TypeScript del lado del servidor que reaccionan a solicitudes HTTP, programaciones cron y cambios en registros; habilidades y agentes de IA que viven dentro del espacio de trabajo; conexiones (OAuth o un flujo de inicio de sesión personalizado) que permiten que tus funciones actúen en nombre de un usuario en servicios de terceros; y canales de mensajería que integran una bandeja de entrada externa en Twenty.
 
@@ -26,14 +26,14 @@ La **capa de lógica** de una app de Twenty es el código que *se ejecuta* — c
                                   └────────────────────────────┘
 ```
 
-## En esta sección
+## En esta sección {#in-this-section}
 
 <CardGroup cols={2} className="documentation-card-group">
   <Card href="/es/developers/extend/apps/logic/logic-functions" img="/images/user-guide/halftone/card-page-logic-functions.svg">
     <CardTitle>Funciones lógicas</CardTitle>
     El bloque principal de construcción: disparadores de tipos, nóminas y el cliente de la API escribido.
   </Card>
-  <Card href="/es/developers/extend/apps/logic/skills-and-agents" img="/images/user-guide/halftone/card-page-skills-agents.svg">
+  <Card href="/es/developers/extend/apps/logic/skills-and-agents" img="/images/documentation/topic-icons-v1/agents.svg">
     <CardTitle>Habilidades y Agentes</CardTitle>
     Instrucciones de agente de IA reutilizable y asistentes con sugerencias personalizadas del sistema.
   </Card>
@@ -67,24 +67,24 @@ La **capa de lógica** de una app de Twenty es el código que *se ejecuta* — c
   </Card>
 </CardGroup>
 
-## Tipos de disparadores de un vistazo
+## Tipos de disparadores de un vistazo {#trigger-types-at-a-glance}
 
 Una función de lógica selecciona uno o más disparadores: cada entrada a continuación es un campo independiente en `defineLogicFunction()`:
 
-| Disparador                      | Cuándo se ejecuta                                               | Configuración                   |
-| ------------------------------- | --------------------------------------------------------------- | ------------------------------- |
-| **Ruta HTTP**                   | Una solicitud llega a tu endpoint `/s/\<path>` | `httpRouteTriggerSettings`      |
-| **Cron**                        | Coincide una expresión CRON                                     | `cronTriggerSettings`           |
-| **Evento de base de datos**     | Se crea, actualiza o elimina un registro del espacio de trabajo | `databaseEventTriggerSettings`  |
-| **Herramienta de IA**           | Una funcionalidad de IA de Twenty decide llamar a tu función    | `toolTriggerSettings`           |
-| **Acción del Flujo de Trabajo** | Un paso de flujo de trabajo invoca tu función                   | `workflowActionTriggerSettings` |
+| Disparador                      | Cuándo se ejecuta                                               | Configuración                                  |
+| ------------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
+| **Ruta HTTP**                   | Una solicitud llega a tu endpoint `/s/\<path>` | `httpRouteTriggerSettings`                     |
+| **Cron**                        | Coincide una expresión CRON                                     | `cronTriggerSettings`                          |
+| **Evento de base de datos**     | Se crea, actualiza o elimina un registro del espacio de trabajo | `eventTriggerSettings` con `on: 'recordEvent'` |
+| **Herramienta de IA**           | Una funcionalidad de IA de Twenty decide llamar a tu función    | `toolTriggerSettings`                          |
+| **Acción del Flujo de Trabajo** | Un paso de flujo de trabajo invoca tu función                   | `workflowActionTriggerSettings`                |
 
 Las funciones se ejecutan en un entorno aislado en procesos independientes de Node.js y acceden al espacio de trabajo a través de un cliente de API tipado con un ámbito limitado al rol declarado en [`defineApplication()`](/es/developers/extend/apps/config/application).
 
 <Note>
 **Hooks de instalación**: el código que se ejecuta antes o después de la instalación comparte este entorno de ejecución pero usa sus propias funciones define y se encuentra en [Config → Install Hooks](/es/developers/extend/apps/config/install-hooks).
 
-La [**comprobación de estado**](/es/developers/extend/apps/logic/logic-functions#health-check) también lo comparte. No declara ningún desencadenador: Twenty la llama cuando se abre la página de configuración de la aplicación.
+La [**comprobación de estado**](/es/developers/extend/apps/logic/logic-functions#health-check) también lo comparte. Una aplicación declara una comprobación sin desencadenante. De forma predeterminada, Twenty llama a su controlador sin argumentos cuando se abren los ajustes de las aplicaciones del espacio de trabajo. Establece `runOnUserPreferences: true` para ejecutarlo en su lugar en la página de preferencias de Apps de un miembro, con su `userWorkspaceId` obligatorio.
 </Note>
 
 <PageBanner illustration="section-apps-logic" />

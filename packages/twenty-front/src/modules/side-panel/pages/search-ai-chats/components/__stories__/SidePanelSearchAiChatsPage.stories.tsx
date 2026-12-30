@@ -1,3 +1,4 @@
+import { askAiSidePanelThreadIdComponentState } from '@/side-panel/states/askAiSidePanelThreadIdComponentState';
 import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { isNonEmptyString } from '@sniptt/guards';
 import {
@@ -9,17 +10,17 @@ import {
 import { useState } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { CoreObjectNameSingular, SidePanelPages } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import {
+  StandardObjectNameSingular,
+  SidePanelPages,
+} from 'twenty-shared/types';
+import { isDefined, assertIsDefinedOrThrow } from 'twenty-shared/utils';
 import { IconMessage, IconSearch } from 'twenty-ui/icon';
 import { Text } from 'twenty-ui/primitives/typography';
 import { ComponentDecorator } from 'twenty-ui/testing';
 
-import { agentChatDraftsByThreadIdState } from '@/ai/states/agentChatDraftsByThreadIdState';
-import { agentChatThreadListState } from '@/ai/states/agentChatThreadListState';
-import { agentChatThreadParticipantsState } from '@/ai/states/agentChatThreadParticipantsState';
-import { currentAiChatThreadState } from '@/ai/states/currentAiChatThreadState';
-import { agentChatThreadRecordFamilySelector } from '@/ai/states/selectors/agentChatThreadRecordFamilySelector';
+import { aiChatComposerDraftsState } from '@/ai-chat/states/composer/aiChatComposerDraftsState';
+import { aiChatThreadRecordFamilySelector } from '@/ai-chat/threads/states/selectors/aiChatThreadRecordFamilySelector';
 import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
 import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
@@ -36,6 +37,7 @@ import { WorkspaceSurfaceHeaderPortalContext } from '@/ui/layout/contexts/Worksp
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { type WorkspaceMember } from '@/workspace-member/types/WorkspaceMember';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 import { MemoryRouterAppNavigatorProvider } from '~/testing/components/MemoryRouterAppNavigatorProvider';
 import { ToastStoryContainer } from '~/testing/components/ToastStoryContainer';
 import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
@@ -44,6 +46,7 @@ import {
   mockCurrentWorkspace,
   mockedUserData,
 } from '~/testing/mock-data/users';
+import { mockedApolloClient } from '~/testing/mockedApolloClient';
 import { mockedApolloCoreClient } from '~/testing/mockedApolloCoreClient';
 import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
 import { setTestObjectMetadataItemsInMetadataStore } from '~/testing/utils/setTestObjectMetadataItemsInMetadataStore';
@@ -59,6 +62,8 @@ const CHANNEL_THREAD_ID = '20202020-3398-4a80-9e74-000000000006';
 const NEXT_PAGE_THREAD_ID = '20202020-3398-4a80-9e74-000000000007';
 const OLDER_THREAD_ID = '20202020-3398-4a80-9e74-000000000008';
 const CHANNEL_ID = '20202020-3398-4a80-9e74-000000000009';
+const CHANNEL_FIELD_ID = '20202020-3398-4a80-9e74-000000000010';
+const LAST_ACTIVITY_FIELD_ID = '20202020-3398-4a80-9e74-000000000011';
 const RECENT_CHATS_CURSOR = 'recent-chats-page';
 const SEARCH_RESULTS_CURSOR = 'search-results-page';
 const PAGINATED_SEARCH = 'conversation';
@@ -119,6 +124,7 @@ const createPendingResponse = (): PendingResponse => {
 const findChats = fn();
 let pendingSelectedThread: PendingResponse | undefined;
 let pendingSearch: PendingResponse | undefined;
+let pendingEmptyRecentChats: PendingResponse | undefined;
 let pendingRecentChatsNextPage: PendingResponse | undefined;
 let pendingSearchResultsNextPage: PendingResponse | undefined;
 let hasDeliveredSearchResultsNextPage = false;
@@ -128,8 +134,7 @@ let unavailableThreadId: string | undefined;
 
 type ChatQueryVariables = {
   filter?: {
-    title?: { ilike?: string };
-    and?: { id?: { eq?: string } }[];
+    and?: { id?: { eq?: string }; title?: { ilike?: string } }[];
   };
   lastCursor?: string;
 };
@@ -147,15 +152,17 @@ const getChatPageResponse = ({
 
   return HttpResponse.json<GraphQLResponseBody<GraphQLQuery>>({
     data: {
-      agentChatThreads: {
-        __typename: 'AgentChatThreadConnection',
+      inboxThreads: {
+        __typename: 'InboxThreadConnection',
         edges: threads.map((thread) => ({
-          __typename: 'AgentChatThreadEdge',
+          __typename: 'InboxThreadEdge',
           node: {
-            __typename: 'AgentChatThread',
+            __typename: 'InboxThread',
             ...thread,
             createdAt: '2026-10-01T10:00:00.000Z',
             updatedAt: updatedAt ?? thread.updatedAt,
+            lastActivityAt: thread.updatedAt,
+            channelId: thread.id === CHANNEL_THREAD_ID ? CHANNEL_ID : null,
             deletedAt: null,
           },
           cursor: thread.id,
@@ -166,6 +173,7 @@ const getChatPageResponse = ({
           hasPreviousPage: false,
           startCursor: threads.at(0)?.id ?? null,
           endCursor: nextPageCursor ?? threads.at(-1)?.id ?? null,
+          lastLoadedActivityAt: null,
         },
         totalCount: threads.length,
       },
@@ -259,7 +267,7 @@ const meta = {
     msw: {
       handlers: [
         graphql.query<GraphQLQuery, ChatQueryVariables>(
-          'FindManyAgentChatThreads',
+          'FindManyInboxThreads',
           async ({ variables }) => {
             findChats(variables);
 
@@ -285,13 +293,21 @@ const meta = {
               });
             }
 
-            const titlePattern = variables.filter?.title?.ilike;
+            const titlePattern = variables.filter?.and?.find((filter) =>
+              isDefined(filter.title),
+            )?.title?.ilike;
 
             if (isNonEmptyString(titlePattern)) {
               return getSearchResponse({
                 titlePattern,
                 lastCursor: variables.lastCursor,
               });
+            }
+
+            if (isDefined(pendingEmptyRecentChats)) {
+              await pendingEmptyRecentChats.promise;
+
+              return getChatPageResponse({ threadIds: [] });
             }
 
             if (variables.lastCursor === RECENT_CHATS_CURSOR) {
@@ -328,10 +344,14 @@ const meta = {
     },
   },
   beforeEach: async () => {
-    await mockedApolloCoreClient.clearStore();
+    await Promise.all([
+      mockedApolloClient.clearStore(),
+      mockedApolloCoreClient.clearStore(),
+    ]);
     findChats.mockClear();
     pendingSelectedThread = undefined;
     pendingSearch = undefined;
+    pendingEmptyRecentChats = undefined;
     pendingRecentChatsNextPage = undefined;
     pendingSearchResultsNextPage = undefined;
     hasDeliveredSearchResultsNextPage = false;
@@ -343,41 +363,29 @@ const meta = {
       jotaiStore.set(recordStoreFamilyState.atomFamily(id), null);
     }
 
-    for (const thread of CHAT_THREADS.filter(({ id }) =>
-      RECENT_THREAD_IDS.includes(id),
-    )) {
-      jotaiStore.set(recordStoreFamilyState.atomFamily(thread.id), {
-        __typename: 'AgentChatThread',
-        ...thread,
-        createdAt: '2026-10-01T10:00:00.000Z',
-        deletedAt: null,
-        lastActivityAt: thread.updatedAt,
-        channelId: thread.id === CHANNEL_THREAD_ID ? CHANNEL_ID : null,
-      });
-    }
-
-    jotaiStore.set(agentChatThreadListState.atom, {
-      threadIds: RECENT_THREAD_IDS,
-      hasNextPage: true,
-      endCursor: RECENT_CHATS_CURSOR,
-    });
-    jotaiStore.set(agentChatThreadParticipantsState.atom, {});
-
     const noteMetadata = getMockObjectMetadataItemOrThrow(
-      CoreObjectNameSingular.Note,
+      StandardObjectNameSingular.Note,
     );
     const chatFields = noteMetadata.fields.filter((field) =>
       ['id', 'title', 'createdAt', 'updatedAt', 'deletedAt'].includes(
         field.name,
       ),
     );
+    const idField = chatFields.find(({ name }) => name === 'id');
+    const updatedAtField = chatFields.find(({ name }) => name === 'updatedAt');
+    assertIsDefinedOrThrow(idField);
+    assertIsDefinedOrThrow(updatedAtField);
+    chatFields.push(
+      { ...idField, id: CHANNEL_FIELD_ID, name: 'channelId' },
+      { ...updatedAtField, id: LAST_ACTIVITY_FIELD_ID, name: 'lastActivityAt' },
+    );
     const chatMetadata: EnrichedObjectMetadataItem = {
       ...noteMetadata,
       id: CHAT_OBJECT_ID,
-      nameSingular: CoreObjectNameSingular.AgentChatThread,
-      namePlural: 'agentChatThreads',
-      labelSingular: 'Chat',
-      labelPlural: 'Chats',
+      nameSingular: StandardObjectNameSingular.InboxThread,
+      namePlural: 'inboxThreads',
+      labelSingular: 'Inbox thread',
+      labelPlural: 'Inbox threads',
       fields: chatFields,
       readableFields: chatFields,
       updatableFields: chatFields,
@@ -387,18 +395,20 @@ const meta = {
 
     setTestObjectMetadataItemsInMetadataStore(jotaiStore, [chatMetadata]);
     jotaiStore.set(currentWorkspaceState.atom, mockCurrentWorkspace);
-    jotaiStore.set(
-      currentUserWorkspaceState.atom,
-      mockedUserData.currentUserWorkspace,
-    );
+    jotaiStore.set(currentUserWorkspaceState.atom, {
+      ...mockedUserData.currentUserWorkspace,
+      permissionFlags: [
+        ...(mockedUserData.currentUserWorkspace.permissionFlags ?? []),
+        PermissionFlagType.AI,
+      ],
+    });
     jotaiStore.set(
       currentWorkspaceMemberState.atom,
       getRecordFromRecordNode<WorkspaceMember>({
         recordNode: mockedWorkspaceMemberRecords[0],
       }),
     );
-    jotaiStore.set(currentAiChatThreadState.atom, CURRENT_THREAD_ID);
-    jotaiStore.set(agentChatDraftsByThreadIdState.atom, {
+    jotaiStore.set(aiChatComposerDraftsState.atom, {
       [CURRENT_THREAD_ID]: PRESERVED_DRAFT,
     });
     jotaiStore.set(sidePanelSearchState.atom, '');
@@ -421,6 +431,7 @@ const meta = {
     return () => {
       pendingSelectedThread?.release();
       pendingSearch?.release();
+      pendingEmptyRecentChats?.release();
       pendingRecentChatsNextPage?.release();
       pendingSearchResultsNextPage?.release();
     };
@@ -446,7 +457,11 @@ export const RecentChatsAndLoadMore: Story = {
     ).not.toBeInTheDocument();
     await expect(searchInput).toHaveFocus();
     await expect(getComputedStyle(searchInput).outlineStyle).toBe('none');
-    await expect(findChats).not.toHaveBeenCalled();
+    await expect(findChats).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ lastActivityAt: 'DescNullsLast' }],
+      }),
+    );
 
     pendingRecentChatsNextPage = createPendingResponse();
     await userEvent.click(
@@ -488,7 +503,11 @@ export const SearchChats: Story = {
       }),
     ).toBeVisible();
     await expect(findChats).toHaveBeenCalledWith(
-      expect.objectContaining({ filter: { title: { ilike: '%Older%' } } }),
+      expect.objectContaining({
+        filter: {
+          and: expect.arrayContaining([{ title: { ilike: '%Older%' } }]),
+        },
+      }),
     );
     await expect(
       canvas.queryByRole('button', { name: 'Recent company research' }),
@@ -528,7 +547,11 @@ export const Searching: Story = {
     await userEvent.type(canvas.getByRole('textbox'), 'Older');
     await waitFor(() =>
       expect(findChats).toHaveBeenCalledWith(
-        expect.objectContaining({ filter: { title: { ilike: '%Older%' } } }),
+        expect.objectContaining({
+          filter: {
+            and: expect.arrayContaining([{ title: { ilike: '%Older%' } }]),
+          },
+        }),
       ),
     );
     await expect(
@@ -572,7 +595,11 @@ export const LoadMoreStaysWithItsSearch: Story = {
     await userEvent.type(searchInput, 'Older');
     await waitFor(() =>
       expect(findChats).toHaveBeenCalledWith(
-        expect.objectContaining({ filter: { title: { ilike: '%Older%' } } }),
+        expect.objectContaining({
+          filter: {
+            and: expect.arrayContaining([{ title: { ilike: '%Older%' } }]),
+          },
+        }),
       ),
     );
     await expect(
@@ -607,16 +634,26 @@ export const OpenChatWithKeyboard: Story = {
     await expect(
       await canvas.findByText('Conversation opened in the side panel'),
     ).toBeVisible();
-    await waitFor(() =>
-      expect(jotaiStore.get(currentAiChatThreadState.atom)).toBe(
-        SECOND_THREAD_ID,
-      ),
-    );
+    await waitFor(() => {
+      const askAiPageId = jotaiStore
+        .get(sidePanelNavigationStackState.atom)
+        .at(-1)?.pageId;
+
+      assertIsDefinedOrThrow(askAiPageId);
+
+      expect(
+        jotaiStore.get(
+          askAiSidePanelThreadIdComponentState.atomFamily({
+            instanceId: askAiPageId,
+          }),
+        ),
+      ).toBe(SECOND_THREAD_ID);
+    });
     await expect(
       canvas.getByTestId('underlying-record-path'),
     ).toHaveTextContent(RECORD_PATH);
     await expect(
-      jotaiStore.get(agentChatDraftsByThreadIdState.atom)[CURRENT_THREAD_ID],
+      jotaiStore.get(aiChatComposerDraftsState.atom)[CURRENT_THREAD_ID],
     ).toBe(PRESERVED_DRAFT);
   },
 };
@@ -665,7 +702,7 @@ export const LeaveWhileOpening: Story = {
     await waitFor(() =>
       expect(
         jotaiStore.get(
-          agentChatThreadRecordFamilySelector.selectorFamily(FIRST_THREAD_ID),
+          aiChatThreadRecordFamilySelector.selectorFamily(FIRST_THREAD_ID),
         ),
       ).toMatchObject({
         id: FIRST_THREAD_ID,
@@ -678,9 +715,6 @@ export const LeaveWhileOpening: Story = {
           and: expect.arrayContaining([{ id: { eq: SECOND_THREAD_ID } }]),
         }),
       }),
-    );
-    await expect(jotaiStore.get(currentAiChatThreadState.atom)).toBe(
-      CURRENT_THREAD_ID,
     );
     await expect(
       jotaiStore.get(sidePanelNavigationStackState.atom).at(-1)?.page,
@@ -707,9 +741,6 @@ export const FailedOpen: Story = {
         'This chat could not be opened. Try selecting it again.',
       ),
     ).toBeVisible();
-    await expect(jotaiStore.get(currentAiChatThreadState.atom)).toBe(
-      CURRENT_THREAD_ID,
-    );
     await expect(
       canvas.queryByRole('status', { name: 'Opening chat...' }),
     ).not.toBeInTheDocument();
@@ -756,9 +787,6 @@ export const UnavailableChat: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Quarterly planning notes' }),
     ).toBeVisible();
-    await expect(jotaiStore.get(currentAiChatThreadState.atom)).toBe(
-      CURRENT_THREAD_ID,
-    );
   },
 };
 
@@ -790,7 +818,7 @@ export const FailedSearch: Story = {
 
 export const NoChatsYet: Story = {
   beforeEach: () => {
-    jotaiStore.set(agentChatThreadListState.atom, null);
+    pendingEmptyRecentChats = createPendingResponse();
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -799,11 +827,7 @@ export const NoChatsYet: Story = {
       await canvas.findByRole('status', { name: 'Loading chats...' }),
     ).toBeVisible();
 
-    jotaiStore.set(agentChatThreadListState.atom, {
-      threadIds: [],
-      hasNextPage: false,
-      endCursor: null,
-    });
+    pendingEmptyRecentChats?.release();
 
     await expect(await canvas.findByText('No chats yet')).toBeVisible();
 

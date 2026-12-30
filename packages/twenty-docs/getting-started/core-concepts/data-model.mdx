@@ -26,9 +26,9 @@ Fields are the properties on each object. Twenty supports a wide range of field 
 
 | Category | Types |
 |----------|-------|
-| **Basic** | Text, Number, Boolean, Date, Currency, Rating, Select |
+| **Basic** | Text, Number, True/False, Date, Currency, Rating, Select |
 | **Composite** | Address (street, city, state, zip), Full Name, Links, Phones, Emails |
-| **Special** | Relation, File Attachment, JSON, Actor (who created/modified) |
+| **Special** | Relation, Files, JSON, Actor (who created/modified) |
 
 Every object also gets automatic system fields: `id`, `createdAt`, `updatedAt`, `createdBy`, and `position`.
 
@@ -41,7 +41,7 @@ Objects connect to each other through relations. A Company has many People, an O
 Unlike traditional CRMs where you're limited to pre-defined fields on pre-defined objects, Twenty lets you model your data exactly the way your business works. Custom objects get the same first-class treatment as built-in ones — including API endpoints, views, permissions, and workflow triggers.
 
 <CardGroup cols={2} className="documentation-card-group">
-<Card href="/user-guide/data-model/overview" img="/images/documentation/banner-icons-v2/data-model.svg">
+<Card href="/user-guide/data-model/overview" img="/images/documentation/topic-icons-v1/schema.svg">
   <CardTitle>Deep dive into the Data Model</CardTitle>
   Full reference on objects, fields, relations, and how to configure them.
 </Card>

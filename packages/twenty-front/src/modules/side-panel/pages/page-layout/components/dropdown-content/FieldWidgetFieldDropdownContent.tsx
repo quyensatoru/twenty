@@ -9,28 +9,29 @@ import { type FieldConfiguration } from '@/page-layout/types/FieldConfiguration'
 import { useResolveFieldWidgetRelationTableViewIdChange } from '@/page-layout/widgets/record-table/hooks/useResolveFieldWidgetRelationTableViewIdChange';
 import { useFieldWidgetEligibleFields } from '@/page-layout/widgets/field/hooks/useFieldWidgetEligibleFields';
 import { getFieldWidgetEligibleNestedFields } from '@/page-layout/widgets/field/utils/getFieldWidgetEligibleNestedFields';
-import {
-  getFieldWidgetDefaultDisplayMode,
-  isDisplayModeValidForFieldType,
-} from '@/page-layout/widgets/field/utils/getFieldWidgetDisplayModeConfig';
 import { usePageLayoutSidePanelTarget } from '@/side-panel/pages/page-layout/hooks/usePageLayoutSidePanelTarget';
 import { useUpdateCurrentWidgetConfig } from '@/side-panel/pages/page-layout/hooks/useUpdateCurrentWidgetConfig';
 import { useWidgetInEditMode } from '@/side-panel/pages/page-layout/hooks/useWidgetInEditMode';
 import { FieldWidgetNestedFieldDropdownContent } from '@/side-panel/pages/page-layout/components/dropdown-content/FieldWidgetNestedFieldDropdownContent';
 import { ChartSettingsDropdownSection } from '@/side-panel/pages/page-layout/components/chart-settings/ChartSettingsDropdownSection';
-import { t } from '@lingui/core/macro';
 import { useMemo, useState } from 'react';
-import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
-import { useIcons } from 'twenty-ui/icon';
+import {
+  getFieldWidgetDisplayModeConfig,
+  isDefined,
+  isNonEmptyArray,
+} from 'twenty-shared/utils';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { Dropdown } from 'twenty-ui/components/navigation';
 import { FieldDisplayMode } from '~/generated-metadata/graphql';
 import { filterBySearchQuery } from '~/utils/filterBySearchQuery';
+import { useLingui } from '@lingui/react/macro';
 
 type FieldWidgetFieldSelectionRow =
   | { type: 'navigation'; fieldMetadataItem: FieldMetadataItem }
   | { type: 'options'; fieldMetadataItems: FieldMetadataItem[] };
 
 export const FieldWidgetFieldDropdownContent = () => {
+  const { t } = useLingui();
   const [searchQuery, setSearchQuery] = useState('');
 
   const { pageLayoutId, targetRecordIdentifier } =
@@ -137,16 +138,16 @@ export const FieldWidgetFieldDropdownContent = () => {
   const handleSelectField = (selectedField: FieldMetadataItem) => {
     const currentDisplayMode = fieldConfiguration?.fieldDisplayMode;
 
+    const { availableDisplayModes, defaultDisplayMode } =
+      getFieldWidgetDisplayModeConfig({
+        fieldType: selectedField.type,
+        relationType: selectedField.relation?.type,
+      });
     const needsDisplayModeSwitch =
       isDefined(currentDisplayMode) &&
-      !isDisplayModeValidForFieldType(
-        selectedField.type,
-        currentDisplayMode,
-        selectedField.relation?.type,
-      );
-
+      !availableDisplayModes.includes(currentDisplayMode);
     const nextDisplayMode = needsDisplayModeSwitch
-      ? getFieldWidgetDefaultDisplayMode(selectedField.type)
+      ? defaultDisplayMode
       : currentDisplayMode;
 
     const relationTableViewIdChange =

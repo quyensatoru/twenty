@@ -2,11 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { type AgentRunSummary } from 'twenty-shared/ai';
 import { type PendingWakeUpCondition } from 'twenty-shared/pending-wake-up';
-import { isDefined } from 'twenty-shared/utils';
-import { IsNull, Not, Raw } from 'typeorm';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
+import { In, IsNull, Not, Raw } from 'typeorm';
 
-import { formatErrorWithCause } from 'src/engine/metadata-modules/ai/ai-chat/utils/format-error-with-cause.util';
+import { formatErrorWithCause } from 'src/utils/format-error-with-cause.util';
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
+import { type QueueJobScope } from 'src/engine/core-modules/message-queue/drivers/interfaces/job-options.interface';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import { PendingWakeUpEntity } from 'src/engine/core-modules/pending-wake-up/entities/pending-wake-up.entity';
@@ -16,6 +17,7 @@ import { CONTINUE_AGENT_RUN_JOB_NAME } from 'src/engine/metadata-modules/ai/ai-a
 import { DELIVER_AGENT_RUN_OUTCOME_JOB_NAME } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/deliver-agent-run-outcome-job-name.constant';
 import { AGENT_WAIT_TOOL_NAMES } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/constants/agent-wait-tool-names.constant';
 import { buildWaitOutcomeToolOutput } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/wait-tools/build-wait-outcome-tool-output.util';
+import { AgentRunJobScopeService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-job-scope.service';
 import { AgentRunCallerHandlerRegistryService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-caller-handler-registry.service';
 import { type AgentConversationWait } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-conversation-wait.type';
 import { type AgentRunCaller } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-caller.type';
@@ -23,13 +25,15 @@ import { type AgentRunCallerOutcome } from 'src/engine/metadata-modules/ai/ai-ag
 import { type AgentRunOutcomeDelivery } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-outcome-delivery.type';
 import { type AgentRunSuspension } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/agent-run-suspension.type';
 import { type ContinueAgentRunJobData } from 'src/engine/metadata-modules/ai/ai-agent-execution/types/continue-agent-run-job-data.type';
-import { AgentChatThreadLifecycleService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread-lifecycle.service';
+import { buildAgentRunContinuationDeduplication } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-agent-run-continuation-deduplication.util';
+import { InboxThreadLifecycleService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread-lifecycle.service';
 import { AgentTurnStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-turn-status.enum';
 import { AgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/agent-history-repository';
 import { InjectAgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/inject-agent-history-repository.decorator';
 import { AgentTurnRecorderService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-turn-recorder.service';
-import { type AgentChatThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-chat-thread.workspace-entity';
-import { type AgentMessagePartWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-message-part.workspace-entity';
+import { type InboxThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/inbox-thread.workspace-entity';
+import { type InboxMessagePartWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/inbox-message-part.workspace-entity';
+import { buildToolCallStatusCondition } from 'src/engine/metadata-modules/ai/ai-history/utils/build-tool-call-status-condition.util';
 import {
   AiException,
   AiExceptionCode,
@@ -62,14 +66,15 @@ export class AgentRunSuspensionService {
   constructor(
     @InjectWorkspaceScopedRepository(PendingWakeUpEntity)
     private readonly wakeUpRepository: WorkspaceScopedRepository<PendingWakeUpEntity>,
-    @InjectAgentHistoryRepository('agentChatThread')
-    private readonly threadRepository: AgentHistoryRepository<AgentChatThreadWorkspaceEntity>,
-    @InjectAgentHistoryRepository('agentMessagePart')
-    private readonly messagePartRepository: AgentHistoryRepository<AgentMessagePartWorkspaceEntity>,
-    private readonly threadLifecycleService: AgentChatThreadLifecycleService,
+    @InjectAgentHistoryRepository('inboxThread')
+    private readonly threadRepository: AgentHistoryRepository<InboxThreadWorkspaceEntity>,
+    @InjectAgentHistoryRepository('inboxMessagePart')
+    private readonly messagePartRepository: AgentHistoryRepository<InboxMessagePartWorkspaceEntity>,
+    private readonly threadLifecycleService: InboxThreadLifecycleService,
     private readonly turnRecorderService: AgentTurnRecorderService,
     private readonly pendingWakeUpService: PendingWakeUpService,
     private readonly callerHandlerRegistry: AgentRunCallerHandlerRegistryService,
+    private readonly agentRunJobScopeService: AgentRunJobScopeService,
     @InjectMessageQueue(MessageQueue.aiQueue)
     private readonly messageQueueService: MessageQueueService,
   ) {}
@@ -97,6 +102,26 @@ export class AgentRunSuspensionService {
     });
   }
 
+  async findRunWaitingOnRun({
+    workspaceId,
+    threadId,
+    runId,
+  }: {
+    workspaceId: string;
+    threadId: string;
+    runId: string;
+  }): Promise<PendingWakeUpEntity | null> {
+    return this.wakeUpRepository.findOne(workspaceId, {
+      where: {
+        ownerType: 'AGENT_RUN',
+        ownerId: threadId,
+        condition: Raw((alias) => `${alias} @> :condition::jsonb`, {
+          condition: JSON.stringify({ type: 'RUN', runId }),
+        }),
+      },
+    });
+  }
+
   // a run waiting in the conversation would read another run's prompt on continuing, and a call
   // a caller such as a workflow step posted there waits on its own answer
   async findConversationWait({
@@ -104,10 +129,7 @@ export class AgentRunSuspensionService {
     thread: { id: threadId, pendingQuestionMessageId },
   }: {
     workspaceId: string;
-    thread: Pick<
-      AgentChatThreadWorkspaceEntity,
-      'id' | 'pendingQuestionMessageId'
-    >;
+    thread: Pick<InboxThreadWorkspaceEntity, 'id' | 'pendingQuestionMessageId'>;
   }): Promise<AgentConversationWait> {
     const wakeUps = await this.findConversationWakeUps({
       workspaceId,
@@ -146,8 +168,35 @@ export class AgentRunSuspensionService {
     await this.messageQueueService.add<ContinueAgentRunJobData>(
       CONTINUE_AGENT_RUN_JOB_NAME,
       jobData,
-      { deduplication: { id: `continue-agent-run-${jobData.wakeUpId}` } },
+      {
+        deduplication: buildAgentRunContinuationDeduplication({
+          wakeUpId: jobData.wakeUpId,
+          outcomeType: jobData.outcome.type,
+        }),
+        ...(await this.resolveContinuationJobScope(jobData)),
+      },
     );
+  }
+
+  private async resolveContinuationJobScope({
+    workspaceId,
+    wakeUpId,
+  }: ContinueAgentRunJobData): Promise<QueueJobScope> {
+    const wakeUp = await this.pendingWakeUpService.find({
+      workspaceId,
+      wakeUpId,
+    });
+
+    if (!isDefined(wakeUp)) {
+      return { workspaceId, isWorkspaceJob: true };
+    }
+
+    const suspension = wakeUp.payload as AgentRunSuspension;
+
+    return this.agentRunJobScopeService.resolve({
+      workspaceId,
+      spec: suspension.runSpec,
+    });
   }
 
   // A run that ended, or could not go on, leaves nothing to wait on, and its caller gets the outcome
@@ -184,6 +233,30 @@ export class AgentRunSuspensionService {
     });
   }
 
+  // a record of the run, not its outcome, so a failure to show it must not fail the run
+  async showSuspension({
+    workspaceId,
+    caller,
+    threadId,
+    summary,
+  }: {
+    workspaceId: string;
+    caller: AgentRunCaller;
+    threadId: string;
+    summary: AgentRunSummary;
+  }): Promise<void> {
+    try {
+      await this.callerHandlerRegistry
+        .getHandlerOrThrow(caller.type)
+        .onSuspended?.({ workspaceId, caller, threadId, summary });
+    } catch (error) {
+      this.logger.error(
+        `Failed to show the caller of thread ${threadId} where its run waits`,
+        error instanceof Error ? error.stack : error,
+      );
+    }
+  }
+
   // a workflow step is marked pending only after its executor returns, so an outcome that comes sooner is delivered later
   async deliverOutcome(delivery: AgentRunOutcomeDelivery): Promise<void> {
     const { workspaceId, caller, attempt = 0 } = delivery;
@@ -211,16 +284,24 @@ export class AgentRunSuspensionService {
         return;
       }
     } catch (error) {
+      const threadLabel = isDefined(delivery.threadId)
+        ? ` in thread ${delivery.threadId}`
+        : '';
+
       // the run already ended, so a failed delivery is tried again rather than lost with the job
       this.logger.warn(
-        `Could not deliver the outcome of the run in thread ${delivery.threadId} of workspace ${workspaceId}: ${formatErrorWithCause(error)}`,
+        `Could not deliver the outcome of the run${threadLabel} of workspace ${workspaceId}: ${formatErrorWithCause(error)}`,
       );
     }
 
     await this.messageQueueService.add<AgentRunOutcomeDelivery>(
       DELIVER_AGENT_RUN_OUTCOME_JOB_NAME,
       { ...delivery, attempt: attempt + 1 },
-      { delay: computePendingWakeUpRetryDelayMs(attempt) },
+      {
+        delay: computePendingWakeUpRetryDelayMs(attempt),
+        workspaceId,
+        isWorkspaceJob: true,
+      },
     );
   }
 
@@ -305,26 +386,39 @@ export class AgentRunSuspensionService {
     threadId: string;
     outcome: Parameters<typeof buildWaitOutcomeToolOutput>[0];
   }): Promise<void> {
-    const waitMessages = await this.messagePartRepository.query(
+    const pendingWaitParts = await this.messagePartRepository.find(
       workspaceId,
-      ({ manager, table }) =>
-        manager.query<{ messageId: string }[]>(
-          `WITH closed_wait AS (
-             UPDATE ${table('agentMessagePart')} part SET "toolOutput" = $2::jsonb, "updatedAt" = now()
-             FROM ${table('agentMessage')} message
-             WHERE message.id = part."messageId" AND message."threadId" = $1
-               AND part."toolName" = ANY($3) AND part."toolOutput"->'result'->>'status' = 'pending'
-             RETURNING part."messageId"
-           ) SELECT DISTINCT "messageId" FROM closed_wait`,
-          [
-            threadId,
-            JSON.stringify(buildWaitOutcomeToolOutput(outcome)),
-            AGENT_WAIT_TOOL_NAMES,
-          ],
-        ),
+      {
+        where: {
+          message: { threadId },
+          toolName: In(AGENT_WAIT_TOOL_NAMES),
+          toolOutput: buildToolCallStatusCondition('pending'),
+        },
+        select: ['id', 'messageId'],
+      },
     );
 
-    for (const { messageId } of waitMessages) {
+    if (!isNonEmptyArray(pendingWaitParts)) {
+      return;
+    }
+
+    const { generatedMaps: closedWaitParts } =
+      await this.messagePartRepository.update(
+        workspaceId,
+        {
+          id: In(pendingWaitParts.map(({ id }) => id)),
+          toolOutput: buildToolCallStatusCondition('pending'),
+        },
+        { toolOutput: buildWaitOutcomeToolOutput(outcome) },
+      );
+    const closedWaitPartIds = new Set(closedWaitParts.map(({ id }) => id));
+    const closedWaitMessageIds = new Set(
+      pendingWaitParts
+        .filter(({ id }) => closedWaitPartIds.has(id))
+        .map(({ messageId }) => messageId),
+    );
+
+    for (const messageId of closedWaitMessageIds) {
       // the turn only shows what happened, so failing to end it must not fail the run or its release
       await this.turnRecorderService
         .endWaitingTurn({

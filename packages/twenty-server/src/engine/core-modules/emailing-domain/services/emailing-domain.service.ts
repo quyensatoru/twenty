@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { msg } from '@lingui/core/macro';
 
 import { MessageCampaignStatus } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import { isDefined, isWorkDomain } from 'twenty-shared/utils';
 
 import { In, Repository } from 'typeorm';
 
@@ -58,6 +58,13 @@ export class EmailingDomainService {
     domain: string,
     workspaceId: string,
   ): Promise<EmailingDomainEntity> {
+    if (!isWorkDomain(domain)) {
+      throw new EmailingDomainException(
+        `Emailing domain ${domain} belongs to a public email provider`,
+        EmailingDomainExceptionCode.EMAILING_DOMAIN_MUST_BE_A_COMPANY_DOMAIN,
+      );
+    }
+
     const existingEmailingDomain =
       await this.globalEmailingDomainRepository.findOne({
         where: { domain },
@@ -77,6 +84,11 @@ export class EmailingDomainService {
 
     const emailingDomainDriver =
       this.emailingDomainDriverFactory.getCurrentDriver();
+
+    await emailingDomainDriver.assertDomainIsAvailableOrThrow({
+      domain,
+      workspaceId,
+    });
 
     await emailingDomainDriver.provisionWorkspace(workspaceId);
 
@@ -170,9 +182,7 @@ export class EmailingDomainService {
     const isCampaignSending =
       await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
         const hasSendingCampaign = await this.workspaceOrmManager
-          .getRepository(MessageCampaignWorkspaceEntity, {
-            shouldBypassPermissionChecks: true,
-          })
+          .getRepositoryWithoutPermissionChecks(MessageCampaignWorkspaceEntity)
           .exists({ where: { status: MessageCampaignStatus.SENDING } });
 
         if (hasSendingCampaign) {
@@ -180,9 +190,7 @@ export class EmailingDomainService {
         }
 
         return this.workspaceOrmManager
-          .getRepository(CampaignDeliveryWorkspaceEntity, {
-            shouldBypassPermissionChecks: true,
-          })
+          .getRepositoryWithoutPermissionChecks(CampaignDeliveryWorkspaceEntity)
           .exists({
             where: {
               state: In([
@@ -259,10 +267,17 @@ export class EmailingDomainService {
     const emailingDomainDriver =
       this.emailingDomainDriverFactory.getCurrentDriver();
 
-    const verificationResult = await emailingDomainDriver.verifyDomain({
+    const resourceInput = {
       domain: emailingDomain.domain,
       workspaceId: emailingDomain.workspaceId,
-    });
+    };
+
+    if (emailingDomain.status === EmailingDomainStatus.FAILED) {
+      await emailingDomainDriver.retryVerification(resourceInput);
+    }
+
+    const verificationResult =
+      await emailingDomainDriver.verifyDomain(resourceInput);
 
     const hasJustBecomeVerified =
       emailingDomain.status !== EmailingDomainStatus.VERIFIED &&

@@ -1,5 +1,8 @@
 import { getTimelineThreadLabel } from '@/activities/emails/utils/getTimelineThreadLabel';
-import { MessageChannelVisibility } from '~/generated/graphql';
+import {
+  MessageChannelType,
+  MessageChannelVisibility,
+} from '~/generated/graphql';
 
 describe('getTimelineThreadLabel', () => {
   it('should return the subject when it is shared', () => {
@@ -27,5 +30,32 @@ describe('getTimelineThreadLabel', () => {
         visibility: MessageChannelVisibility.SHARE_EVERYTHING,
       }),
     ).toBe('Email thread');
+  });
+
+  const chatChannel = {
+    type: MessageChannelType.APP,
+    provider: 'app',
+    applicationId: null,
+    conversationStyle: 'chat',
+  };
+
+  it('should use the conversation name for app chats', () => {
+    expect(
+      getTimelineThreadLabel({
+        subject: 'Family group',
+        visibility: MessageChannelVisibility.SHARE_EVERYTHING,
+        channel: chatChannel,
+      }),
+    ).toBe('Family group');
+  });
+
+  it('should use a conversation label for app chats without a visible name', () => {
+    expect(
+      getTimelineThreadLabel({
+        subject: 'Family group',
+        visibility: MessageChannelVisibility.METADATA,
+        channel: chatChannel,
+      }),
+    ).toBe('Conversation');
   });
 });

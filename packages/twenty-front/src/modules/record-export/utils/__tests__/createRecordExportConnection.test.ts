@@ -1,8 +1,9 @@
 import { createRecordExportConnection } from '@/record-export/utils/createRecordExportConnection';
 import { createClient, type ExecutionResult, type Sink } from 'graphql-sse';
-import { type ExportRecordsSubscription } from '~/generated-metadata/graphql';
+import { SESSION_COOKIE_OPT_IN_HEADER_NAME } from 'twenty-shared/constants';
+import { type ExportQueryResultsSubscription } from '~/generated-metadata/graphql';
 
-let mockSink: Sink<ExecutionResult<ExportRecordsSubscription>>;
+let mockSink: Sink<ExecutionResult<ExportQueryResultsSubscription>>;
 const mockDispose = jest.fn();
 let mockServerBaseUrl = 'https://workspace.example.test';
 
@@ -21,11 +22,13 @@ jest.mock('graphql-sse', () => ({
   })),
 }));
 
-const input = { objectMetadataId: 'person', fieldMetadataIds: ['name'] };
-const update = (values: Partial<ExportRecordsSubscription['exportRecords']>) =>
+const input = { query: '{ people { edges { node { name { firstName } } } } }' };
+const update = (
+  values: Partial<ExportQueryResultsSubscription['exportQueryResults']>,
+) =>
   mockSink.next({
     data: {
-      exportRecords: {
+      exportQueryResults: {
         __typename: 'RecordExport',
         id: 'export',
         filename: 'person.csv',
@@ -60,7 +63,7 @@ describe('createRecordExportConnection', () => {
     });
     await expect(finished).resolves.toBeUndefined();
     expect(click).toHaveBeenCalledTimes(1);
-    expect(click.mock.instances[0]).toHaveAttribute('download', 'person.csv');
+    expect(click.mock.instances[0]).not.toHaveAttribute('download');
     expect(click.mock.instances[0]).toHaveAttribute(
       'href',
       'https://workspace.example.test/file/record-export/export?token=token',
@@ -98,6 +101,7 @@ describe('createRecordExportConnection', () => {
         expect.objectContaining({
           url: `${expectedBaseUrl}/metadata`,
           credentials: 'include',
+          headers: { [SESSION_COOKIE_OPT_IN_HEADER_NAME]: '1' },
         }),
       );
       update({
@@ -110,7 +114,7 @@ describe('createRecordExportConnection', () => {
         'href',
         `${expectedBaseUrl}/file/record-export/export?token=signed%2Btoken`,
       );
-      expect(click.mock.instances[0]).toHaveAttribute('download', 'person.csv');
+      expect(click.mock.instances[0]).not.toHaveAttribute('download');
     },
   );
 
@@ -135,7 +139,7 @@ describe('createRecordExportConnection', () => {
       'href',
       `https://workspace.example.test/twenty${downloadPath}?token=signed%2Btoken%2Fvalue%3D&expires=123`,
     );
-    expect(click.mock.instances[0]).toHaveAttribute('download', 'person.csv');
+    expect(click.mock.instances[0]).not.toHaveAttribute('download');
   });
 
   it('surfaces the server failure and closes the connection', async () => {

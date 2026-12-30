@@ -1,5 +1,4 @@
 import { computeWorkflowManifestOutputSchema } from 'src/engine/core-modules/application/application-manifest/utils/compute-workflow-manifest-output-schema.util';
-import { computeWorkflowManifestOrderBy } from 'src/engine/core-modules/application/application-manifest/utils/compute-workflow-manifest-order-by.util';
 import { buildWorkflowManifestReferenceResolvers } from 'src/engine/core-modules/application/application-manifest/utils/build-workflow-manifest-reference-resolvers.util';
 import { msg } from '@lingui/core/macro';
 import { type WorkflowStepManifest } from 'twenty-shared/application';
@@ -15,11 +14,9 @@ import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/work
 
 export const fromWorkflowStepManifestToActionOrThrow = ({
   step,
-  index,
   references,
 }: {
   step: WorkflowStepManifest;
-  index: number;
   references: WorkflowManifestReferences;
 }): WorkflowAction => {
   const {
@@ -46,14 +43,33 @@ export const fromWorkflowStepManifestToActionOrThrow = ({
       break;
     case 'AI_AGENT': {
       const { agentUniversalIdentifier, ...rest } = step.input;
-      input = {
-        ...rest,
-        agentId: resolve(
-          references.agentIdByUniversalIdentifier,
-          agentUniversalIdentifier,
-          'application agent',
-        ),
-      };
+
+      // the scope names objects and fields by universal identifier, so it is checked rather than rewritten
+      for (const {
+        objectUniversalIdentifier,
+        unreadableFields = [],
+        uneditableFields = [],
+      } of rest.scope?.recordsPermissions?.objects ?? []) {
+        objectName(objectUniversalIdentifier);
+
+        for (const fieldUniversalIdentifier of [
+          ...unreadableFields,
+          ...uneditableFields,
+        ]) {
+          field(fieldUniversalIdentifier, objectUniversalIdentifier);
+        }
+      }
+
+      input = isDefined(agentUniversalIdentifier)
+        ? {
+            ...rest,
+            agentId: resolve(
+              references.agentIdByUniversalIdentifier,
+              agentUniversalIdentifier,
+              'application agent',
+            ),
+          }
+        : rest;
       break;
     }
     case 'CREATE_RECORD':
@@ -90,18 +106,6 @@ export const fromWorkflowStepManifestToActionOrThrow = ({
                 ...orderBy,
                 ...(isDefined(orderBy.recordSorts)
                   ? {
-                      gqlOperationOrderBy: orderBy.recordSorts.flatMap(
-                        (reference) =>
-                          computeWorkflowManifestOrderBy({
-                            field: field(
-                              reference.fieldMetadataUniversalIdentifier,
-                              objectUniversalIdentifier,
-                            ),
-                            direction: reference.direction,
-                            subFieldName: reference.subFieldName,
-                            references,
-                          }),
-                      ),
                       recordSorts: orderBy.recordSorts.map((reference) =>
                         fieldReference(reference, objectUniversalIdentifier),
                       ),
@@ -223,7 +227,7 @@ export const fromWorkflowStepManifestToActionOrThrow = ({
     type: step.type,
     valid: true,
     nextStepIds: step.nextStepIds,
-    position: step.position ?? { x: 0, y: (index + 1) * 180 },
+    ...(isDefined(step.position) ? { position: step.position } : {}),
     settings: {
       input: structuredClone(input),
       outputSchema: structuredClone(

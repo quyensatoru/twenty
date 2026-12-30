@@ -32,9 +32,9 @@ const meta: Meta<PageDecoratorArgs> = {
   component: SettingsBuiltInAccountApp,
   decorators: [PageDecorator],
   args: {
-    routePath: '/settings/accounts/apps/:builtInAccountAppId',
-    routeParams: { ':builtInAccountAppId': 'google' },
-    additionalRoutes: ['/settings/accounts'],
+    routePath: '/settings/app-preferences/:applicationId',
+    routeParams: { ':applicationId': 'google' },
+    additionalRoutes: ['/settings/app-preferences'],
   },
   beforeEach: seedAccountGroupsStory,
   parameters: {
@@ -47,14 +47,19 @@ export default meta;
 
 export type Story = StoryObj<typeof SettingsBuiltInAccountApp>;
 
-export const GoogleGeneralShowsAccountsAndBlocklist: Story = {
+export const GoogleOverviewShowsAccountsAndBlocklist: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await userEvent.click(
-      await canvas.findByTestId('tab-general', undefined, { timeout: 3000 }),
+      await canvas.findByRole('link', { name: 'Overview' }, { timeout: 3000 }),
     );
 
+    expect(
+      await canvas.findByText(
+        'Sync emails and calendar events from your Google accounts.',
+      ),
+    ).toBeVisible();
     expect(await canvas.findByText('Blocklist')).toBeVisible();
     expect(await canvas.findByText('tim@apple.dev')).toBeVisible();
     expect(canvas.getByText('tim.cook@gmail.com')).toBeVisible();
@@ -141,13 +146,13 @@ export const GoogleCalendarTabShowsCalendarSettings: Story = {
 
 export const OutlookHasEmailsAndCalendarTabs: Story = {
   args: {
-    routeParams: { ':builtInAccountAppId': 'outlook' },
+    routeParams: { ':applicationId': 'outlook' },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await userEvent.click(
-      await canvas.findByTestId('tab-general', undefined, { timeout: 3000 }),
+      await canvas.findByRole('link', { name: 'Overview' }, { timeout: 3000 }),
     );
 
     expect(
@@ -167,7 +172,7 @@ export const OutlookHasEmailsAndCalendarTabs: Story = {
 
 export const OutlookWithoutCalendarServiceHasNoCalendarTab: Story = {
   args: {
-    routeParams: { ':builtInAccountAppId': 'outlook' },
+    routeParams: { ':applicationId': 'outlook' },
   },
   parameters: {
     msw: {
@@ -198,7 +203,7 @@ export const OutlookWithoutCalendarServiceHasNoCalendarTab: Story = {
 
 export const CalendarPendingSetupHidesCalendarTab: Story = {
   args: {
-    routeParams: { ':builtInAccountAppId': 'outlook' },
+    routeParams: { ':applicationId': 'outlook' },
   },
   parameters: {
     msw: {
@@ -229,24 +234,28 @@ export const CalendarPendingSetupHidesCalendarTab: Story = {
   },
 };
 
-export const DisabledAppGoesBackToAccounts: Story = {
+export const DisabledAppGoesBackToAppPreferences: Story = {
   args: {
-    routeParams: { ':builtInAccountAppId': 'imap' },
+    routeParams: { ':applicationId': 'imap' },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     expect(
-      await canvas.findByText('Navigated to /settings/accounts', undefined, {
-        timeout: 3000,
-      }),
+      await canvas.findByText(
+        'Navigated to /settings/app-preferences',
+        undefined,
+        {
+          timeout: 3000,
+        },
+      ),
     ).toBeVisible();
   },
 };
 
 export const OutlookWithoutAccountOffersOutlookOnly: Story = {
   args: {
-    routeParams: { ':builtInAccountAppId': 'outlook' },
+    routeParams: { ':applicationId': 'outlook' },
   },
   parameters: {
     msw: {
@@ -268,13 +277,11 @@ export const OutlookWithoutAccountOffersOutlookOnly: Story = {
     const canvas = within(canvasElement);
 
     expect(
-      await canvas.findByText('Connect with Outlook', undefined, {
+      await canvas.findByText('Connect with Microsoft', undefined, {
         timeout: 3000,
       }),
     ).toBeVisible();
-    expect(
-      canvas.queryByText('Connect with Gmail and Calendar'),
-    ).not.toBeInTheDocument();
+    expect(canvas.queryByText('Connect with Google')).not.toBeInTheDocument();
     expect(canvas.queryByTestId('tab-general')).not.toBeInTheDocument();
     expect(canvas.getByText('Blocklist')).toBeVisible();
   },
@@ -293,7 +300,7 @@ export const AddAccountStartsTheProviderSignIn: Story = {
     const canvas = within(canvasElement);
 
     await userEvent.click(
-      await canvas.findByTestId('tab-general', undefined, { timeout: 3000 }),
+      await canvas.findByRole('link', { name: 'Overview' }, { timeout: 3000 }),
     );
 
     const redirectUrl = await clickAndCaptureOAuthRedirect(
@@ -332,7 +339,7 @@ export const ReconnectReturnsToTheAppPage: Story = {
     const body = within(canvasElement.ownerDocument.body);
 
     await userEvent.click(
-      await canvas.findByTestId('tab-general', undefined, { timeout: 3000 }),
+      await canvas.findByRole('link', { name: 'Overview' }, { timeout: 3000 }),
     );
     await canvas.findByText('tim@apple.dev');
     await userEvent.click(
@@ -347,7 +354,7 @@ export const ReconnectReturnsToTheAppPage: Story = {
     );
 
     expect(redirectUrl.searchParams.get('redirectLocation')).toBe(
-      '/settings/accounts/apps/google#general',
+      '/settings/app-preferences/google#general',
     );
   },
 };
@@ -375,7 +382,7 @@ export const ImportingAccountShowsLiveProgress: Story = {
     const canvas = within(canvasElement);
 
     await userEvent.click(
-      await canvas.findByTestId('tab-general', undefined, { timeout: 3000 }),
+      await canvas.findByRole('link', { name: 'Overview' }, { timeout: 3000 }),
     );
 
     expect(await canvas.findByText('Importing 42%')).toBeVisible();

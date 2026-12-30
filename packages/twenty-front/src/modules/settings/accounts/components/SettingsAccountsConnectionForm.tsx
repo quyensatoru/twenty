@@ -7,7 +7,8 @@ import { Select } from '@/ui/input/components/Select';
 import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
 
 import { SettingsAccountsPasswordController } from '@/settings/accounts/components/SettingsAccountsPasswordController';
-import { type ConnectionFormData } from '@/settings/accounts/hooks/useImapSmtpCaldavConnectionForm';
+import { type ConnectionFormData } from '@/settings/accounts/types/ConnectionFormData';
+import { type ConnectionFormValues } from '@/settings/accounts/types/ConnectionFormValues';
 import { type AccountType } from 'twenty-shared/constants';
 import { Section } from 'twenty-ui/components/layout';
 import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
@@ -56,7 +57,7 @@ const StyledFieldGroup = styled.div`
 `;
 
 type SettingsAccountsConnectionFormProps = {
-  control: Control<ConnectionFormData>;
+  control: Control<ConnectionFormValues, unknown, ConnectionFormData>;
   isEditing: boolean;
   existingProtocols?: AccountType[];
 };
@@ -189,7 +190,7 @@ export const SettingsAccountsConnectionForm = ({
                     label={t`IMAP Port`}
                     type="number"
                     placeholder="993"
-                    value={field?.value ? field.value : 993}
+                    value={field.value || ''}
                     onChange={(value) =>
                       field.onChange(handlePortChange(value))
                     }
@@ -286,7 +287,7 @@ export const SettingsAccountsConnectionForm = ({
                     label={t`SMTP Port`}
                     type="number"
                     placeholder="587"
-                    value={field?.value ? field.value : 587}
+                    value={field.value || ''}
                     onChange={(value) =>
                       field.onChange(handlePortChange(value))
                     }

@@ -1,13 +1,14 @@
-import { CoreApiClient } from 'twenty-client-sdk/core';
 import {
   defineLogicFunction,
   type DatabaseEventPayload,
   type ObjectRecordBaseEvent,
+  STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
 import { SUMMARIZE_CALL_RECORDING_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import { generateCallRecordingSummary } from 'src/logic-functions/flows/generate-call-recording-summary.util';
 import { buildRetryableStepFailure } from 'src/logic-functions/utils/build-step-failure.util';
+import { createCoreApiClientRunningAsApplication } from 'src/logic-functions/utils/create-core-api-client-running-as-application.util';
 
 const CALL_RECORDING_OBJECT_NAME = 'callRecording';
 const TRANSCRIPT_FIELD_NAME = 'transcript';
@@ -35,7 +36,7 @@ export const summarizeCallRecordingHandler = async (
     return { skipped: true, reason: 'transcript unchanged' };
   }
 
-  const client = new CoreApiClient();
+  const client = createCoreApiClientRunningAsApplication();
 
   try {
     const result = await generateCallRecordingSummary(client, {
@@ -49,6 +50,8 @@ export const summarizeCallRecordingHandler = async (
   }
 };
 
+const CALL_RECORDING = STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.callRecording;
+
 export default defineLogicFunction({
   universalIdentifier:
     SUMMARIZE_CALL_RECORDING_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
@@ -57,7 +60,9 @@ export default defineLogicFunction({
     'Generates an AI recap of a recording transcript and stores it on the Call Recording summary field when the transcript is filled.',
   timeoutSeconds: 60 * 4,
   handler: summarizeCallRecordingHandler,
-  databaseEventTriggerSettings: {
-    eventName: `${CALL_RECORDING_OBJECT_NAME}.updated`,
+  eventTriggerSettings: {
+    on: 'recordEvent',
+    objectUniversalIdentifier: CALL_RECORDING.universalIdentifier,
+    action: 'updated',
   },
 });

@@ -1,9 +1,15 @@
 import { type DefineEntity } from '@/sdk/define/common/types/define-entity.type';
 import { createValidationResult } from '@/sdk/define/common/utils/create-validation-result';
-import { type NavigationMenuItemManifest } from 'twenty-shared/application';
+import { type WithTextConditionalAvailability } from '@/sdk/define/conditional-availability/with-text-conditional-availability.type';
+import { convertRuleExpressionsToText } from '@/sdk/define/conditional-availability/convert-rule-expressions-to-text';
+import { validateConditionalAvailability } from '@/sdk/define/conditional-availability/validate-conditional-availability';
+import {
+  type NavigationMenuItemManifest,
+  normalizeNavigationMenuItemManifest,
+} from 'twenty-shared/application';
 
 export const defineNavigationMenuItem: DefineEntity<
-  NavigationMenuItemManifest
+  WithTextConditionalAvailability<NavigationMenuItemManifest>
 > = (config) => {
   const errors: string[] = [];
 
@@ -15,5 +21,18 @@ export const defineNavigationMenuItem: DefineEntity<
     errors.push('NavigationMenuItem must have a position');
   }
 
-  return createValidationResult({ config, errors });
+  errors.push(
+    ...validateConditionalAvailability({
+      metadataName: 'navigationMenuItem',
+      title: config.name ?? config.universalIdentifier,
+      conditionalAvailability: config.conditionalAvailability,
+    }),
+  );
+
+  return createValidationResult({
+    config: convertRuleExpressionsToText(
+      normalizeNavigationMenuItemManifest(config),
+    ),
+    errors,
+  });
 };

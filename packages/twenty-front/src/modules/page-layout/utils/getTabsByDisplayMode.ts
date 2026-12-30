@@ -7,6 +7,7 @@ type GetTabsByDisplayModeParams = {
   pageLayoutType: PageLayoutType;
   isMobile: boolean;
   isInSidePanel: boolean;
+  isInNarrowPane: boolean;
   isFirstTabPinned: boolean;
 };
 
@@ -15,11 +16,13 @@ export const getTabsByDisplayMode = ({
   pageLayoutType,
   isMobile,
   isInSidePanel,
+  isInNarrowPane,
   isFirstTabPinned,
 }: GetTabsByDisplayModeParams) => {
   if (
     isMobile ||
     isInSidePanel ||
+    isInNarrowPane ||
     !isFirstTabPinned ||
     pageLayoutType !== PageLayoutType.RECORD_PAGE ||
     tabs.length === 1

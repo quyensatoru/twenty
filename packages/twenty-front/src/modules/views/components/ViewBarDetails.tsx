@@ -7,21 +7,25 @@ import { useHandleToggleTrashColumnFilter } from '@/object-record/record-index/h
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { AdvancedFilterDropdownButton } from '@/views/advanced-filter-chip/components/AdvancedFilterDropdownButton';
 import { ViewBarDetailsAddFilterButton } from '@/views/components/ViewBarDetailsAddFilterButton';
+import { getViewBarAddFilterDropdownId } from '@/views/utils/getViewBarAddFilterDropdownId';
 import { EditableSortChip } from '@/views/editable-chip/components/EditableSortChip';
 
 import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
 import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
 import { SoftDeleteFilterChip } from '@/views/components/SoftDeleteFilterChip';
+import { ViewPresetFilterChip } from '@/views/components/ViewPresetFilterChip';
 import { useApplyCurrentViewFiltersToCurrentRecordFilters } from '@/views/hooks/useApplyCurrentViewFiltersToCurrentRecordFilters';
 import { useApplyCurrentViewSortsToCurrentRecordSorts } from '@/views/hooks/useApplyCurrentViewSortsToCurrentRecordSorts';
 import { useAreViewFiltersDifferentFromRecordFilters } from '@/views/hooks/useAreViewFiltersDifferentFromRecordFilters';
 import { useAreViewSortsDifferentFromRecordSorts } from '@/views/hooks/useAreViewSortsDifferentFromRecordSorts';
+import { useGetCurrentViewOnly } from '@/views/hooks/useGetCurrentViewOnly';
 
 import { currentRecordFilterGroupsComponentState } from '@/object-record/record-filter-group/states/currentRecordFilterGroupsComponentState';
 import { useCheckIsSoftDeleteFilter } from '@/object-record/record-filter/hooks/useCheckIsSoftDeleteFilter';
 import { anyFieldFilterValueComponentState } from '@/object-record/record-filter/states/anyFieldFilterValueComponentState';
 import { isDropdownOpenComponentState } from '@/ui/layout/dropdown/states/isDropdownOpenComponentState';
 import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
+import { HIDDEN_SCROLLBAR_CSS } from '@/ui/utilities/scroll/styles/HiddenScrollbarCSS';
 import { AnyFieldSearchDropdownButton } from '@/views/components/AnyFieldSearchDropdownButton';
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
 import { getAnyFieldSearchDropdownId } from '@/views/utils/getAnyFieldSearchDropdownId';
@@ -33,11 +37,11 @@ import { useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups } from '@/vi
 import { useAreViewFilterGroupsDifferentFromRecordFilterGroups } from '@/views/hooks/useAreViewFilterGroupsDifferentFromRecordFilterGroups';
 import { useIsViewAnyFieldFilterDifferentFromCurrentAnyFieldFilter } from '@/views/hooks/useIsViewAnyFieldFilterDifferentFromCurrentAnyFieldFilter';
 import { isViewBarExpandedComponentState } from '@/views/states/isViewBarExpandedComponentState';
-import { t } from '@lingui/core/macro';
 import { isNonEmptyArray, isNonEmptyString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 import { LightButton } from 'twenty-ui/components/input';
 import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 export type ViewBarDetailsProps = {
   hasFilterButton?: boolean;
@@ -49,10 +53,11 @@ export type ViewBarDetailsProps = {
 const StyledBar = styled.div`
   align-items: center;
   border-top: 1px solid ${themeCssVariables.border.color.light};
+  box-sizing: border-box;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
-  min-height: 32px;
+  min-height: ${themeCssVariables.spacing[10]};
   padding-bottom: ${themeCssVariables.spacing[1]};
   padding-top: ${themeCssVariables.spacing[1]};
   z-index: 4;
@@ -80,6 +85,10 @@ const StyledFilterContainer = styled.div`
   overflow-x: hidden;
 `;
 
+const StyledChipScrollWrapper = styled(ScrollWrapper)`
+  ${HIDDEN_SCROLLBAR_CSS}
+`;
+
 const StyledSeparatorContainer = styled.div`
   align-items: flex-start;
   align-self: stretch;
@@ -97,6 +106,7 @@ const StyledSeparator = styled.div`
 `;
 
 const StyledAddFilterContainer = styled.div`
+  flex-shrink: 0;
   z-index: 5;
 `;
 
@@ -106,6 +116,7 @@ export const ViewBarDetails = ({
   viewBarId,
   objectNamePlural,
 }: ViewBarDetailsProps) => {
+  const { t } = useLingui();
   const { recordIndexId } = useRecordIndexContextOrThrow();
 
   const isViewBarExpanded = useAtomComponentStateValue(
@@ -196,6 +207,12 @@ export const ViewBarDetails = ({
     getAnyFieldSearchDropdownId(recordIndexId),
   );
 
+  // oxlint-disable-next-line twenty/matching-state-variable
+  const isAddFilterMenuOpen = useAtomComponentStateValue(
+    isDropdownOpenComponentState,
+    getViewBarAddFilterDropdownId(recordIndexId),
+  );
+
   const canResetView =
     (viewFiltersAreDifferentFromRecordFilters ||
       viewSortsAreDifferentFromRecordSorts ||
@@ -206,8 +223,14 @@ export const ViewBarDetails = ({
   const shouldShowAnyFieldSearchChip =
     isNonEmptyString(anyFieldFilterValue) || isDropdownOpen;
 
+  const { currentView } = useGetCurrentViewOnly();
+
+  const currentViewPresetFilter = currentView?.presetFilter;
+
   const shouldExpandViewBar =
+    isDefined(currentViewPresetFilter) ||
     shouldShowAnyFieldSearchChip ||
+    isAddFilterMenuOpen ||
     viewFiltersAreDifferentFromRecordFilters ||
     viewSortsAreDifferentFromRecordSorts ||
     viewFilterGroupsAreDifferentFromRecordFilterGroups ||
@@ -224,7 +247,7 @@ export const ViewBarDetails = ({
   return (
     <StyledBar>
       <StyledFilterContainer>
-        <ScrollWrapper
+        <StyledChipScrollWrapper
           componentInstanceId={viewBarId}
           defaultEnableYScroll={false}
         >
@@ -247,12 +270,16 @@ export const ViewBarDetails = ({
                 recordSort={recordSort}
               />
             ))}
-            {isNonEmptyArray(recordFilters) &&
+            {(isDefined(currentViewPresetFilter) ||
+              isNonEmptyArray(recordFilters)) &&
               isNonEmptyArray(currentRecordSorts) && (
                 <StyledSeparatorContainer>
                   <StyledSeparator />
                 </StyledSeparatorContainer>
               )}
+            {isDefined(currentViewPresetFilter) && (
+              <ViewPresetFilterChip presetFilter={currentViewPresetFilter} />
+            )}
             {shouldShowAnyFieldSearchChip && <AnyFieldSearchDropdownButton />}
             {shouldShowAdvancedFilterDropdownButton && (
               <AdvancedFilterDropdownButton />
@@ -271,7 +298,7 @@ export const ViewBarDetails = ({
               </ObjectFilterDropdownComponentInstanceContext.Provider>
             ))}
           </StyledChipContainer>
-        </ScrollWrapper>
+        </StyledChipScrollWrapper>
         {hasFilterButton && (
           <StyledAddFilterContainer>
             <ViewBarDetailsAddFilterButton />

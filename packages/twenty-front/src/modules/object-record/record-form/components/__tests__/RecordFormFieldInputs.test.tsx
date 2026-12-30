@@ -1,9 +1,9 @@
-import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 import { RecordFormFieldInputs } from '@/object-record/record-form/components/RecordFormFieldInputs';
 import { render } from '@testing-library/react';
 import { CurrencyCode } from 'twenty-shared/constants';
-import { FieldMetadataType } from '~/generated-metadata/graphql';
+import { getMockFieldMetadataItemOrThrow } from '~/testing/utils/getMockFieldMetadataItemOrThrow';
+import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
 
 const mockRecordFormFieldInput = jest.fn((_: unknown) => null);
 
@@ -14,18 +14,15 @@ jest.mock(
   }),
 );
 
-const currencyFieldMetadataItem = {
-  id: 'amount-field-id',
-  name: 'amount',
-  label: 'Amount',
-  type: FieldMetadataType.CURRENCY,
-  defaultValue: { amountMicros: null, currencyCode: "'USD'" },
-} as unknown as FieldMetadataItem;
+const objectMetadataItem = getMockObjectMetadataItemOrThrow('opportunity');
 
-const objectMetadataItem = {
-  id: 'opportunity-object-id',
-  nameSingular: 'opportunity',
-} as unknown as EnrichedObjectMetadataItem;
+const currencyFieldMetadataItem: FieldMetadataItem = {
+  ...getMockFieldMetadataItemOrThrow({
+    objectMetadataItem,
+    fieldName: 'amount',
+  }),
+  defaultValue: { amountMicros: null, currencyCode: "'USD'" },
+};
 
 const renderInputs = (
   draftRecord: Record<string, unknown>,
@@ -128,6 +125,46 @@ describe('RecordFormFieldInputs', () => {
     });
 
     expect(onFieldValueChange).not.toHaveBeenCalled();
+  });
+
+  it('pre-fills the address field with its default country', () => {
+    const companyObjectMetadataItem =
+      getMockObjectMetadataItemOrThrow('company');
+
+    render(
+      <RecordFormFieldInputs
+        objectMetadataItem={companyObjectMetadataItem}
+        fieldMetadataItems={[
+          {
+            ...getMockFieldMetadataItemOrThrow({
+              objectMetadataItem: companyObjectMetadataItem,
+              fieldName: 'address',
+            }),
+            defaultValue: {
+              addressStreet1: "''",
+              addressStreet2: null,
+              addressCity: null,
+              addressState: null,
+              addressPostcode: null,
+              addressCountry: "'Portugal'",
+              addressLat: null,
+              addressLng: null,
+            },
+          },
+        ]}
+        draftRecord={{}}
+        onFieldValueChange={jest.fn()}
+        onFieldValueClear={jest.fn()}
+        formInstanceId="record-form"
+      />,
+    );
+
+    expect(getPassedDefaultValue()).toEqual(
+      expect.objectContaining({
+        addressStreet1: '',
+        addressCountry: 'Portugal',
+      }),
+    );
   });
 
   it('does not seed the draft again after the field was cleared', () => {

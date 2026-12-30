@@ -1,44 +1,58 @@
 import { type PermissionSummaryItem } from '@/marketplace/types/PermissionSummaryItem';
+import { type PermissionSummaryRole } from '@/marketplace/types/PermissionSummaryRole';
 import { type RecordAccess } from '@/marketplace/types/RecordAccess';
+import { buildApplicationPermissionSummary } from '@/marketplace/utils/buildApplicationPermissionSummary';
 import { buildObjectRecordsPermissionSummary } from '@/marketplace/utils/buildObjectRecordsPermissionSummary';
 import { buildPermissionFlagSummary } from '@/marketplace/utils/buildPermissionFlagSummary';
 import { getRecordAccessLabel } from '@/marketplace/utils/getRecordAccessLabel';
+import { type SettingsRolePermissionsSettingPermission } from '@/settings/roles/role-permissions/permission-flags/types/SettingsRolePermissionsSettingPermission';
 import { t } from '@lingui/core/macro';
-import { type RoleManifest } from 'twenty-shared/application';
-import { SystemPermissionFlag } from 'twenty-shared/constants';
 import { isDefined } from 'twenty-shared/utils';
-import { IconAddressBook, IconSettings, IconTool } from 'twenty-ui/icon';
+import {
+  IconAddressBook,
+  IconHash,
+  IconSettings,
+  IconTool,
+} from 'twenty-ui/icon';
 
-export type { PermissionSummaryItem } from '@/marketplace/types/PermissionSummaryItem';
-
-export type BuildPermissionSummaryOptions = {
+type BuildPermissionSummaryOptions = {
+  defaultRole: PermissionSummaryRole;
+  permissionFlags: SettingsRolePermissionsSettingPermission[];
   objectLabelsByUniversalIdentifier?: Record<string, string>;
+  applicationNamesByUniversalIdentifier?: Record<string, string>;
   appObjectUniversalIdentifiers?: ReadonlySet<string>;
 };
 
-const getRoleAccess = (defaultRole: RoleManifest): RecordAccess => ({
-  canRead: defaultRole.canReadAllObjectRecords ?? false,
-  canWrite: defaultRole.canUpdateAllObjectRecords ?? false,
+const getRoleAccess = ({
+  recordsPermissions,
+}: PermissionSummaryRole): RecordAccess => ({
+  canRead: recordsPermissions.canReadAllRecords ?? false,
+  canWrite:
+    (recordsPermissions.canUpdateAllRecords ?? false) ||
+    (recordsPermissions.canCreateAllRecords ?? false),
   canDelete:
-    (defaultRole.canSoftDeleteAllObjectRecords ?? false) ||
-    (defaultRole.canDestroyAllObjectRecords ?? false),
+    (recordsPermissions.canSoftDeleteAllRecords ?? false) ||
+    (recordsPermissions.canDestroyAllRecords ?? false),
 });
 
-export const buildPermissionSummaryFromRoleManifest = (
-  defaultRole: RoleManifest,
-  {
-    objectLabelsByUniversalIdentifier = {},
-    appObjectUniversalIdentifiers = new Set(),
-  }: BuildPermissionSummaryOptions = {},
-): PermissionSummaryItem[] => {
+export const buildPermissionSummaryFromRoleManifest = ({
+  defaultRole,
+  permissionFlags,
+  objectLabelsByUniversalIdentifier = {},
+  applicationNamesByUniversalIdentifier = {},
+  appObjectUniversalIdentifiers = new Set(),
+}: BuildPermissionSummaryOptions): PermissionSummaryItem[] => {
   const roleAccess = getRoleAccess(defaultRole);
 
-  const roleWithoutAppObjectPermissions: RoleManifest = {
+  const roleWithoutAppObjectPermissions: PermissionSummaryRole = {
     ...defaultRole,
-    objectPermissions: (defaultRole.objectPermissions ?? []).filter(
-      ({ objectUniversalIdentifier }) =>
-        !appObjectUniversalIdentifiers.has(objectUniversalIdentifier),
-    ),
+    recordsPermissions: {
+      ...defaultRole.recordsPermissions,
+      objects: (defaultRole.recordsPermissions.objects ?? []).filter(
+        ({ objectUniversalIdentifier }) =>
+          !appObjectUniversalIdentifiers.has(objectUniversalIdentifier),
+      ),
+    },
   };
 
   const allRecordsLabel = getRecordAccessLabel({
@@ -46,33 +60,31 @@ export const buildPermissionSummaryFromRoleManifest = (
     target: t`all records`,
   });
 
-  const permissionFlagUniversalIdentifiers =
-    defaultRole.permissionFlagUniversalIdentifiers ?? [];
-
   return [
     ...(isDefined(allRecordsLabel)
       ? [{ Icon: IconAddressBook, label: allRecordsLabel }]
       : []),
     ...buildObjectRecordsPermissionSummary({
       defaultRole: roleWithoutAppObjectPermissions,
-      roleAccess,
       objectLabelsByUniversalIdentifier,
     }),
-    ...buildPermissionFlagSummary(
-      permissionFlagUniversalIdentifiers.filter(
-        (flag) => flag === SystemPermissionFlag.DATA_MODEL,
-      ),
-    ),
     ...(defaultRole.canUpdateAllSettings
       ? [{ Icon: IconSettings, label: t`Update all workspace settings` }]
       : []),
     ...(defaultRole.canAccessAllTools
       ? [{ Icon: IconTool, label: t`Use all tools` }]
       : []),
-    ...buildPermissionFlagSummary(
-      permissionFlagUniversalIdentifiers.filter(
-        (flag) => flag !== SystemPermissionFlag.DATA_MODEL,
-      ),
-    ),
+    ...(defaultRole.canAccessAllInboxChannels
+      ? [{ Icon: IconHash, label: t`Read and reply in all channels` }]
+      : []),
+    ...buildApplicationPermissionSummary({
+      defaultRole,
+      applicationNamesByUniversalIdentifier,
+    }),
+    ...buildPermissionFlagSummary({
+      requestedUniversalIdentifiers:
+        defaultRole.permissionFlagUniversalIdentifiers ?? [],
+      permissionFlags,
+    }),
   ];
 };

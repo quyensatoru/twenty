@@ -54,13 +54,26 @@ Read theme tokens with the `useTheme()` hook from `twenty-ui/theme` inside the c
 
 Prefer Twenty UI icons from `twenty-ui/icon` when one exists. Use inline SVG only for app-specific marks or icons that are not available from `twenty-ui/icon`.
 
-Import individual icons, not `IconsProvider` or `useIcons`, which bundle the dynamic icon catalog. Use `themeCssVariables` only for CSS values inside render-time code. In front components, `useTheme()` also returns CSS reference strings by default, including for tokens typed as numbers. Do not perform arithmetic on those references or pass them to APIs requiring resolved numbers.
+Import individual icons, not `twenty-ui/icon/provider` (`IconsProvider`, `useIcons`, by-name `Icon`), which bundles the dynamic icon catalog. Use `themeCssVariables` only for CSS values inside render-time code. In front components, `useTheme()` also returns CSS reference strings by default, including for tokens typed as numbers. Do not perform arithmetic on those references or pass them to APIs requiring resolved numbers.
 
 ## Host UI And Runtime Constraints
 
 Use `openCommandConfirmationModal` from `twenty-sdk/front-component` for confirmation dialogs, or `CommandModal` for a headless confirmation action. Use `enqueueSnackbar` for notifications. Do not render Twenty UI `Dialog` or `AlertDialog`, native `dialog` elements or native browser popovers directly. Use Twenty UI `Dropdown` for menus, pickers and nonmodal form panels.
 
 The component runs in a Web Worker with a partial DOM. Prefer CSS flexbox, grid and width-based container queries for layout. Avoid height-based breakpoints, which can oscillate when content determines widget height. `canvas`, `scrollIntoView` and native top-layer APIs are unsupported. Check the current limitations in the front component guide before depending on other browser APIs.
+
+Iframes stay sandboxed. An embedded phone or video tool receives microphone or camera access only through the embed flow in `../concepts/how-apps-work.md`.
+
+## Tool Call Cards
+
+A logic function exposed as an AI tool can point `toolTriggerSettings.frontComponentUniversalIdentifier` at a front component. The chat then renders that component for every call to the tool, in place of its own card. Read the call with `useToolCall()` from `twenty-sdk/front-component`. See [rendering a tool call with a front component](https://docs.twenty.com/developers/extend/apps/logic/logic-functions.md).
+
+The agent can ask for approval of any tool, display-only ones included, so the component must be able to answer one:
+
+- Call `useToolCallApproval()` from `twenty-sdk/front-component`. Wire `approve(arguments?)` and `reject()` to buttons, disable them unless `canAnswer`, and show `pendingDecision` as the loading button.
+- Render an `ApprovalCard` from `twenty-ui/components/feedback` as the single top-level card while `toolCall.status` is `approval-requested` or `approval-responded`.
+
+`twenty app build` scans the component's own source files for both and warns when one is missing. `twenty app publish` then fails, and installing the package is rejected with `INVALID_INPUT`. Dependencies are not scanned, so call the hook and render the card in app source, not through a wrapper from a package.
 
 ## Record Context And Data
 

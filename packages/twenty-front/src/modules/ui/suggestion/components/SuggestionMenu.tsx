@@ -6,7 +6,6 @@ import {
   useFloating,
 } from '@floating-ui/react';
 import { motion } from 'framer-motion';
-import { t } from '@lingui/core/macro';
 import {
   forwardRef,
   useId,
@@ -29,6 +28,7 @@ import { getSuggestionMenuItemAnchorId } from '@/ui/suggestion/utils/getSuggesti
 import { isDefined } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
 import { useIsMobile } from 'twenty-ui/utilities';
+import { useLingui } from '@lingui/react/macro';
 
 type SuggestionMenuInnerProps<TItem> = SuggestionMenuProps<TItem>;
 
@@ -37,6 +37,7 @@ const SuggestionMenuInner = <TItem,>(
   props: SuggestionMenuInnerProps<TItem>,
   parentRef: React.ForwardedRef<unknown>,
 ) => {
+  const { t } = useLingui();
   const {
     items,
     onSelect,
@@ -44,6 +45,7 @@ const SuggestionMenuInner = <TItem,>(
     range,
     getItemKey,
     renderItem,
+    highlightOnHover,
     selectedItemPreview,
     getItemSection,
     onKeyDown,
@@ -75,6 +77,7 @@ const SuggestionMenuInner = <TItem,>(
 
   const activeItemRef = useRef<HTMLDivElement>(null);
   const listContainerRef = useRef<HTMLDivElement>(null);
+  const [isSelectedByPointer, setIsSelectedByPointer] = useState(false);
 
   const positionReference = useMemo(
     () => ({
@@ -112,7 +115,7 @@ const SuggestionMenuInner = <TItem,>(
   useImperativeHandle(parentRef, () => ({
     onKeyDown: ({ event }: { event: KeyboardEvent }) => {
       const customResult = onKeyDown?.(event, clampedSelectedIndex);
-      if (customResult === true) {
+      if (customResult) {
         return true;
       }
 
@@ -127,6 +130,7 @@ const SuggestionMenuInner = <TItem,>(
             if (newIndex < 0) {
               newIndex = items.length - 1;
             }
+            setIsSelectedByPointer(false);
             setSelectedIndex(newIndex);
             return true;
           }
@@ -138,6 +142,7 @@ const SuggestionMenuInner = <TItem,>(
             if (newIndex >= items.length) {
               newIndex = 0;
             }
+            setIsSelectedByPointer(false);
             setSelectedIndex(newIndex);
             return true;
           }
@@ -167,12 +172,15 @@ const SuggestionMenuInner = <TItem,>(
     if (!scrollableContainer) {
       return;
     }
+    if (isSelectedByPointer) {
+      return;
+    }
 
     const { offsetTop, offsetHeight } = activeItemContainer;
 
     scrollableContainer.style.transition = 'none';
     scrollableContainer.scrollTop = offsetTop - offsetHeight;
-  }, [clampedSelectedIndex]);
+  }, [clampedSelectedIndex, isSelectedByPointer]);
 
   // The preview is anchored to the selected row, so it would float detached once that row scrolls out
   useLayoutEffect(() => {
@@ -237,6 +245,16 @@ const SuggestionMenuInner = <TItem,>(
               <div
                 key={getItemKey(item)}
                 ref={isSelected ? activeItemRef : null}
+                onPointerMove={
+                  highlightOnHover
+                    ? (event) => {
+                        if (event.pointerType !== 'touch' && !isSelected) {
+                          setIsSelectedByPointer(true);
+                          setSelectedIndex(index);
+                        }
+                      }
+                    : undefined
+                }
                 onMouseDown={(event) => {
                   event.preventDefault();
                 }}

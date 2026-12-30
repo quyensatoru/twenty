@@ -1,30 +1,80 @@
-import { isNonEmptyString } from '@sniptt/guards';
-import { type EnumFieldMetadataType } from 'twenty-shared/types';
-import {
-  isDefined,
-  isRecordFilterOperandExpectingValue,
-} from 'twenty-shared/utils';
+import { type EnumFieldMetadataType, type FromTo } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
 
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
-import { findManyFlatEntityByIdInFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-many-flat-entity-by-id-in-flat-entity-maps-or-throw.util';
+import { splitEntitiesByRemovalStrategy } from 'src/engine/metadata-modules/flat-entity/utils/split-entities-by-removal-strategy.util';
 import { type FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
 import { compareTwoFlatFieldMetadataEnumOptions } from 'src/engine/metadata-modules/flat-field-metadata/utils/compare-two-flat-field-metadata-enum-options.util';
-import { parseSelectFilterValues } from 'src/engine/metadata-modules/flat-field-metadata/utils/get-invalid-select-filter-option-values.util';
+import { computeSelectFilterValueAfterOptionsUpdate } from 'src/engine/metadata-modules/flat-field-metadata/utils/compute-select-filter-value-after-options-update.util';
 import { type FlatViewFilter } from 'src/engine/metadata-modules/flat-view-filter/types/flat-view-filter.type';
+import { isFlatEntityActive } from 'src/engine/metadata-modules/overrides/utils/is-flat-entity-active.util';
+import { mapAuthoredOverrideEntries } from 'src/engine/metadata-modules/overrides/utils/map-authored-override-entries.util';
+import { readAuthoredOverrideProperty } from 'src/engine/metadata-modules/overrides/utils/read-authored-override-property.util';
+import { resolveEffectiveFlatEntity } from 'src/engine/metadata-modules/overrides/utils/resolve-effective-flat-entity.util';
 
 type RecomputeViewFiltersOnFlatFieldMetadataOptionsUpdateArgs = {
   fromFlatFieldMetadata: FlatFieldMetadata<EnumFieldMetadataType>;
-  toOptions: FlatFieldMetadata<EnumFieldMetadataType>['options'];
-} & Pick<AllFlatEntityMaps, 'flatViewFilterMaps'>;
+  workspaceCustomApplicationUniversalIdentifier: string;
+} & FromTo<FlatFieldMetadata<EnumFieldMetadataType>['options'], 'options'> &
+  Pick<AllFlatEntityMaps, 'flatViewFilterMaps'>;
 
 export type FlatViewFiltersToDeleteAndUpdate = {
   flatViewFiltersToDelete: FlatViewFilter[];
   flatViewFiltersToUpdate: FlatViewFilter[];
 };
+
+const replaceViewFilterValue = ({
+  viewFilter,
+  value,
+}: {
+  viewFilter: FlatViewFilter;
+  value: string[];
+}): FlatViewFilter => {
+  const { overrides, universalOverrides } = viewFilter;
+  const replaceEntryValue = <TEntry extends { value?: unknown }>(
+    entry: TEntry,
+  ): TEntry => ('value' in entry ? { ...entry, value } : entry);
+  const isValueOverridden = isDefined(
+    readAuthoredOverrideProperty({
+      metadataName: 'viewFilter',
+      overrides,
+      path: ['value'],
+      authorContext: {
+        ownerApplicationUniversalIdentifier:
+          viewFilter.applicationUniversalIdentifier,
+      },
+    }),
+  );
+
+  if (!isValueOverridden) {
+    return { ...viewFilter, value };
+  }
+
+  return {
+    ...viewFilter,
+    overrides: isDefined(overrides)
+      ? mapAuthoredOverrideEntries({
+          metadataName: 'viewFilter',
+          overrides,
+          mapEntry: replaceEntryValue,
+        })
+      : null,
+    universalOverrides: isDefined(universalOverrides)
+      ? mapAuthoredOverrideEntries({
+          metadataName: 'viewFilter',
+          overrides: universalOverrides,
+          mapEntry: replaceEntryValue,
+        })
+      : null,
+  };
+};
+
 export const recomputeViewFiltersOnFlatFieldMetadataOptionsUpdate = ({
   flatViewFilterMaps,
   fromFlatFieldMetadata,
+  fromOptions,
   toOptions,
+  workspaceCustomApplicationUniversalIdentifier,
 }: RecomputeViewFiltersOnFlatFieldMetadataOptionsUpdateArgs): FlatViewFiltersToDeleteAndUpdate => {
   const flatViewFiltersToCreateAndUpdate: FlatViewFiltersToDeleteAndUpdate = {
     flatViewFiltersToDelete: [],
@@ -36,7 +86,7 @@ export const recomputeViewFiltersOnFlatFieldMetadataOptionsUpdate = ({
     updated: updatedFieldMetadataOptions,
   } = compareTwoFlatFieldMetadataEnumOptions({
     compareLabel: false,
-    fromOptions: fromFlatFieldMetadata.options,
+    fromOptions,
     toOptions,
   });
 
@@ -47,70 +97,69 @@ export const recomputeViewFiltersOnFlatFieldMetadataOptionsUpdate = ({
     return flatViewFiltersToCreateAndUpdate;
   }
 
-  const flatViewFilters = findManyFlatEntityByIdInFlatEntityMapsOrThrow({
-    flatEntityIds: fromFlatFieldMetadata.viewFilterIds,
-    flatEntityMaps: flatViewFilterMaps,
-  });
+  const flatViewFiltersToRemove: FlatViewFilter[] = [];
 
-  for (const viewFilter of flatViewFilters) {
-    const rawViewFilterValue = viewFilter.value;
-
+  for (const viewFilter of Object.values(
+    flatViewFilterMaps.byUniversalIdentifier,
+  )) {
     if (
-      !isDefined(rawViewFilterValue) ||
-      !isRecordFilterOperandExpectingValue(viewFilter.operand) ||
-      isNonEmptyString(viewFilter.subFieldName)
+      !isDefined(viewFilter) ||
+      !isFlatEntityActive({
+        metadataName: 'viewFilter',
+        flatEntity: viewFilter,
+      })
     ) {
       continue;
     }
 
-    const viewFilterValue = parseSelectFilterValues(rawViewFilterValue);
-
-    if (!isDefined(viewFilterValue)) {
-      continue;
-    }
-
-    const viewFilterOptions = viewFilterValue
-      .flatMap((value) => {
-        if (!isDefined(fromFlatFieldMetadata.options)) {
-          return undefined;
-        }
-
-        return fromFlatFieldMetadata.options.find(
-          (option) => option.value === value,
-        );
-      })
-      .filter(isDefined);
-
-    const afterDeleteViewFilterOptions = viewFilterOptions.filter(
-      (viewFilterOption) =>
-        !deletedFieldMetadataOptions.some(
-          (option) => option.value === viewFilterOption.value,
-        ),
-    );
-
-    if (afterDeleteViewFilterOptions.length === 0) {
-      flatViewFiltersToCreateAndUpdate.flatViewFiltersToDelete.push(viewFilter);
-      continue;
-    }
-
-    const afterUpdateAndDeleteViewFilterOptions =
-      afterDeleteViewFilterOptions.map((viewFilterOption) => {
-        const updatedOption = updatedFieldMetadataOptions.find(
-          ({ from }) => viewFilterOption.value === from.value,
-        );
-
-        return isDefined(updatedOption) ? updatedOption.to : viewFilterOption;
-      });
-
-    const optionsValues = afterUpdateAndDeleteViewFilterOptions.map(
-      (option) => option.value,
-    );
-
-    flatViewFiltersToCreateAndUpdate.flatViewFiltersToUpdate.push({
-      ...viewFilter,
-      value: optionsValues,
+    const effectiveViewFilter = resolveEffectiveFlatEntity({
+      metadataName: 'viewFilter',
+      flatEntity: viewFilter,
     });
+
+    const filteredFieldMetadataId =
+      effectiveViewFilter.relationTargetFieldMetadataId ??
+      effectiveViewFilter.fieldMetadataId;
+
+    if (filteredFieldMetadataId !== fromFlatFieldMetadata.id) {
+      continue;
+    }
+
+    const optionValues = computeSelectFilterValueAfterOptionsUpdate({
+      operand: effectiveViewFilter.operand,
+      subFieldName: effectiveViewFilter.subFieldName,
+      value: effectiveViewFilter.value,
+      fromOptions,
+      deletedOptions: deletedFieldMetadataOptions,
+      updatedOptions: updatedFieldMetadataOptions,
+    });
+
+    if (!isDefined(optionValues)) {
+      continue;
+    }
+
+    if (optionValues.length === 0) {
+      flatViewFiltersToRemove.push(viewFilter);
+      continue;
+    }
+
+    flatViewFiltersToCreateAndUpdate.flatViewFiltersToUpdate.push(
+      replaceViewFilterValue({ viewFilter, value: optionValues }),
+    );
   }
 
-  return flatViewFiltersToCreateAndUpdate;
+  const { toHardDelete, toDeactivate } = splitEntitiesByRemovalStrategy({
+    metadataName: 'viewFilter',
+    entitiesToRemove: flatViewFiltersToRemove,
+    workspaceCustomApplicationUniversalIdentifier,
+    now: new Date().toISOString(),
+  });
+
+  return {
+    flatViewFiltersToDelete: toHardDelete,
+    flatViewFiltersToUpdate: [
+      ...flatViewFiltersToCreateAndUpdate.flatViewFiltersToUpdate,
+      ...toDeactivate,
+    ],
+  };
 };

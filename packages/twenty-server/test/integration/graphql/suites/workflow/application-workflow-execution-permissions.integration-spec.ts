@@ -267,7 +267,7 @@ const RUN_CORE_WORKFLOW_VERSION = `
 const UPDATE_WORKFLOW_RUN_STEP = `
   mutation UpdateWorkflowRunStep($input: UpdateWorkflowRunStepInput!) {
     updateWorkflowRunStep(input: $input) {
-      id
+      step
     }
   }
 `;
@@ -503,7 +503,9 @@ describe('application workflow execution permissions', () => {
       expect(executeSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           workspaceId: SEED_APPLE_WORKSPACE_ID,
-          userWorkspaceId: USER_WORKSPACE_DATA_SEED_IDS.JANE,
+          authContext: expect.objectContaining({
+            userWorkspaceId: USER_WORKSPACE_DATA_SEED_IDS.JANE,
+          }),
         }),
       );
     } finally {

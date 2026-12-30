@@ -51,7 +51,9 @@ export const SelectionAndKeyboard: Story = {
     const dark = group.getByRole('radio', { name: 'Dark' });
     const system = group.getByRole('radio', { name: 'System settings' });
 
-    expect(group.getAllByRole('radio')).toHaveLength(3);
+    // Salesfarce: on removal, expect 3 options
+    // Christmas: on removal, expect 4 options
+    expect(group.getAllByRole('radio')).toHaveLength(5);
     expect(light).toBeChecked();
     await userEvent.click(group.getByText('Dark'));
     await waitFor(() => expect(dark).toBeChecked());
@@ -80,8 +82,9 @@ export const SelectionAndKeyboard: Story = {
     await userEvent.tab({ shift: true });
     expect(system).toHaveFocus();
     expect(getComputedStyle(system).outlineStyle).toBe('solid');
-    await userEvent.keyboard('{ArrowRight}');
-    await waitFor(() => expect(light).toBeChecked());
+    // Salesfarce: on removal, press ArrowRight and expect Light, as it wraps around
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(dark).toBeChecked());
     expect(system).not.toBeChecked();
   },
 };

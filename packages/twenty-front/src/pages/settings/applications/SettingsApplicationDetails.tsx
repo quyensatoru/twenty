@@ -1,83 +1,88 @@
-import { AppChip } from '@/applications/components/AppChip';
 import { CurrentApplicationContext } from '@/applications/contexts/CurrentApplicationContext';
 import { useRefetchOnApplicationOperation } from '@/applications/hooks/useRefetchOnApplicationOperation';
-import { useResolvedApplicationDescription } from '@/applications/hooks/useResolvedApplicationDescription';
-import { isTwentyStandardApplication } from '@/applications/utils/isTwentyStandardApplication';
-import { isWorkspaceCustomApplication } from '@/applications/utils/isWorkspaceCustomApplication';
-import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
 import { useUpgradeApplication } from '@/marketplace/hooks/useUpgradeApplication';
 import { useInstalledBuiltInAccountApp } from '@/settings/applications/hooks/useInstalledBuiltInAccountApp';
 import { useUninstallApplication } from '@/settings/applications/hooks/useUninstallApplication';
-import { getDisplayedApplicationVariables } from '@/settings/applications/utils/getDisplayedApplicationVariables';
+import { getDisplayedWorkspaceApplicationVariables } from '@/settings/applications/utils/getDisplayedWorkspaceApplicationVariables';
 import { getSettingsMenuItemsForScope } from '@/settings/applications/utils/getSettingsMenuItemsForScope';
-import { APPLICATION_VARIABLES_TAB_ID } from '@/settings/applications/constants/ApplicationVariablesTabId';
 import { getApplicationConfigurationTabId } from '@/settings/applications/utils/getApplicationConfigurationTabId';
+import { getSettingsMenuItemLegacyTabIdRedirect } from '@/settings/applications/utils/getSettingsMenuItemLegacyTabIdRedirect';
+import { getSettingsMenuItemTabId } from '@/settings/applications/utils/getSettingsMenuItemTabId';
 import { hasApplicationVariablesTab } from '@/settings/applications/utils/hasApplicationVariablesTab';
-import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
 import { SettingsSectionSkeletonLoader } from '@/settings/components/SettingsSectionSkeletonLoader';
-import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
-import { SettingsTabBar } from '@/settings/components/layout/SettingsTabBar';
 import { useSettingsActiveTabId } from '@/settings/components/layout/useSettingsActiveTabId';
 import type { SingleTabProps } from '@/ui/layout/tab-list/types/SingleTabProps';
-import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useMutation, useQuery } from '@apollo/client/react';
-import { t } from '@lingui/core/macro';
 import { useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
+import {
+  SETTINGS_ACCESS_TAB_ID,
+  SETTINGS_GENERAL_TAB_ID,
+  SETTINGS_VARIABLES_TAB_ID,
+} from 'twenty-shared/application';
 import { SettingsPath } from 'twenty-shared/types';
 import {
   getSettingsPath,
   isDefined,
   isNonEmptyArray,
 } from 'twenty-shared/utils';
-import { InlineBanner } from 'twenty-ui/components/feedback';
 import {
-  IconAlertTriangle,
   IconApps,
   IconDeviceFloppy,
-  IconSettings,
+  IconLock,
+  IconInfoCircle,
   IconVariable,
-  useIcons,
 } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { Button } from 'twenty-ui/primitives/input';
 import {
   ApplicationRegistrationSourceType,
   ApplicationVariableScope,
-  FindMarketplaceAppDetailDocument,
   FindOneApplicationDocument,
-  IsApplicationStoppedDocument,
   SettingsMenuItemScope,
   UpdateOneApplicationVariableDocument,
 } from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { SettingsApplicationHealthBanner } from '~/pages/settings/applications/components/SettingsApplicationHealthBanner';
+import { SettingsApplicationHealthCheckBanner } from '@/settings/applications/components/SettingsApplicationHealthCheckBanner';
+import { SettingsApplicationHealthCheckEffect } from '@/settings/applications/components/SettingsApplicationHealthCheckEffect';
+import { WORKSPACE_APPLICATION_HEALTH_CHECK_RUNNER } from '@/settings/applications/constants/WorkspaceApplicationHealthCheckRunner';
+import { useSaveApplicationVariablesAndRecheckHealth } from '@/settings/applications/hooks/useSaveApplicationVariablesAndRecheckHealth';
 import { SettingsApplicationMissingConfigurationBanner } from '@/settings/applications/components/SettingsApplicationMissingConfigurationBanner';
 import { SettingsApplicationLoadErrorBanner } from '@/settings/applications/components/SettingsApplicationLoadErrorBanner';
 import { SettingsApplicationNotFound } from '~/pages/settings/applications/components/SettingsApplicationNotFound';
 import { SettingsBuiltInAccountAppDetails } from '~/pages/settings/applications/SettingsBuiltInAccountAppDetails';
-import { CUSTOM_APPLICATION_ILLUSTRATIONS } from '@/settings/applications/constants/CustomApplicationIllustrations';
-import { STANDARD_APPLICATION_ILLUSTRATIONS } from '@/settings/applications/constants/StandardApplicationIllustrations';
-import { useApplicationHealthCheck } from '~/pages/settings/applications/hooks/useApplicationHealthCheck';
 import { useApplicationVariablesDraft } from '@/settings/applications/hooks/useApplicationVariablesDraft';
 import { SettingsApplicationCustomSettingsSection } from '@/settings/applications/components/SettingsApplicationCustomSettingsSection';
 import { SettingsApplicationDetailGeneralTab } from '~/pages/settings/applications/tabs/SettingsApplicationDetailGeneralTab';
 import { SettingsApplicationDetailVariablesTab } from '@/settings/applications/components/SettingsApplicationDetailVariablesTab';
-import { getApplicationDescriptionSummary } from '@/settings/applications/utils/getApplicationDescriptionSummary';
-import { getApplicationHealthBanner } from '~/pages/settings/applications/utils/getApplicationHealthBanner';
+import { SettingsApplicationDetailPageLayout } from '@/settings/applications/components/SettingsApplicationDetailPageLayout';
+import { SettingsApplicationStoppedBanner } from '@/settings/applications/components/SettingsApplicationStoppedBanner';
+import { SETTINGS_APPLICATIONS_TABS } from '@/settings/applications/constants/SettingsApplicationsTabs';
+import { useApplicationOverview } from '@/settings/applications/hooks/useApplicationOverview';
 import { getApplicationLookupStatus } from '~/pages/settings/applications/utils/getApplicationLookupStatus';
 import { hasApplicationUpdate } from '@/settings/applications/utils/hasApplicationUpdate';
 import { isUuidFormat } from '~/pages/settings/applications/utils/isUuidFormat';
 import { getMissingRequiredApplicationVariables } from '@/settings/applications/utils/getMissingRequiredApplicationVariables';
+import { parseTabRouteHash } from '@/ui/layout/tab-list/utils/parseTabRouteHash';
 import { getSettingsMenuItemDisplayTitle } from '~/pages/settings/applications/utils/getSettingsMenuItemDisplayTitle';
+import { useLingui } from '@lingui/react/macro';
+import { SaveAndCancelButtons } from '@/settings/components/SaveAndCancelButtons/SaveAndCancelButtons';
+import { SettingsApplicationAccessTab } from '@/settings/applications/components/SettingsApplicationAccessTab';
+import { useApplicationAccess } from '@/settings/applications/hooks/useApplicationAccess';
 
 const APPLICATION_DETAIL_ID = 'application-detail-id';
 
-const GENERAL_TAB_ID = 'general';
-
 export const SettingsApplicationDetails = () => {
+  const { t } = useLingui();
   const { applicationId = '' } = useParams<{ applicationId: string }>();
   const { getIcon } = useIcons();
   const builtInAccountApp = useInstalledBuiltInAccountApp(applicationId);
+  const { search, hash } = useLocation();
 
   const {
     data,
@@ -102,50 +107,17 @@ export const SettingsApplicationDetails = () => {
   const isNotFound = applicationLookupStatus === 'not-found';
   const isUnavailable = applicationLookupStatus === 'unavailable';
 
-  const { data: detailData } = useQuery(FindMarketplaceAppDetailDocument, {
-    variables: { universalIdentifier: application?.universalIdentifier ?? '' },
-    skip: !application?.universalIdentifier,
-  });
-
-  const { data: isApplicationStoppedData } = useQuery(
-    IsApplicationStoppedDocument,
-    {
-      variables: {
-        applicationUniversalIdentifier: application?.universalIdentifier ?? '',
-      },
-      skip: !application?.universalIdentifier,
-      // The kill switch is toggled server-side, a cached value would hide it.
-      fetchPolicy: 'network-only',
-    },
-  );
-
-  const isApplicationStopped =
-    isApplicationStoppedData?.isApplicationStopped === true;
-
-  const detail = detailData?.findMarketplaceAppDetail;
+  const {
+    marketplaceDetail: detail,
+    description,
+    coverImageUrl,
+  } = useApplicationOverview({ application });
 
   const isMarketplaceApplication =
     detail?.sourceType === ApplicationRegistrationSourceType.NPM;
 
-  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
-  const isStandardApplication = isTwentyStandardApplication(application);
-  const isCustomApplication = isWorkspaceCustomApplication(
-    application,
-    currentWorkspace,
-  );
-
-  const resolvedDescription = useResolvedApplicationDescription(application);
-
   const displayName =
     detail?.name ?? application?.name ?? t`Application details`;
-  const description = detail?.description ?? resolvedDescription;
-
-  const getCoverImageUrl = () => {
-    if (detail?.galleryImages?.length) return detail.galleryImages[0];
-    if (isStandardApplication) return STANDARD_APPLICATION_ILLUSTRATIONS[0];
-    if (isCustomApplication) return CUSTOM_APPLICATION_ILLUSTRATIONS[0];
-    return undefined;
-  };
 
   const handleUpgradeCompleted = useCallback(() => {
     void refetch();
@@ -186,12 +158,10 @@ export const SettingsApplicationDetails = () => {
       onCompleted: handleUninstallCompleted,
     });
 
-  const displayedApplicationVariables = getDisplayedApplicationVariables(
-    (application?.applicationVariables ?? []).filter(
-      (applicationVariable) =>
-        applicationVariable.scope === ApplicationVariableScope.WORKSPACE,
-    ),
-  );
+  const displayedApplicationVariables =
+    getDisplayedWorkspaceApplicationVariables(
+      application?.applicationVariables ?? [],
+    );
 
   const [updateOneApplicationVariable] = useMutation(
     UpdateOneApplicationVariableDocument,
@@ -216,7 +186,10 @@ export const SettingsApplicationDetails = () => {
   });
 
   const workspaceSettingsMenuItems = getSettingsMenuItemsForScope({
-    settingsMenuItems: application?.settingsMenuItems ?? [],
+    // Apps installed before this slug was reserved can still declare it: the built-in tab wins
+    settingsMenuItems: (application?.settingsMenuItems ?? []).filter(
+      ({ slug }) => slug !== SETTINGS_ACCESS_TAB_ID,
+    ),
     scope: SettingsMenuItemScope.WORKSPACE,
   });
 
@@ -228,29 +201,39 @@ export const SettingsApplicationDetails = () => {
     displayedApplicationVariables,
   });
 
-  const { healthCheckResult, runHealthCheck } = useApplicationHealthCheck({
-    applicationId,
-    healthCheckLogicFunctionId: application?.healthCheckLogicFunctionId,
+  const hasMissingRequiredVariables = isNonEmptyArray(
+    missingRequiredApplicationVariables,
+  );
+
+  const { saveApplicationVariablesAndRecheckHealth } =
+    useSaveApplicationVariablesAndRecheckHealth({
+      applicationId,
+      runner: WORKSPACE_APPLICATION_HEALTH_CHECK_RUNNER,
+      saveApplicationVariables,
+    });
+
+  const applicationAccess = useApplicationAccess({
+    grantRoleId: application?.grantRoleId,
+    requestedRoleId: application?.requestedRoleId,
+    sourceType,
   });
 
-  const saveApplicationVariablesAndRecheckHealth = async () => {
-    await saveApplicationVariables();
-    await runHealthCheck();
-  };
-
   const tabs: SingleTabProps[] = [
-    { id: GENERAL_TAB_ID, title: t`General`, Icon: IconSettings },
+    { id: SETTINGS_GENERAL_TAB_ID, title: t`Overview`, Icon: IconInfoCircle },
+    ...(applicationAccess.hasAccessTab
+      ? [{ id: SETTINGS_ACCESS_TAB_ID, title: t`Access`, Icon: IconLock }]
+      : []),
     ...(hasVariablesTab
       ? [
           {
-            id: APPLICATION_VARIABLES_TAB_ID,
+            id: SETTINGS_VARIABLES_TAB_ID,
             title: t`Variables`,
             Icon: IconVariable,
           },
         ]
       : []),
     ...workspaceSettingsMenuItems.map((settingsMenuItem) => ({
-      id: settingsMenuItem.universalIdentifier,
+      id: getSettingsMenuItemTabId(settingsMenuItem),
       title: getSettingsMenuItemDisplayTitle({
         applicationUniversalIdentifier: application?.universalIdentifier ?? '',
         frontComponents: application?.frontComponents ?? [],
@@ -264,6 +247,20 @@ export const SettingsApplicationDetails = () => {
     APPLICATION_DETAIL_ID,
     tabs.map((tab) => tab.id),
   );
+
+  const configurationLinks = tabs
+    .filter((tab) => tab.id !== SETTINGS_GENERAL_TAB_ID)
+    .map((tab) => ({
+      id: tab.id,
+      title: tab.title,
+      Icon: tab.Icon,
+      to: getSettingsPath(
+        SettingsPath.ApplicationDetail,
+        { applicationId },
+        undefined,
+        tab.id,
+      ),
+    }));
 
   const configurationTabId = getApplicationConfigurationTabId({
     hasVariablesTab,
@@ -283,20 +280,16 @@ export const SettingsApplicationDetails = () => {
     ? () => redirect(configurationTabLocation)
     : undefined;
 
-  const healthBanner = isNonEmptyArray(missingRequiredApplicationVariables)
-    ? undefined
-    : getApplicationHealthBanner({
-        healthCheckResult,
-        fallbackLocation: configurationTabLocation,
-      });
-
-  const healthBannerAction = healthBanner?.action;
-  const healthBannerButton = isDefined(healthBannerAction)
-    ? {
-        label: healthBannerAction.label,
-        onClick: () => redirect(healthBannerAction.to),
-      }
-    : undefined;
+  const healthCheckBanner =
+    isDefined(application) && !hasMissingRequiredVariables ? (
+      <SettingsApplicationHealthCheckBanner
+        applicationId={applicationId}
+        healthCheckFamilyState={
+          WORKSPACE_APPLICATION_HEALTH_CHECK_RUNNER.healthCheckFamilyState
+        }
+        fallbackLocation={configurationTabLocation}
+      />
+    ) : null;
 
   const renderActiveTabContent = () => {
     if (isUnavailable) {
@@ -315,7 +308,7 @@ export const SettingsApplicationDetails = () => {
             SettingsPath.Applications,
             undefined,
             undefined,
-            'installed',
+            SETTINGS_APPLICATIONS_TABS.TABS_IDS.INSTALLED,
           )}
           linkLabel={t`See installed applications`}
           LinkIcon={IconApps}
@@ -328,17 +321,19 @@ export const SettingsApplicationDetails = () => {
     }
 
     switch (activeTabId) {
-      case GENERAL_TAB_ID:
+      case SETTINGS_GENERAL_TAB_ID:
         return (
           <SettingsApplicationDetailGeneralTab
             application={application}
             displayName={displayName}
-            description={getApplicationDescriptionSummary(description)}
-            coverImageUrl={getCoverImageUrl()}
+            description={description}
+            coverImageUrl={coverImageUrl}
+            healthCheckBanner={healthCheckBanner}
             marketplaceUniversalIdentifier={detail?.universalIdentifier}
             isMarketplaceApplication={isMarketplaceApplication}
             hasUpdate={hasUpdate}
             latestAvailableVersion={latestAvailableVersion ?? undefined}
+            configurationLinks={configurationLinks}
             onUpgrade={handleUpgrade}
             isUpgrading={isUpgrading}
             upgradeProgress={upgradeProgress}
@@ -347,7 +342,13 @@ export const SettingsApplicationDetails = () => {
             uninstallProgress={uninstallProgress}
           />
         );
-      case APPLICATION_VARIABLES_TAB_ID:
+      case SETTINGS_ACCESS_TAB_ID:
+        return isDefined(application.grantRoleId) ? (
+          <SettingsApplicationAccessTab grantRoleId={application.grantRoleId} />
+        ) : (
+          <></>
+        );
+      case SETTINGS_VARIABLES_TAB_ID:
         return (
           <SettingsApplicationDetailVariablesTab
             applicationVariables={draftApplicationVariables}
@@ -358,7 +359,7 @@ export const SettingsApplicationDetails = () => {
       default: {
         const activeSettingsMenuItem = workspaceSettingsMenuItems.find(
           (settingsMenuItem) =>
-            settingsMenuItem.universalIdentifier === activeTabId,
+            getSettingsMenuItemTabId(settingsMenuItem) === activeTabId,
         );
 
         if (!isDefined(activeSettingsMenuItem)) {
@@ -374,6 +375,46 @@ export const SettingsApplicationDetails = () => {
     }
   };
 
+  const renderActionButton = () => {
+    if (activeTabId === SETTINGS_VARIABLES_TAB_ID) {
+      return (
+        <Button
+          startIcon={<IconDeviceFloppy />}
+          variant="solid"
+          color="accent"
+          size="sm"
+          onClick={saveApplicationVariablesAndRecheckHealth}
+          disabled={
+            !hasUnsavedApplicationVariables || isSavingApplicationVariables
+          }
+        >{t`Save settings`}</Button>
+      );
+    }
+
+    if (activeTabId === SETTINGS_ACCESS_TAB_ID && applicationAccess.isDirty) {
+      return (
+        <SaveAndCancelButtons
+          onSave={applicationAccess.saveAccess}
+          onCancel={applicationAccess.cancelAccess}
+          isLoading={applicationAccess.isSaving}
+        />
+      );
+    }
+
+    return undefined;
+  };
+
+  const legacyTabIdRedirect = getSettingsMenuItemLegacyTabIdRedirect({
+    settingsMenuItems: workspaceSettingsMenuItems,
+    hashTabId: parseTabRouteHash(hash).tabId,
+  });
+
+  if (isDefined(legacyTabIdRedirect)) {
+    return (
+      <Navigate to={{ search, hash: `#${legacyTabIdRedirect}` }} replace />
+    );
+  }
+
   if (isDefined(builtInAccountApp)) {
     return (
       <SettingsBuiltInAccountAppDetails builtInAccountApp={builtInAccountApp} />
@@ -382,21 +423,10 @@ export const SettingsApplicationDetails = () => {
 
   return (
     <CurrentApplicationContext.Provider value={application?.id ?? null}>
-      <SettingsPageLayout
-        title={displayName}
-        icon={
-          isDefined(application) ? (
-            <AppChip
-              applicationId={application.id}
-              logoUrl={application.logoUrl}
-              fallbackApplicationData={{
-                name: displayName,
-              }}
-              size="md"
-              chipOnly
-            />
-          ) : undefined
-        }
+      <SettingsApplicationDetailPageLayout
+        applicationId={application?.id}
+        logoUrl={application?.logoUrl}
+        displayName={displayName}
         links={[
           {
             children: t`Workspace`,
@@ -408,57 +438,31 @@ export const SettingsApplicationDetails = () => {
           },
           { children: displayName },
         ]}
-        actionButton={
-          activeTabId === APPLICATION_VARIABLES_TAB_ID ? (
-            <Button
-              startIcon={<IconDeviceFloppy />}
-              variant="solid"
-              color="accent"
-              size="sm"
-              onClick={saveApplicationVariablesAndRecheckHealth}
-              disabled={
-                !hasUnsavedApplicationVariables || isSavingApplicationVariables
-              }
-            >{t`Save settings`}</Button>
-          ) : undefined
-        }
-        secondaryBar={
-          isNotFound || isUnavailable || tabs.length <= 1 ? undefined : (
-            <SettingsTabBar
-              aria-label={t`Application details`}
-              tabs={tabs}
-              componentInstanceId={APPLICATION_DETAIL_ID}
-            />
-          )
-        }
+        tabs={tabs}
+        tabListComponentInstanceId={APPLICATION_DETAIL_ID}
+        tabListAriaLabel={t`Application details`}
+        actionButton={renderActionButton()}
       >
-        <SettingsPageContainer overflow="visible">
-          {isNonEmptyArray(missingRequiredApplicationVariables) &&
-            isDefined(goToConfigurationTab) && (
-              <SettingsApplicationMissingConfigurationBanner
-                missingApplicationVariables={
-                  missingRequiredApplicationVariables
-                }
-                onConfigure={goToConfigurationTab}
-              />
-            )}
-          {isDefined(healthBanner) && (
-            <SettingsApplicationHealthBanner
-              healthStatus={healthBanner.status}
-              title={healthBanner.title}
-              description={healthBanner.description}
-              action={healthBannerButton}
+        {isNonEmptyArray(missingRequiredApplicationVariables) &&
+          isDefined(goToConfigurationTab) && (
+            <SettingsApplicationMissingConfigurationBanner
+              missingApplicationVariables={missingRequiredApplicationVariables}
+              onConfigure={goToConfigurationTab}
             />
           )}
-          {isApplicationStopped && (
-            <InlineBanner
-              status="warning"
-              icon={<IconAlertTriangle aria-hidden="true" />}
-            >{t`We are currently encountering issues with this app, its behavior may be degraded while we work on a fix.`}</InlineBanner>
-          )}
-          {renderActiveTabContent()}
-        </SettingsPageContainer>
-      </SettingsPageLayout>
+        {isDefined(application) && !hasMissingRequiredVariables && (
+          <SettingsApplicationHealthCheckEffect
+            key={`${applicationId}-${application.healthCheckLogicFunctionId}`}
+            applicationId={applicationId}
+            runner={WORKSPACE_APPLICATION_HEALTH_CHECK_RUNNER}
+          />
+        )}
+        {activeTabId !== SETTINGS_GENERAL_TAB_ID && healthCheckBanner}
+        <SettingsApplicationStoppedBanner
+          applicationUniversalIdentifier={application?.universalIdentifier}
+        />
+        {renderActiveTabContent()}
+      </SettingsApplicationDetailPageLayout>
     </CurrentApplicationContext.Provider>
   );
 };

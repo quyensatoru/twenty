@@ -11,11 +11,18 @@ import { GraphQLJSON } from 'graphql-type-json';
 import {
   type ApplicationCapability,
   type Manifest,
+  type RoleManifest,
 } from 'twenty-shared/application';
+import { type IframeMediaPermission } from 'twenty-shared/types';
 
+import { ApplicationContentDTO } from 'src/engine/core-modules/application/application-content/dtos/application-content.dto';
+import { RoleManifestScalarType } from 'src/engine/core-modules/application/application-manifest/scalars/role-manifest.scalar';
 import { MarketplaceAppObjectDTO } from 'src/engine/core-modules/application/application-marketplace/dtos/marketplace-app-object.dto';
 import { MarketplaceAppRoleDTO } from 'src/engine/core-modules/application/application-marketplace/dtos/marketplace-app-role.dto';
 import { ApplicationRegistrationSourceType } from 'src/engine/core-modules/application/application-registration/enums/application-registration-source-type.enum';
+import { ApplicationBillingPriceDTO } from 'src/engine/core-modules/application/dtos/application-billing-price.dto';
+import { ApplicationPlanPriceInclusionDTO } from 'src/engine/core-modules/application/dtos/application-plan-price-inclusion.dto';
+import { IframeMediaPermissionDTO } from 'src/engine/core-modules/workspace/dtos/iframe-media-permission.dto';
 
 @ObjectType('MarketplaceAppDetail')
 export class MarketplaceAppDetailDTO {
@@ -51,10 +58,6 @@ export class MarketplaceAppDetailDTO {
   @Field(() => Boolean)
   isListed: boolean;
 
-  @IsBoolean()
-  @Field(() => Boolean)
-  isVetted: boolean;
-
   @IsOptional()
   @IsString()
   @Field({ nullable: true })
@@ -79,6 +82,11 @@ export class MarketplaceAppDetailDTO {
   @IsString()
   @Field({ nullable: true })
   websiteUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @Field({ nullable: true })
+  connectUrl?: string;
 
   @IsOptional()
   @IsString()
@@ -123,7 +131,14 @@ export class MarketplaceAppDetailDTO {
   defaultRoleUniversalIdentifier?: string;
 
   @IsOptional()
-  @Field(() => [MarketplaceAppRoleDTO], { nullable: true })
+  @Field(() => RoleManifestScalarType, { nullable: true })
+  defaultRole?: RoleManifest;
+
+  @IsOptional()
+  @Field(() => [MarketplaceAppRoleDTO], {
+    nullable: true,
+    deprecationReason: 'Use defaultRole instead',
+  })
   roles?: MarketplaceAppRoleDTO[];
 
   @IsOptional()
@@ -133,13 +148,28 @@ export class MarketplaceAppDetailDTO {
   @Field(() => [String])
   requestedCapabilities: ApplicationCapability[];
 
+  @Field(() => [IframeMediaPermissionDTO])
+  requestedIframeMediaPermissions: IframeMediaPermission[];
+
   @Field(() => Boolean)
   billsCredits: boolean;
+
+  @Field(() => [ApplicationBillingPriceDTO])
+  billingPrices: ApplicationBillingPriceDTO[];
+
+  // Depends on the workspace, so the public marketplace leaves it out
+  @IsOptional()
+  @Field(() => [ApplicationPlanPriceInclusionDTO], { nullable: true })
+  planPriceInclusions?: ApplicationPlanPriceInclusionDTO[];
+
+  @IsOptional()
+  @Field(() => ApplicationContentDTO, { nullable: true })
+  content?: ApplicationContentDTO;
 
   @Field(() => GraphQLJSON, {
     nullable: true,
     deprecationReason:
-      'Use the explicit MarketplaceAppDetail fields (description, author, roles, ...) instead',
+      'Use the explicit MarketplaceAppDetail fields (description, author, defaultRole, ...) instead',
   })
   manifest?: Manifest;
 }

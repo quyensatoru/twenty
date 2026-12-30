@@ -8,6 +8,9 @@ import { CardTitle } from "/snippets/card-title.mdx"
 
 ## What the logic layer covers
 
+Start with [Logic and performance](/developers/extend/apps/guides/logic-and-performance)
+to choose a trigger, decide what can run inline and plan for retries.
+
 A Twenty app's **logic layer** is the code that *runs* — server-side TypeScript handlers reacting to HTTP requests, cron schedules, and record changes; AI skills and agents that live inside the workspace; connections (OAuth or a custom sign-in flow) that let your functions act on a user's behalf in third-party services; and messaging channels that bring an external inbox into Twenty.
 
 ```text
@@ -33,7 +36,7 @@ A Twenty app's **logic layer** is the code that *runs* — server-side TypeScrip
     <CardTitle>Logic Functions</CardTitle>
     The core building block — trigger types, payloads, and the typed API client.
   </Card>
-  <Card href="/developers/extend/apps/logic/skills-and-agents" img="/images/user-guide/halftone/card-page-skills-agents.svg">
+  <Card href="/developers/extend/apps/logic/skills-and-agents" img="/images/documentation/topic-icons-v1/agents.svg">
     <CardTitle>Skills & Agents</CardTitle>
     Reusable AI agent instructions and assistants with custom system prompts.
   </Card>
@@ -75,7 +78,8 @@ A logic function picks one or more triggers — every entry below is a separate 
 |---------|--------------|---------|
 | **HTTP route** | A request hits your `/s/<path>` endpoint | `httpRouteTriggerSettings` |
 | **Cron** | A CRON expression matches | `cronTriggerSettings` |
-| **Database event** | A workspace record is created, updated, or deleted | `databaseEventTriggerSettings` |
+| **Database event** | A workspace record is created, updated, or deleted | `eventTriggerSettings` with `on: 'recordEvent'` |
+| **App event** | Your app emits one of its [events](/developers/extend/apps/logic/events) | `eventTriggerSettings` with `on: 'appEvent'` |
 | **AI tool** | A Twenty AI feature decides to call your function | `toolTriggerSettings` |
 | **Workflow action** | A workflow step invokes your function | `workflowActionTriggerSettings` |
 
@@ -84,7 +88,7 @@ Functions run sandboxed in isolated Node.js processes and access the workspace t
 <Note>
 **Install-time hooks** — code that runs before or after the install — share this runtime but use their own define functions and live under [Config → Install Hooks](/developers/extend/apps/config/install-hooks).
 
-The [**health check**](/developers/extend/apps/logic/logic-functions#health-check) shares it too. It declares no trigger: Twenty calls it on demand when the app's settings page opens.
+The [**health check**](/developers/extend/apps/logic/logic-functions#health-check) shares it too. An app declares one check with no trigger. By default, Twenty calls its zero-argument handler when workspace app settings open. Set `runOnUserPreferences: true` to run it on a member's Apps preferences page instead, with their required `userWorkspaceId`.
 </Note>
 
 <PageBanner illustration="section-apps-logic" />

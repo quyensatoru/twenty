@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 
 import { msg, t } from '@lingui/core/macro';
 import { ALL_METADATA_NAME } from 'twenty-shared/metadata';
-import { isDefined } from 'twenty-shared/utils';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 
+import { type MetadataUniversalFlatEntity } from 'src/engine/metadata-modules/flat-entity/types/metadata-universal-flat-entity.type';
 import { findFlatEntityByUniversalIdentifier } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier.util';
 import { ViewFilterGroupExceptionCode } from 'src/engine/metadata-modules/view-filter-group/exceptions/view-filter-group.exception';
 import { type MetadataUniversalFlatEntityMaps } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/metadata-universal-flat-entity-maps.type';
@@ -13,8 +14,12 @@ import {
   type FlatEntityValidationError,
 } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/types/failed-flat-entity-validation.type';
 import { getEmptyFlatEntityValidationError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/utils/get-flat-entity-validation-error.util';
+import { type FlatEntityCreationValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-creation-validation-args.type';
 import { type FlatEntityUpdateValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-update-validation-args.type';
 import { type UniversalFlatEntityValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-validation-args.type';
+
+import { getEffectiveUniversalFlatEntityUpdate } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-effective-universal-flat-entity-update.util';
+import { getViewFilterGroupMapsToValidateAgainst } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-view-filter-group-maps-to-validate-against.util';
 
 // View filter groups can have at most 2 levels of nesting (root and one child level)
 const VIEW_FILTER_GROUP_MAX_DEPTH = 2;
@@ -73,16 +78,106 @@ export class FlatViewFilterGroupValidatorService {
     }
   }
 
+  private getParentOnAnotherViewValidationErrors({
+    parentViewFilterGroupUniversalIdentifier,
+    viewUniversalIdentifier,
+    finalFlatViewFilterGroupMaps,
+  }: {
+    parentViewFilterGroupUniversalIdentifier: string;
+    viewUniversalIdentifier: string;
+    finalFlatViewFilterGroupMaps: MetadataUniversalFlatEntityMaps<'viewFilterGroup'>;
+  }): FlatEntityValidationError<ViewFilterGroupExceptionCode>[] {
+    const finalParentViewFilterGroup = findFlatEntityByUniversalIdentifier({
+      universalIdentifier: parentViewFilterGroupUniversalIdentifier,
+      flatEntityMaps: finalFlatViewFilterGroupMaps,
+    });
+
+    if (
+      !isDefined(finalParentViewFilterGroup) ||
+      finalParentViewFilterGroup.viewUniversalIdentifier ===
+        viewUniversalIdentifier
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        code: ViewFilterGroupExceptionCode.INVALID_VIEW_FILTER_GROUP_DATA,
+        message: t`Parent view filter group must belong to the same view`,
+        userFriendlyMessage: msg`Parent view filter group must belong to the same view`,
+      },
+    ];
+  }
+
+  private getChildrenLeftOnPreviousViewValidationErrors({
+    existingViewFilterGroup,
+    viewUniversalIdentifier,
+    finalFlatViewFilterGroupMaps,
+  }: {
+    existingViewFilterGroup: Pick<
+      MetadataUniversalFlatEntity<'viewFilterGroup'>,
+      | 'universalIdentifier'
+      | 'childViewFilterGroupUniversalIdentifiers'
+      | 'viewFilterUniversalIdentifiers'
+    >;
+    viewUniversalIdentifier: string;
+    finalFlatViewFilterGroupMaps: MetadataUniversalFlatEntityMaps<'viewFilterGroup'>;
+  }): FlatEntityValidationError<ViewFilterGroupExceptionCode>[] {
+    const isChildViewFilterGroupLeftBehind =
+      existingViewFilterGroup.childViewFilterGroupUniversalIdentifiers.some(
+        (childViewFilterGroupUniversalIdentifier) => {
+          const finalChildViewFilterGroup = findFlatEntityByUniversalIdentifier(
+            {
+              universalIdentifier: childViewFilterGroupUniversalIdentifier,
+              flatEntityMaps: finalFlatViewFilterGroupMaps,
+            },
+          );
+
+          return (
+            isDefined(finalChildViewFilterGroup) &&
+            finalChildViewFilterGroup.parentViewFilterGroupUniversalIdentifier ===
+              existingViewFilterGroup.universalIdentifier &&
+            finalChildViewFilterGroup.viewUniversalIdentifier !==
+              viewUniversalIdentifier
+          );
+        },
+      );
+
+    if (
+      !isChildViewFilterGroupLeftBehind &&
+      !isNonEmptyArray(existingViewFilterGroup.viewFilterUniversalIdentifiers)
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        code: ViewFilterGroupExceptionCode.INVALID_VIEW_FILTER_GROUP_DATA,
+        message: t`View filter group cannot move to another view while it has filters or child groups on its current view`,
+        userFriendlyMessage: msg`View filter group cannot move to another view while it has filters or child groups on its current view`,
+      },
+    ];
+  }
+
   validateFlatViewFilterGroupCreation({
     flatEntityToValidate: flatViewFilterGroupToValidate,
     optimisticFlatEntityMapsAndRelatedFlatEntityMaps: {
-      flatViewFilterGroupMaps: optimisticFlatViewFilterGroupMaps,
+      flatViewFilterGroupMaps,
       flatViewMaps,
     },
     remainingFlatEntityMapsToValidate,
-  }: UniversalFlatEntityValidationArgs<
+    finalFlatEntityMaps: declaredFinalFlatEntityMaps,
+    buildOptions,
+  }: FlatEntityCreationValidationArgs<
     typeof ALL_METADATA_NAME.viewFilterGroup
   >): FailedFlatEntityValidation<'viewFilterGroup', 'create'> {
+    const [optimisticFlatViewFilterGroupMaps, finalFlatEntityMaps] = [
+      flatViewFilterGroupMaps,
+      declaredFinalFlatEntityMaps,
+    ].map((flatEntityMaps) =>
+      getViewFilterGroupMapsToValidateAgainst({ flatEntityMaps, buildOptions }),
+    );
+
     const validationResult = getEmptyFlatEntityValidationError({
       flatEntityMinimalInformation: {
         universalIdentifier: flatViewFilterGroupToValidate.universalIdentifier,
@@ -158,6 +253,16 @@ export class FlatViewFilterGroupValidatorService {
           userFriendlyMessage: msg`Parent view filter group not found`,
         });
       }
+
+      validationResult.errors.push(
+        ...this.getParentOnAnotherViewValidationErrors({
+          parentViewFilterGroupUniversalIdentifier:
+            flatViewFilterGroupToValidate.parentViewFilterGroupUniversalIdentifier,
+          viewUniversalIdentifier:
+            flatViewFilterGroupToValidate.viewUniversalIdentifier,
+          finalFlatViewFilterGroupMaps: finalFlatEntityMaps,
+        }),
+      );
     }
 
     return validationResult;
@@ -199,14 +304,16 @@ export class FlatViewFilterGroupValidatorService {
     universalIdentifier,
     flatEntityUpdate,
     optimisticFlatEntityMapsAndRelatedFlatEntityMaps: {
-      flatViewFilterGroupMaps: optimisticFlatViewFilterGroupMaps,
+      flatViewFilterGroupMaps,
     },
+    finalFlatEntityMaps: declaredFinalFlatEntityMaps,
+    buildOptions,
   }: FlatEntityUpdateValidationArgs<
     typeof ALL_METADATA_NAME.viewFilterGroup
   >): FailedFlatEntityValidation<'viewFilterGroup', 'update'> {
     const existingViewFilterGroup = findFlatEntityByUniversalIdentifier({
       universalIdentifier,
-      flatEntityMaps: optimisticFlatViewFilterGroupMaps,
+      flatEntityMaps: flatViewFilterGroupMaps,
     });
 
     const validationResult = getEmptyFlatEntityValidationError({
@@ -227,15 +334,72 @@ export class FlatViewFilterGroupValidatorService {
       return validationResult;
     }
 
-    const parentViewFilterGroupUniversalIdentifierUpdate =
-      flatEntityUpdate.parentViewFilterGroupUniversalIdentifier;
+    const [optimisticFlatViewFilterGroupMaps, finalFlatEntityMaps] = [
+      flatViewFilterGroupMaps,
+      declaredFinalFlatEntityMaps,
+    ].map((flatEntityMaps) =>
+      getViewFilterGroupMapsToValidateAgainst({ flatEntityMaps, buildOptions }),
+    );
 
-    if (!isDefined(parentViewFilterGroupUniversalIdentifierUpdate)) {
-      return validationResult;
+    const effectiveUpdate = getEffectiveUniversalFlatEntityUpdate({
+      metadataName: 'viewFilterGroup',
+      existingUniversalFlatEntity: existingViewFilterGroup,
+      flatEntityUpdate,
+    });
+    const updatedViewFilterGroup =
+      effectiveUpdate?.effectiveUniversalFlatEntity ?? {
+        ...existingViewFilterGroup,
+        ...flatEntityUpdate,
+      };
+    const isParentUpdated = (
+      effectiveUpdate?.changedProperties ?? Object.keys(flatEntityUpdate)
+    ).includes('parentViewFilterGroupUniversalIdentifier');
+
+    if (!isDefined(updatedViewFilterGroup.logicalOperator)) {
+      validationResult.errors.push({
+        code: ViewFilterGroupExceptionCode.INVALID_VIEW_FILTER_GROUP_DATA,
+        message: t`View filter group logical operator is required`,
+        userFriendlyMessage: msg`View filter group logical operator is required`,
+      });
+    }
+
+    if (
+      isDefined(
+        updatedViewFilterGroup.parentViewFilterGroupUniversalIdentifier,
+      ) &&
+      (isParentUpdated || 'viewUniversalIdentifier' in flatEntityUpdate)
+    ) {
+      validationResult.errors.push(
+        ...this.getParentOnAnotherViewValidationErrors({
+          parentViewFilterGroupUniversalIdentifier:
+            updatedViewFilterGroup.parentViewFilterGroupUniversalIdentifier,
+          viewUniversalIdentifier:
+            updatedViewFilterGroup.viewUniversalIdentifier,
+          finalFlatViewFilterGroupMaps: finalFlatEntityMaps,
+        }),
+      );
+    }
+
+    if ('viewUniversalIdentifier' in flatEntityUpdate) {
+      validationResult.errors.push(
+        ...this.getChildrenLeftOnPreviousViewValidationErrors({
+          existingViewFilterGroup,
+          viewUniversalIdentifier:
+            updatedViewFilterGroup.viewUniversalIdentifier,
+          finalFlatViewFilterGroupMaps: finalFlatEntityMaps,
+        }),
+      );
     }
 
     const newParentViewFilterGroupUniversalIdentifier =
-      parentViewFilterGroupUniversalIdentifierUpdate;
+      updatedViewFilterGroup.parentViewFilterGroupUniversalIdentifier;
+
+    if (
+      !isParentUpdated ||
+      !isDefined(newParentViewFilterGroupUniversalIdentifier)
+    ) {
+      return validationResult;
+    }
 
     const circularDependencyErrors = this.getCircularDependencyValidationErrors(
       {

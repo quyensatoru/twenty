@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { ThrottlerService } from 'src/engine/core-modules/throttler/throttler.service';
-import { AGENT_TRIGGER_RUN_LIMITS } from 'src/engine/metadata-modules/ai/ai-agent-trigger/constants/agent-trigger-run-limits.const';
+import { AGENT_TRIGGER_RUN_LIMITS } from 'src/engine/metadata-modules/ai/ai-agent-trigger/constants/agent-trigger-run-limits.constant';
 
 @Injectable()
 export class AgentTriggerThrottlerService {
@@ -23,5 +23,21 @@ export class AgentTriggerThrottlerService {
       AGENT_TRIGGER_RUN_LIMITS.MAX_RUNS_PER_AGENT_PER_WINDOW,
       AGENT_TRIGGER_RUN_LIMITS.WINDOW_MS,
     );
+  }
+
+  async refundRuns({
+    workspaceId,
+    agentId,
+    runCount,
+  }: {
+    workspaceId: string;
+    agentId: string;
+    runCount: number;
+  }): Promise<void> {
+    await this.throttlerService.tokenBucketRefund({
+      key: `agent-trigger:${workspaceId}:${agentId}`,
+      tokensToRefund: runCount,
+      maxTokens: AGENT_TRIGGER_RUN_LIMITS.MAX_RUNS_PER_AGENT_PER_WINDOW,
+    });
   }
 }

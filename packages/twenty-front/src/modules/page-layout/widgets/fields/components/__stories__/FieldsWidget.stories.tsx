@@ -24,17 +24,16 @@ import { LayoutRenderingProvider } from '@/ui/layout/contexts/LayoutRenderingCon
 import { WorkspaceSurfaceContext } from '@/ui/layout/contexts/WorkspaceSurfaceContext';
 import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { type ViewWithRelations } from '@/views/types/ViewWithRelations';
-import { CoreObjectNameSingular } from 'twenty-shared/types';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { ComponentDecorator } from 'twenty-ui/testing';
 import {
   PageLayoutTabLayoutMode,
   PageLayoutType,
   ViewType,
-  ViewVisibility,
   WidgetConfigurationType,
   WidgetType,
+  PageLayoutWidth,
 } from '~/generated-metadata/graphql';
-import { ChipGeneratorsDecorator } from '~/testing/decorators/ChipGeneratorsDecorator';
 import { FileUploadDecorator } from '~/testing/decorators/FileUploadDecorator';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
 import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
@@ -44,7 +43,7 @@ import { setTestViewsInMetadataStore } from '~/testing/utils/setTestViewsInMetad
 import { setTestObjectMetadataItemsInMetadataStore } from '~/testing/utils/setTestObjectMetadataItemsInMetadataStore';
 
 const companyObjectMetadataItem = getMockObjectMetadataItemOrThrow(
-  CoreObjectNameSingular.Company,
+  StandardObjectNameSingular.Company,
 );
 
 const nameField = getMockFieldMetadataItemOrThrow({
@@ -140,6 +139,7 @@ const createPageLayoutWithWidget = (
   name: 'Mock Page Layout',
   type: PageLayoutType.RECORD_PAGE,
   isFirstTabPinned: true,
+  width: PageLayoutWidth.WIDE,
   isSystemSideEffect: true,
   objectMetadataId,
   universalIdentifier: '20202020-0000-0000-0000-000000000001',
@@ -210,7 +210,7 @@ const createView = (
   viewGroups: [],
   viewFilters: [],
   viewSorts: [],
-  visibility: ViewVisibility.WORKSPACE,
+  isPrivate: false,
   createdByUserWorkspaceId: null,
   isActive: true,
   ...overrides,
@@ -244,6 +244,7 @@ const createViewFieldGroup = (
   name,
   position,
   isVisible,
+  isCollapsedByDefault: false,
   isActive: true,
   viewId: FIELDS_VIEW_ID,
   viewFields,
@@ -337,7 +338,6 @@ const meta: Meta<typeof FieldsWidget> = {
   component: FieldsWidget,
   decorators: [
     ComponentDecorator,
-    ChipGeneratorsDecorator,
     FileUploadDecorator,
     (Story) => (
       <MemoryRouter>

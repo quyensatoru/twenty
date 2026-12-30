@@ -3,7 +3,6 @@ import { getAppProviderByClassName } from 'test/integration/utils/get-app-provid
 import { isDefined } from 'twenty-shared/utils';
 
 import { type UserWorkspaceAuthContextService } from 'src/engine/core-modules/user-workspace/services/user-workspace-auth-context.service';
-import { type AgentActorContextService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-actor-context.service';
 import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
 import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
@@ -38,14 +37,18 @@ export const captureCodeInterpreterSandboxTokens = async ({
     throw new Error(`Application ${applicationId} is not in the cache`);
   }
 
-  const { authContext: runAsJaneContext, roleId: janeRoleId } =
-    await getAppProviderByClassName<AgentActorContextService>(
-      'AgentActorContextService',
-    ).buildRunAsWorkspaceMemberContext({
+  const janeMemberContext =
+    await getAppProviderByClassName<UserWorkspaceAuthContextService>(
+      'UserWorkspaceAuthContextService',
+    ).resolveWorkspaceMember({
       workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JANE,
       workspaceId: SEED_APPLE_WORKSPACE_ID,
-      viaApplication: flatApplication,
+      applicationId: null,
     });
+  const runAsJaneContext = {
+    ...janeMemberContext,
+    application: flatApplication,
+  };
 
   const janeContext =
     await getAppProviderByClassName<UserWorkspaceAuthContextService>(
@@ -59,17 +62,11 @@ export const captureCodeInterpreterSandboxTokens = async ({
     applicationRunAsJaneToken: requireToken(
       await captureCodeInterpreterSandboxToken({
         authContext: runAsJaneContext,
-        rolePermissionConfig: {
-          intersectionOf: { userWorkspaceRoleId: janeRoleId },
-        },
       }),
     ),
     janeDirectRunToken: requireToken(
       await captureCodeInterpreterSandboxToken({
         authContext: janeContext,
-        rolePermissionConfig: {
-          intersectionOf: { userWorkspaceRoleId: janeRoleId },
-        },
       }),
     ),
   };

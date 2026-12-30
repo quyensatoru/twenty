@@ -1,25 +1,34 @@
 import { DraggableListRow } from '@/ui/layout/draggable-list/components/DraggableListRow';
 import { ApplicationStackIcon } from '@/applications/components/ApplicationStackIcon';
 import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { type FieldsConfigurationFieldItem } from '@/page-layout/types/FieldsConfiguration';
-import { t } from '@lingui/core/macro';
 import { LightIconButton } from 'twenty-ui/components/input';
-import { IconEye, IconEyeOff, useIcons } from 'twenty-ui/icon';
+import { IconEye, IconEyeOff, IconEyeX } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { useLingui } from '@lingui/react/macro';
+import { type MouseEvent } from 'react';
 
 type FieldsConfigurationFieldEditorProps = {
-  field: FieldsConfigurationFieldItem;
   fieldMetadata: FieldMetadataItem;
-  onToggleVisibility: () => void;
+  isVisible: boolean;
+  hasConditionalAvailability: boolean;
+  onOpenVisibility: () => void;
 };
 
 export const FieldsConfigurationFieldEditor = ({
-  field,
   fieldMetadata,
-  onToggleVisibility,
+  isVisible,
+  hasConditionalAvailability,
+  onOpenVisibility,
 }: FieldsConfigurationFieldEditorProps) => {
+  const { t } = useLingui();
   const { getIcon } = useIcons();
-  const isVisible = field.isVisible ?? true;
   const FieldIcon = getIcon(fieldMetadata.icon);
+  const VisibilityIcon = isVisible ? IconEye : IconEyeOff;
+
+  const handleVisibilityClick = (event: MouseEvent) => {
+    event.stopPropagation();
+    onOpenVisibility();
+  };
 
   return (
     <DraggableListRow
@@ -34,13 +43,10 @@ export const FieldsConfigurationFieldEditor = ({
       actionsVisibility="always"
       actions={
         <LightIconButton
-          aria-label={isVisible ? t`Hide field` : t`Show field`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleVisibility();
-          }}
+          aria-label={t`Visibility`}
+          onClick={handleVisibilityClick}
         >
-          {isVisible ? <IconEye /> : <IconEyeOff />}
+          {hasConditionalAvailability ? <IconEyeX /> : <VisibilityIcon />}
         </LightIconButton>
       }
     >

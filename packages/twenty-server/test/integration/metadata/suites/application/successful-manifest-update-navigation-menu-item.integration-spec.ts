@@ -4,6 +4,7 @@ import { setupApplicationForSync } from 'test/integration/metadata/suites/applic
 import { syncApplication } from 'test/integration/metadata/suites/application/utils/sync-application.util';
 import { findNavigationMenuItems } from 'test/integration/metadata/suites/navigation-menu-item/utils/find-navigation-menu-items.util';
 import { type Manifest } from 'twenty-shared/application';
+import { buildDeviceConditionalEvaluationNode } from 'twenty-shared/conditional-evaluation';
 import { NavigationMenuItemType } from 'twenty-shared/types';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -19,8 +20,9 @@ const NAV_ITEM_GQL_FIELDS = `
   icon
   link
   position
-  folderId
+  parentId
   applicationId
+  conditionalAvailability
 `;
 
 let testApplicationId: string;
@@ -80,7 +82,7 @@ describe('Manifest update - navigation menu items', () => {
             icon: 'IconLink',
             position: 1,
             link: 'https://example.com',
-            folderUniversalIdentifier: TEST_FOLDER_ID,
+            parentUniversalIdentifier: TEST_FOLDER_ID,
           },
           {
             universalIdentifier: TEST_FOLDER_ID,
@@ -115,7 +117,7 @@ describe('Manifest update - navigation menu items', () => {
     expect(child).toMatchObject({
       type: NavigationMenuItemType.LINK,
       name: 'Child Link',
-      folderId: folder!.id,
+      parentId: folder!.id,
     });
   }, 60000);
 
@@ -167,6 +169,42 @@ describe('Manifest update - navigation menu items', () => {
     });
   }, 60000);
 
+  it('should store the tree of a rule written as text and clear it when the manifest drops it', async () => {
+    const link = {
+      universalIdentifier: TEST_CHILD_ID,
+      type: NavigationMenuItemType.LINK,
+      name: 'Docs',
+      position: 0,
+      link: 'https://example.com',
+    };
+    const manifest = buildManifest({
+      navigationMenuItems: [
+        { ...link, conditionalAvailability: 'device == "DESKTOP"' },
+      ],
+    });
+
+    await syncApplication({ manifest, expectToFail: false });
+
+    const [item] = await findAppNavigationMenuItems();
+
+    expect(item.conditionalAvailability).toEqual(
+      buildDeviceConditionalEvaluationNode('DESKTOP'),
+    );
+
+    const secondSync = await syncApplication({ manifest, expectToFail: false });
+
+    expect(secondSync.data.syncApplication.actions).toEqual([]);
+
+    await syncApplication({
+      manifest: buildManifest({ navigationMenuItems: [link] }),
+      expectToFail: false,
+    });
+
+    const [itemWithoutRule] = await findAppNavigationMenuItems();
+
+    expect(itemWithoutRule.conditionalAvailability).toBeNull();
+  }, 60000);
+
   it('should move existing menu items into a folder created in the same sync', async () => {
     await syncApplication({
       manifest: buildManifest({
@@ -190,7 +228,7 @@ describe('Manifest update - navigation menu items', () => {
     expect(itemsAfterFirstSync[0]).toMatchObject({
       type: NavigationMenuItemType.LINK,
       name: 'Child Link',
-      folderId: null,
+      parentId: null,
     });
 
     await syncApplication({
@@ -210,7 +248,7 @@ describe('Manifest update - navigation menu items', () => {
             icon: 'IconLink',
             position: 0,
             link: 'https://example.com',
-            folderUniversalIdentifier: TEST_FOLDER_ID,
+            parentUniversalIdentifier: TEST_FOLDER_ID,
           },
         ],
       }),
@@ -233,7 +271,7 @@ describe('Manifest update - navigation menu items', () => {
     expect(child).toMatchObject({
       type: NavigationMenuItemType.LINK,
       name: 'Child Link',
-      folderId: folder!.id,
+      parentId: folder!.id,
     });
   }, 60000);
 
@@ -255,7 +293,7 @@ describe('Manifest update - navigation menu items', () => {
             icon: 'IconLink',
             position: 1,
             link: 'https://example.com',
-            folderUniversalIdentifier: TEST_FOLDER_ID,
+            parentUniversalIdentifier: TEST_FOLDER_ID,
           },
         ],
       }),

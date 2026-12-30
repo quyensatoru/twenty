@@ -88,24 +88,24 @@ export const buildAttachmentStandardFlatIndexMetadatas = ({
     twentyStandardApplicationId,
     now,
   }),
-  workflowIdIndex: createStandardIndexFlatMetadata({
+  inboxThreadIdIndex: createStandardIndexFlatMetadata({
     objectName,
     workspaceId,
     context: {
-      indexName: 'workflowIdIndex',
-      relatedFieldNames: ['targetWorkflow'],
+      indexName: 'inboxThreadIdIndex',
+      relatedFieldNames: ['targetInboxThread'],
     },
     standardObjectMetadataRelatedEntityIds,
     dependencyFlatEntityMaps,
     twentyStandardApplicationId,
     now,
   }),
-  agentChatThreadIdIndex: createStandardIndexFlatMetadata({
+  messageIdIndex: createStandardIndexFlatMetadata({
     objectName,
     workspaceId,
     context: {
-      indexName: 'agentChatThreadIdIndex',
-      relatedFieldNames: ['targetAgentChatThread'],
+      indexName: 'messageIdIndex',
+      relatedFieldNames: ['targetMessage'],
     },
     standardObjectMetadataRelatedEntityIds,
     dependencyFlatEntityMaps,

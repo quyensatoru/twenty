@@ -1,9 +1,17 @@
+import { FieldMetadataOptionPageLayoutFiltersOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata-option/services/field-metadata-option-page-layout-filters-on-delete-side-effect-handler.service';
+import { FieldMetadataOptionPageLayoutFiltersOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata-option/services/field-metadata-option-page-layout-filters-on-update-side-effect-handler.service';
+import { PageLayoutWidgetFilterBindingsOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/page-layout-widget/services/page-layout-widget-filter-bindings-on-update-side-effect-handler.service';
 import { WorkflowVersionOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow/services/workflow-version-on-update-side-effect-handler.service';
 import { WorkflowVersionOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow/services/workflow-version-on-create-side-effect-handler.service';
 import { WorkflowVersionOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow/services/workflow-version-on-delete-side-effect-handler.service';
 import { WorkflowVersionDependenciesOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow-version/services/workflow-version-dependencies-on-delete-side-effect-handler.service';
 import { Module } from '@nestjs/common';
 
+import { InboxChannelDependentsOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/inbox-channel/services/inbox-channel-dependents-on-delete-side-effect-handler.service';
+
+import { FieldRelatedRecordPathsOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata/services/field-related-record-paths-on-delete-side-effect-handler.service';
+import { FieldRelationScopeViewFieldsOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata/services/field-relation-scope-view-fields-on-delete-side-effect-handler.service';
+import { FieldRelationTargetViewSortsOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata/services/field-relation-target-view-sorts-on-delete-side-effect-handler.service';
 import { FieldSearchFieldMetadataOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata/services/field-search-field-metadata-on-create-side-effect-handler.service';
 import { FieldSearchFieldMetadataOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata/services/field-search-field-metadata-on-delete-side-effect-handler.service';
 import { FieldIndexViewFieldOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/field-metadata/services/field-index-view-field-on-create-side-effect-handler.service';
@@ -33,14 +41,40 @@ import { ObjectSystemFieldsOnCreateSideEffectHandlerService } from 'src/engine/m
 import { ObjectSystemRelationsOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/object-metadata/services/object-system-relations-on-create-side-effect-handler.service';
 import { ObjectSystemRelationsOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/object-metadata/services/object-system-relations-on-update-side-effect-handler.service';
 import { ObjectSystemSideEffectsOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/object-metadata/services/object-system-side-effects-on-delete-side-effect-handler.service';
+import { ObjectRelatedRecordPathsOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/object-metadata/services/object-related-record-paths-on-delete-side-effect-handler.service';
 import { ObjectValidationRulesOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/object-metadata/services/object-validation-rules-on-delete-side-effect-handler.service';
+import { LogicFunctionTriggersOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/logic-function/services/logic-function-triggers-on-create-side-effect-handler.service';
+import { LogicFunctionTriggersOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/logic-function/services/logic-function-triggers-on-update-side-effect-handler.service';
+import { LogicFunctionTriggersOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/logic-function/services/logic-function-triggers-on-delete-side-effect-handler.service';
+import { AgentTriggersOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/agent/services/agent-triggers-on-create-side-effect-handler.service';
+import { AgentTriggersOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/agent/services/agent-triggers-on-update-side-effect-handler.service';
+import { AgentTriggersOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/agent/services/agent-triggers-on-delete-side-effect-handler.service';
+import { WorkflowTriggersOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow/services/workflow-triggers-on-create-side-effect-handler.service';
+import { WorkflowTriggersOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow/services/workflow-triggers-on-update-side-effect-handler.service';
+import { WorkflowTriggersOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow/services/workflow-triggers-on-delete-side-effect-handler.service';
+import { WorkflowVersionTriggersOnCreateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow-version/services/workflow-version-triggers-on-create-side-effect-handler.service';
+import { WorkflowVersionTriggersOnUpdateSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow-version/services/workflow-version-triggers-on-update-side-effect-handler.service';
+import { WorkflowVersionTriggersOnDeleteSideEffectHandlerService } from 'src/engine/metadata-modules/metadata-side-effect/handlers/workflow-version/services/workflow-version-triggers-on-delete-side-effect-handler.service';
 
 @Module({
   providers: [
+    LogicFunctionTriggersOnCreateSideEffectHandlerService,
+    LogicFunctionTriggersOnUpdateSideEffectHandlerService,
+    LogicFunctionTriggersOnDeleteSideEffectHandlerService,
+    AgentTriggersOnCreateSideEffectHandlerService,
+    AgentTriggersOnUpdateSideEffectHandlerService,
+    AgentTriggersOnDeleteSideEffectHandlerService,
+    InboxChannelDependentsOnDeleteSideEffectHandlerService,
     WorkflowVersionOnUpdateSideEffectHandlerService,
     WorkflowVersionOnCreateSideEffectHandlerService,
     WorkflowVersionOnDeleteSideEffectHandlerService,
     WorkflowVersionDependenciesOnDeleteSideEffectHandlerService,
+    WorkflowTriggersOnCreateSideEffectHandlerService,
+    WorkflowTriggersOnUpdateSideEffectHandlerService,
+    WorkflowTriggersOnDeleteSideEffectHandlerService,
+    WorkflowVersionTriggersOnCreateSideEffectHandlerService,
+    WorkflowVersionTriggersOnUpdateSideEffectHandlerService,
+    WorkflowVersionTriggersOnDeleteSideEffectHandlerService,
     FieldMorphRelationHeadOnCreateSideEffectHandlerService,
     FieldMorphRelationHeadOnDeleteSideEffectHandlerService,
     FieldUniqueBackingIndexOnCreateSideEffectHandlerService,
@@ -57,6 +91,9 @@ import { ObjectValidationRulesOnDeleteSideEffectHandlerService } from 'src/engin
     FieldSystemViewFieldsOnDeleteSideEffectHandlerService,
     FieldValidationRulesOnUpdateSideEffectHandlerService,
     FieldValidationRulesOnDeleteSideEffectHandlerService,
+    FieldRelatedRecordPathsOnDeleteSideEffectHandlerService,
+    FieldRelationScopeViewFieldsOnDeleteSideEffectHandlerService,
+    FieldRelationTargetViewSortsOnDeleteSideEffectHandlerService,
     ObjectSystemFieldsOnCreateSideEffectHandlerService,
     ObjectIndexViewOnCreateSideEffectHandlerService,
     ObjectRecordPageOnCreateSideEffectHandlerService,
@@ -71,6 +108,10 @@ import { ObjectValidationRulesOnDeleteSideEffectHandlerService } from 'src/engin
     ObjectRecordPageLabelIdentifierOnUpdateSideEffectHandlerService,
     ObjectSystemSideEffectsOnDeleteSideEffectHandlerService,
     ObjectValidationRulesOnDeleteSideEffectHandlerService,
+    ObjectRelatedRecordPathsOnDeleteSideEffectHandlerService,
+    PageLayoutWidgetFilterBindingsOnUpdateSideEffectHandlerService,
+    FieldMetadataOptionPageLayoutFiltersOnUpdateSideEffectHandlerService,
+    FieldMetadataOptionPageLayoutFiltersOnDeleteSideEffectHandlerService,
   ],
 })
 export class MetadataSideEffectHandlersModule {}

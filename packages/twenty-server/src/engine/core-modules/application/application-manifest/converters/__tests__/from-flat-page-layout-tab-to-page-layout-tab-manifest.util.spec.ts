@@ -33,6 +33,7 @@ const TAB_MANIFEST: Required<
 > = {
   universalIdentifier: TAB_UID,
   title: 'Overview',
+  conditionalAvailability: 'device == "MOBILE"',
   position: 10,
   icon: 'IconHome',
   layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,

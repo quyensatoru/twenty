@@ -5,27 +5,25 @@ import { useForm } from 'react-hook-form';
 import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { WebhookFormMode } from '@/settings/developers/constants/WebhookFormMode';
 import { addEmptyOperationIfNecessary } from '@/settings/developers/utils/addEmptyOperationIfNecessary';
-import {
-  createWebhookCreateInput,
-  createWebhookUpdateInput,
-} from '@/settings/developers/utils/createWebhookInput';
+import { createWebhookInput } from '@/settings/developers/utils/createWebhookInput';
 import { parseOperationsFromStrings } from '@/settings/developers/utils/parseOperationsFromStrings';
 import {
   getWebhookFormSchema,
   type WebhookFormValues,
 } from '@/settings/developers/validation-schemas/webhookFormSchema';
 import { useMutation, useQuery } from '@apollo/client/react';
-import { t } from '@lingui/core/macro';
 import { SettingsPath } from 'twenty-shared/types';
 import { useToast } from 'twenty-ui/components/feedback';
 import {
   CreateWebhookDocument,
   DeleteWebhookDocument,
+  GetApiKeyRolesDocument,
   GetWebhookDocument,
   UpdateWebhookDocument,
 } from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
 import { SETTINGS_DEVELOPERS_TABS } from '@/settings/developers/constants/SettingsDevelopersTabs';
+import { useLingui } from '@lingui/react/macro';
 
 type UseWebhookFormProps = {
   webhookId?: string;
@@ -37,9 +35,11 @@ const DEFAULT_FORM_VALUES: WebhookFormValues = {
   description: '',
   operations: addEmptyOperationIfNecessary([{ object: '*', action: '*' }]),
   secret: '',
+  roleId: '',
 };
 
 export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
+  const { t } = useLingui();
   const navigate = useNavigateSettings();
   const { enqueueToast } = useToast();
 
@@ -50,7 +50,7 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
   const [deleteWebhook] = useMutation(DeleteWebhookDocument);
 
   const formConfig = useForm<WebhookFormValues>({
-    mode: isCreationMode ? 'onSubmit' : 'onTouched',
+    mode: 'onTouched',
     resolver: zodResolver(getWebhookFormSchema()),
     defaultValues: DEFAULT_FORM_VALUES,
   });
@@ -66,10 +66,19 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
     },
   });
 
+  const {
+    data: rolesData,
+    loading: rolesLoading,
+    error: rolesError,
+  } = useQuery(GetApiKeyRolesDocument);
+  const roles = rolesData?.getApiKeyRoles ?? [];
+
   useEffect(() => {
     if (webhookData) {
       const webhook = webhookData.webhook;
-      if (!webhook) return;
+      if (!webhook) {
+        return;
+      }
 
       const baseOperations = webhook?.operations?.length
         ? parseOperationsFromStrings(webhook.operations)
@@ -81,6 +90,7 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
         description: webhook.description || '',
         operations,
         secret: webhook.secret || '',
+        roleId: webhook.role?.id ?? '',
       });
     }
   }, [webhookData, formConfig]);
@@ -92,7 +102,7 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
 
   const handleCreate = async (formValues: WebhookFormValues) => {
     try {
-      const input = createWebhookCreateInput(formValues);
+      const input = createWebhookInput(formValues);
       const { data } = await createWebhook({ variables: { input } });
       const createdWebhook = data?.createWebhook;
 
@@ -127,9 +137,10 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
     }
 
     try {
-      const input = createWebhookUpdateInput(formValues);
       const { data } = await updateWebhook({
-        variables: { input: { id: webhookId, update: input } },
+        variables: {
+          input: { id: webhookId, update: createWebhookInput(formValues) },
+        },
       });
       const updatedWebhook = data?.updateWebhook;
 
@@ -213,13 +224,14 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
 
   return {
     formConfig,
-    loading,
+    loading: loading || rolesLoading,
+    roles,
     canSave,
     handleSave,
     updateOperation,
     removeOperation,
     handleDelete,
     isCreationMode,
-    error,
+    error: error ?? rolesError,
   };
 };

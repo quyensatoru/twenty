@@ -1,15 +1,19 @@
-import { CoreObjectNameSingular } from 'twenty-shared/types';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { type RecordGqlOperationSignatureFactory } from '@/object-record/graphql/types/RecordGqlOperationSignatureFactory';
 import { QUERY_MAX_RECORDS } from 'twenty-shared/constants';
 
 type FetchAllThreadMessagesOperationSignatureFactory = {
   messageThreadId: string | null;
+  isNewestFirst?: boolean;
 };
 
 export const fetchAllThreadMessagesOperationSignatureFactory: RecordGqlOperationSignatureFactory<
   FetchAllThreadMessagesOperationSignatureFactory
-> = ({ messageThreadId }: FetchAllThreadMessagesOperationSignatureFactory) => ({
-  objectNameSingular: CoreObjectNameSingular.Message,
+> = ({
+  messageThreadId,
+  isNewestFirst = false,
+}: FetchAllThreadMessagesOperationSignatureFactory) => ({
+  objectNameSingular: StandardObjectNameSingular.Message,
   variables: {
     filter: {
       messageThreadId: {
@@ -18,7 +22,7 @@ export const fetchAllThreadMessagesOperationSignatureFactory: RecordGqlOperation
     },
     orderBy: [
       {
-        receivedAt: 'AscNullsLast',
+        receivedAt: isNewestFirst ? 'DescNullsFirst' : 'AscNullsLast',
       },
     ],
     limit: QUERY_MAX_RECORDS,
@@ -32,6 +36,11 @@ export const fetchAllThreadMessagesOperationSignatureFactory: RecordGqlOperation
     text: true,
     receivedAt: true,
     isDraft: true,
+    isEdited: true,
+    attachments: {
+      id: true,
+      file: true,
+    },
     messageThread: {
       id: true,
     },
@@ -42,6 +51,11 @@ export const fetchAllThreadMessagesOperationSignatureFactory: RecordGqlOperation
       handle: true,
       person: true,
       workspaceMember: true,
+    },
+    messageChannelMessageAssociations: {
+      id: true,
+      messageChannelId: true,
+      direction: true,
     },
   },
 });

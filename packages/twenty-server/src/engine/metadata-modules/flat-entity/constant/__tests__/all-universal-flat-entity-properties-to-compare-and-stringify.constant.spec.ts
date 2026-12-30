@@ -26,7 +26,7 @@ describe('ALL_UNIVERSAL_FLAT_ENTITY_PROPERTIES_TO_COMPARE_AND_STRINGIFY', () => 
         'targetObjectMetadataUniversalIdentifier',
         'viewUniversalIdentifier',
         'pageLayoutUniversalIdentifier',
-        'folderUniversalIdentifier',
+        'parentUniversalIdentifier',
       ]),
     );
   });

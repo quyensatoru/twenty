@@ -5,6 +5,7 @@ import request from 'supertest';
 import { buildBaseManifest } from 'test/integration/metadata/suites/application/utils/build-base-manifest.util';
 import { buildNpmRegistryPackage } from 'test/integration/metadata/suites/application/utils/build-npm-registry-package.util';
 import { cleanupApplicationAndAppRegistration } from 'test/integration/metadata/suites/application/utils/cleanup-application-and-app-registration.util';
+import { computeNpmIntegrity } from 'test/integration/metadata/suites/application/utils/compute-npm-integrity.util';
 import { createAppTarball } from 'test/integration/metadata/suites/application/utils/create-app-tarball.util';
 import { findApplicationRegistrationByUniversalIdentifier } from 'test/integration/metadata/suites/application/utils/find-application-registration-by-universal-identifier.util';
 import { insertCatalogApplicationRegistration } from 'test/integration/metadata/suites/application/utils/insert-catalog-application-registration.util';
@@ -15,7 +16,7 @@ import { makeAdminPanelApiRequest } from 'test/integration/twenty-config/utils/m
 import { getAppProviderByClassName } from 'test/integration/utils/get-app-provider-by-class-name.util';
 import { type DataSource } from 'typeorm';
 
-import { MARKETPLACE_VETTED_APPLICATIONS } from 'src/engine/core-modules/application/application-marketplace/constants/marketplace-vetted-applications.constant';
+import { MARKETPLACE_FEATURED_APPLICATIONS } from 'src/engine/core-modules/application/application-marketplace/constants/marketplace-featured-applications.constant';
 import { type ApplicationRegistrationVersionService } from 'src/engine/core-modules/application/application-registration-version/application-registration-version.service';
 import { type ApplicationPackageFetcherService } from 'src/engine/core-modules/application/application-package/application-package-fetcher.service';
 import { type ApplicationRegistrationLookupService } from 'src/engine/core-modules/application/application-registration/application-registration-lookup/application-registration-lookup.service';
@@ -36,7 +37,16 @@ const MARKETPLACE_QUERY = `
       sourcePackage
       category
       logoUrl
-      isVetted
+      isListed
+    }
+  }
+`;
+
+const PUBLIC_MARKETPLACE_QUERY = `
+  query {
+    publicMarketplaceApps {
+      id
+      isListed
     }
   }
 `;
@@ -88,6 +98,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
 
   describe('findManyMarketplaceApps', () => {
     const npmUid = crypto.randomUUID();
+    const unlistedNpmUid = crypto.randomUUID();
     const tarballUid = crypto.randomUUID();
     const curatedUid = 'a1b2c3d4-0000-0000-0000-000000000001';
     const serverCompatibleUid = crypto.randomUUID();
@@ -102,6 +113,13 @@ describe('Marketplace Catalog Sync (integration)', () => {
         universalIdentifier: npmUid,
         name: 'Test Catalog App',
         sourcePackage: '@test/catalog-app',
+      });
+
+      await insertCatalogRegistration({
+        universalIdentifier: unlistedNpmUid,
+        name: 'Unlisted Catalog App',
+        sourcePackage: '@test/unlisted-catalog-app',
+        isListed: false,
       });
 
       const tarballId = crypto.randomUUID();
@@ -187,6 +205,31 @@ describe('Marketplace Catalog Sync (integration)', () => {
       expect(testApp.sourcePackage).toBe('@test/catalog-app');
     });
 
+    it('should return unlisted npm registrations flagged as unlisted', async () => {
+      const res = await gqlRequest(MARKETPLACE_QUERY).expect(200);
+      const apps = res.body.data.findManyMarketplaceApps;
+
+      expect(
+        apps.find((app: { id: string }) => app.id === npmUid),
+      ).toMatchObject({ isListed: true });
+      expect(
+        apps.find((app: { id: string }) => app.id === unlistedNpmUid),
+      ).toMatchObject({ isListed: false });
+    });
+
+    it('should only return listed registrations publicly', async () => {
+      const res = await request(baseUrl)
+        .post('/metadata')
+        .send({ query: PUBLIC_MARKETPLACE_QUERY })
+        .expect(200);
+      const appIds = res.body.data.publicMarketplaceApps.map(
+        (app: { id: string }) => app.id,
+      );
+
+      expect(appIds).toContain(npmUid);
+      expect(appIds).not.toContain(unlistedNpmUid);
+    });
+
     it('should not return tarball-sourced registrations', async () => {
       const res = await gqlRequest(MARKETPLACE_QUERY).expect(200);
       const apps = res.body.data.findManyMarketplaceApps;
@@ -235,8 +278,8 @@ describe('Marketplace Catalog Sync (integration)', () => {
 
   describe('catalog sync', () => {
     it.each([true, false])(
-      'preserves the admin choice isVetted=%s',
-      async (isVetted) => {
+      'preserves the admin choice isListed=%s',
+      async (isListed) => {
         const applicationRegistrationService =
           getAppProviderByClassName<ApplicationRegistrationService>(
             'ApplicationRegistrationService',
@@ -245,16 +288,16 @@ describe('Marketplace Catalog Sync (integration)', () => {
           getAppProviderByClassName<ApplicationRegistrationLookupService>(
             'ApplicationRegistrationLookupService',
           );
-        const universalIdentifier = isVetted
+        const universalIdentifier = isListed
           ? crypto.randomUUID()
-          : MARKETPLACE_VETTED_APPLICATIONS[0].universalIdentifier;
+          : MARKETPLACE_FEATURED_APPLICATIONS[0].universalIdentifier;
         const catalogParams = {
           universalIdentifier,
-          name: 'Vetted catalog sync test',
+          name: 'Listing catalog sync test',
           sourceType: ApplicationRegistrationSourceType.NPM,
-          sourcePackage: isVetted
-            ? '@test/vetted-catalog-sync'
-            : MARKETPLACE_VETTED_APPLICATIONS[0].sourcePackage,
+          sourcePackage: isListed
+            ? '@test/listing-catalog-sync'
+            : MARKETPLACE_FEATURED_APPLICATIONS[0].sourcePackage,
           latestAvailableVersion: '1.0.0',
           manifest: buildBaseManifest({
             appId: universalIdentifier,
@@ -276,7 +319,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
               universalIdentifier,
             );
 
-          expect(registration).toMatchObject({ isVetted: !isVetted });
+          expect(registration).toMatchObject({ isListed: !isListed });
 
           const updateResponse = await makeAdminPanelApiRequest({
             query: gql`
@@ -285,19 +328,19 @@ describe('Marketplace Catalog Sync (integration)', () => {
               ) {
                 updateAdminApplicationRegistration(input: $input) {
                   id
-                  isVetted
+                  isListed
                 }
               }
             `,
             variables: {
-              input: { id: registration?.id, update: { isVetted } },
+              input: { id: registration?.id, update: { isListed } },
             },
           });
 
           expect(updateResponse.body.errors).toBeUndefined();
           expect(
             updateResponse.body.data.updateAdminApplicationRegistration,
-          ).toMatchObject({ isVetted });
+          ).toMatchObject({ isListed });
 
           await applicationRegistrationService.upsertFromCatalog(catalogParams);
 
@@ -306,7 +349,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
               query FindOneAdminApplicationRegistration($id: String!) {
                 findOneAdminApplicationRegistration(id: $id) {
                   id
-                  isVetted
+                  isListed
                 }
               }
             `,
@@ -316,7 +359,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
           expect(refreshedResponse.body.errors).toBeUndefined();
           expect(
             refreshedResponse.body.data.findOneAdminApplicationRegistration,
-          ).toMatchObject({ isVetted });
+          ).toMatchObject({ isListed });
         } finally {
           await ds.query(
             `DELETE FROM core."applicationRegistration" WHERE "universalIdentifier" = $1`,
@@ -328,7 +371,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
   });
 
   describe('catalog sync source package pinning', () => {
-    const OFFICIAL_APPLICATION = MARKETPLACE_VETTED_APPLICATIONS[0];
+    const OFFICIAL_APPLICATION = MARKETPLACE_FEATURED_APPLICATIONS[0];
 
     it('does not let another package overwrite an existing registration', async () => {
       const universalIdentifier = crypto.randomUUID();
@@ -696,7 +739,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
       });
     });
 
-    it('records each catalog version once with the registry tarball URL', async () => {
+    it('records each catalog version once with the registry tarball URL and integrity', async () => {
       const universalIdentifier = crypto.randomUUID();
       const registrationId = await insertCatalogRegistration({
         universalIdentifier,
@@ -705,6 +748,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
         latestAvailableVersion: '1.0.0',
       });
       const tarballUrl = `https://registry.example.com/${SOURCE_PACKAGE}/-/versioned-app-2.0.0.tgz`;
+      const integrity = computeNpmIntegrity('versioned-app-2.0.0');
       const syncVersionTwo = () =>
         syncMarketplaceCatalogFromRegistryPackage({
           packageName: SOURCE_PACKAGE,
@@ -714,10 +758,11 @@ describe('Marketplace Catalog Sync (integration)', () => {
             roleId: crypto.randomUUID(),
           }),
           tarballUrl,
+          integrity,
         });
       const findVersionRows = () =>
         ds.query(
-          `SELECT version, "sourceType", "sourcePackage", "tarballUrl"
+          `SELECT version, "sourceType", "sourcePackage", "tarballUrl", integrity
            FROM core."applicationRegistrationVersion"
            WHERE "applicationRegistrationId" = $1`,
           [registrationId],
@@ -729,7 +774,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
         getAppProviderByClassName<ApplicationPackageFetcherService>(
           'ApplicationPackageFetcherService',
         ),
-        'findRegistryTarballUrl',
+        'findRegistryArtifact',
       );
 
       try {
@@ -753,6 +798,7 @@ describe('Marketplace Catalog Sync (integration)', () => {
           sourceType: 'npm',
           sourcePackage: SOURCE_PACKAGE,
           tarballUrl,
+          integrity,
         },
       ]);
     });
@@ -798,6 +844,45 @@ describe('Marketplace Catalog Sync (integration)', () => {
           tarballUrl,
         },
       ]);
+    });
+
+    it('fills the integrity of a version recorded before integrity was kept', async () => {
+      const universalIdentifier = crypto.randomUUID();
+      const registrationId = await insertCatalogRegistration({
+        universalIdentifier,
+        name: 'Versioned App',
+        sourcePackage: SOURCE_PACKAGE,
+        latestAvailableVersion: '1.0.0',
+      });
+      const tarballUrl = `https://registry.example.com/${SOURCE_PACKAGE}/-/versioned-app-1.0.0.tgz`;
+      const integrity = computeNpmIntegrity('versioned-app-1.0.0');
+
+      await ds.query(
+        `INSERT INTO core."applicationRegistrationVersion"
+          ("applicationRegistrationId", version, "sourceType", "sourcePackage", "tarballUrl")
+         VALUES ($1, '1.0.0', 'npm', $2, $3)`,
+        [registrationId, SOURCE_PACKAGE, tarballUrl],
+      );
+
+      await syncMarketplaceCatalogFromRegistryPackage({
+        packageName: SOURCE_PACKAGE,
+        version: '1.0.0',
+        manifest: buildBaseManifest({
+          appId: universalIdentifier,
+          roleId: crypto.randomUUID(),
+        }),
+        tarballUrl,
+        integrity,
+      });
+
+      expect(
+        await ds.query(
+          `SELECT version, integrity
+           FROM core."applicationRegistrationVersion"
+           WHERE "applicationRegistrationId" = $1`,
+          [registrationId],
+        ),
+      ).toEqual([{ version: '1.0.0', integrity }]);
     });
 
     it('leaves a version unrecorded until the registry provides its artifact', async () => {
@@ -885,6 +970,53 @@ describe('Marketplace Catalog Sync (integration)', () => {
       expect(registryStub.requestedUrls).toEqual([
         `${registryBaseUrl}/${encodeURIComponent(SOURCE_PACKAGE)}/2.0.0`,
       ]);
+      expect(
+        await ds.query(
+          `SELECT id FROM core."applicationRegistrationVersion"
+           WHERE "applicationRegistrationId" = $1`,
+          [registrationId],
+        ),
+      ).toEqual([]);
+    });
+
+    it('leaves a version unrecorded when the registry metadata describes another version', async () => {
+      const universalIdentifier = crypto.randomUUID();
+      const registrationId = await insertCatalogRegistration({
+        universalIdentifier,
+        name: 'Versioned App',
+        sourcePackage: SOURCE_PACKAGE,
+        latestAvailableVersion: '1.0.0',
+      });
+      const registryBaseUrl = getAppProviderByClassName<TwentyConfigService>(
+        'TwentyConfigService',
+      )
+        .get('APP_REGISTRY_URL')
+        .replace(/\/$/, '');
+      const manifest = buildBaseManifest({
+        appId: universalIdentifier,
+        roleId: crypto.randomUUID(),
+      });
+      const registryStub = stubNpmRegistry(
+        await buildNpmRegistryPackage({
+          registryBaseUrl,
+          packageName: SOURCE_PACKAGE,
+          version: '2.0.0',
+          manifestJson: JSON.stringify(manifest),
+          metadataVersion: '9.9.9',
+        }),
+      );
+
+      try {
+        await syncMarketplaceCatalogFromRegistryPackage({
+          packageName: SOURCE_PACKAGE,
+          version: '2.0.0',
+          manifest,
+          shouldStubRegistryTarball: false,
+        });
+      } finally {
+        registryStub.restore();
+      }
+
       expect(
         await ds.query(
           `SELECT id FROM core."applicationRegistrationVersion"

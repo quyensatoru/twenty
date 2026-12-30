@@ -1,9 +1,10 @@
-import { SettingsRolePermissionsObjectLevelSection } from '@/settings/roles/role-permissions/object-level-permissions/components/SettingsRolePermissionsObjectLevelSection';
-import { SettingsRolePermissionsObjectsSection } from '@/settings/roles/role-permissions/objects-permissions/components/SettingsRolePermissionsObjectsSection';
-import { SettingsRolePermissionsSettingsSection } from '@/settings/roles/role-permissions/permission-flags/components/SettingsRolePermissionsSettingsSection';
-import { SettingsRolePermissionsToolSection } from '@/settings/roles/role-permissions/permission-flags/components/SettingsRolePermissionsToolSection';
+import { SettingsRolePermissionsApplicationsSection } from '@/settings/roles/role-permissions/applications/components/SettingsRolePermissionsApplicationsSection';
+import { SettingsRolePermissionsObjectsSection } from '@/settings/roles/role-permissions/object-overrides/components/SettingsRolePermissionsObjectsSection';
+import { type ApplicationGrantConstraints } from '@/settings/roles/role-permissions/object-overrides/types/ApplicationGrantConstraints';
+import { SettingsRolePermissionsTwentySection } from '@/settings/roles/role-permissions/permission-flags/components/SettingsRolePermissionsTwentySection';
 import { SettingsRoleDraftSyncEffect } from '@/settings/roles/role/components/SettingsRoleDraftSyncEffect';
-import { SettingsRolePermissionsAgentChatChannelsSection } from '@/settings/roles/role-permissions/agent-chat-channels/components/SettingsRolePermissionsAgentChatChannelsSection';
+import { SettingsRolePermissionsVisibilitySection } from '@/settings/roles/role-permissions/visibility/components/SettingsRolePermissionsVisibilitySection';
+import { SettingsRolePermissionsInboxChannelsSection } from '@/settings/roles/role-permissions/inbox-channels/components/SettingsRolePermissionsInboxChannelsSection';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
 import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
 import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
@@ -21,14 +22,19 @@ const StyledRolePermissionsContainer = styled.div`
 
 type SettingsRolePermissionsProps = {
   roleId: string;
-  isEditable: boolean;
+  // TODO(@charlesBochet): temporary Admin record permissions exception, remove once the workspace owns Admin's record permissions
+  areRecordPermissionsEditable: boolean;
+  arePermissionFlagsEditable: boolean;
   fromAgentId?: string;
+  applicationGrantConstraints?: ApplicationGrantConstraints;
 };
 
 export const SettingsRolePermissions = ({
   roleId,
-  isEditable,
+  areRecordPermissionsEditable,
+  arePermissionFlagsEditable,
   fromAgentId,
+  applicationGrantConstraints,
 }: SettingsRolePermissionsProps) => {
   const isAiChatInboxEnabled = useIsFeatureEnabled(
     FeatureFlagKey.IS_AI_CHAT_INBOX_ENABLED,
@@ -38,7 +44,7 @@ export const SettingsRolePermissions = ({
     roleId,
   );
 
-  const shouldShowAgentChatChannelsSection =
+  const shouldShowInboxChannelsSection =
     isAiChatInboxEnabled &&
     settingsDraftRole.canBeAssignedToUsers &&
     !isDefined(fromAgentId);
@@ -48,25 +54,24 @@ export const SettingsRolePermissions = ({
       <SettingsRoleDraftSyncEffect roleId={roleId} />
       <SettingsRolePermissionsObjectsSection
         roleId={roleId}
-        isEditable={isEditable}
+        isEditable={areRecordPermissionsEditable}
+        applicationGrantConstraints={applicationGrantConstraints}
       />
-      <SettingsRolePermissionsObjectLevelSection
+      <SettingsRolePermissionsTwentySection
         roleId={roleId}
-        fromAgentId={fromAgentId}
-        isEditable={isEditable}
+        isEditable={arePermissionFlagsEditable}
+        applicationGrantConstraints={applicationGrantConstraints}
       />
-      <SettingsRolePermissionsSettingsSection
+      <SettingsRolePermissionsApplicationsSection
         roleId={roleId}
-        isEditable={isEditable}
+        isEditable={arePermissionFlagsEditable}
+        applicationGrantConstraints={applicationGrantConstraints}
       />
-      <SettingsRolePermissionsToolSection
-        roleId={roleId}
-        isEditable={isEditable}
-      />
-      {shouldShowAgentChatChannelsSection && (
-        <SettingsRolePermissionsAgentChatChannelsSection
+      <SettingsRolePermissionsVisibilitySection roleId={roleId} />
+      {shouldShowInboxChannelsSection && (
+        <SettingsRolePermissionsInboxChannelsSection
           roleId={roleId}
-          isEditable={isEditable}
+          isEditable={arePermissionFlagsEditable}
         />
       )}
     </StyledRolePermissionsContainer>

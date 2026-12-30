@@ -1,6 +1,7 @@
 import { isDefined } from 'twenty-shared/utils';
-import { v4 as uuidv4 } from 'uuid';
+import { v7 } from 'uuid';
 
+import { fromCommandMenuItemExpressionsToConditionalRules } from 'src/engine/metadata-modules/flat-command-menu-item/utils/from-command-menu-item-expressions-to-conditional-rules.util';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { CommandMenuItemAvailabilityType } from 'twenty-shared/types';
 import { EngineComponentKey } from 'src/engine/metadata-modules/command-menu-item/enums/engine-component-key.enum';
@@ -25,7 +26,7 @@ export const fromCreateCommandMenuItemInputToFlatCommandMenuItemToCreate = ({
   AllFlatEntityMaps,
   'flatObjectMetadataMaps' | 'flatFrontComponentMaps' | 'flatPageLayoutMaps'
 >): FlatCommandMenuItem => {
-  const id = uuidv4();
+  const id = v7();
   const now = new Date().toISOString();
 
   const isNavigation =
@@ -67,6 +68,14 @@ export const fromCreateCommandMenuItemInputToFlatCommandMenuItemToCreate = ({
     },
   });
 
+  const conditionalRulesFromExpressions =
+    fromCommandMenuItemExpressionsToConditionalRules({
+      conditionalAvailabilityExpression:
+        createCommandMenuItemInput.conditionalAvailabilityExpression,
+      conditionalPinnedExpression:
+        createCommandMenuItemInput.conditionalPinnedExpression,
+    });
+
   return {
     id,
     universalIdentifier: id,
@@ -88,10 +97,19 @@ export const fromCreateCommandMenuItemInputToFlatCommandMenuItemToCreate = ({
       CommandMenuItemAvailabilityType.GLOBAL,
     availabilityObjectMetadataId:
       createCommandMenuItemInput.availabilityObjectMetadataId ?? null,
-    conditionalAvailabilityExpression:
-      createCommandMenuItemInput.conditionalAvailabilityExpression ?? null,
+    availabilityNativePageKey:
+      createCommandMenuItemInput.availabilityNativePageKey ?? null,
+    conditionalAvailabilityExpression: isDefined(
+      createCommandMenuItemInput.conditionalAvailability,
+    )
+      ? null
+      : (createCommandMenuItemInput.conditionalAvailabilityExpression ?? null),
     conditionalPinnedExpression:
       createCommandMenuItemInput.conditionalPinnedExpression ?? null,
+    conditionalAvailability:
+      createCommandMenuItemInput.conditionalAvailability ??
+      conditionalRulesFromExpressions.conditionalAvailability,
+    conditionalPinned: conditionalRulesFromExpressions.conditionalPinned,
     availabilityObjectMetadataUniversalIdentifier,
     navigationTargetObjectMetadataId,
     navigationTargetObjectMetadataUniversalIdentifier,

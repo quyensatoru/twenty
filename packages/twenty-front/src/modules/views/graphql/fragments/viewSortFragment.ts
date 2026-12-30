@@ -6,9 +6,10 @@ export const VIEW_SORT_FRAGMENT = gql`
     fieldMetadataId
     direction
     subFieldName
+    relationTargetFieldMetadataId
     viewId
+    isActive
     createdAt
-    deletedAt
     updatedAt
   }
 `;

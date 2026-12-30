@@ -1,4 +1,5 @@
-import { AppPath, CoreObjectNameSingular } from 'twenty-shared/types';
+import { MESSAGE_CAMPAIGN_DUPLICATED_FIELD_NAMES } from 'twenty-shared/constants';
+import { AppPath, StandardObjectNameSingular } from 'twenty-shared/types';
 import { appendCopySuffix, isDefined } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
 import { v4 } from 'uuid';
@@ -17,11 +18,11 @@ export const DuplicateMessageCampaignSingleRecordCommand = () => {
   const navigateApp = useNavigateApp();
 
   const { findOneRecord: findCampaign } = useLazyFindOneRecord<MessageCampaign>(
-    { objectNameSingular: CoreObjectNameSingular.MessageCampaign },
+    { objectNameSingular: StandardObjectNameSingular.MessageCampaign },
   );
 
   const { createOneRecord: createMessageCampaign } = useCreateOneRecord({
-    objectNameSingular: CoreObjectNameSingular.MessageCampaign,
+    objectNameSingular: StandardObjectNameSingular.MessageCampaign,
   });
 
   if (!isDefined(campaignId)) {
@@ -42,7 +43,9 @@ export const DuplicateMessageCampaignSingleRecordCommand = () => {
       },
     });
 
-    if (!isDefined(campaign)) {
+    const foundCampaign = campaign;
+
+    if (!isDefined(foundCampaign)) {
       return;
     }
 
@@ -50,16 +53,17 @@ export const DuplicateMessageCampaignSingleRecordCommand = () => {
 
     await createMessageCampaign({
       id: duplicatedCampaignId,
-      name: appendCopySuffix(campaign.name),
-      subject: campaign.subject,
-      bodyTemplate: campaign.bodyTemplate,
-      fromAddress: campaign.fromAddress,
-      listId: campaign.listId,
-      unsubscribeTopicId: campaign.unsubscribeTopicId,
+      name: appendCopySuffix(foundCampaign.name),
+      ...Object.fromEntries(
+        MESSAGE_CAMPAIGN_DUPLICATED_FIELD_NAMES.map((fieldName) => [
+          fieldName,
+          foundCampaign[fieldName],
+        ]),
+      ),
     });
 
     navigateApp(AppPath.RecordShowPage, {
-      objectNameSingular: CoreObjectNameSingular.MessageCampaign,
+      objectNameSingular: StandardObjectNameSingular.MessageCampaign,
       objectRecordId: duplicatedCampaignId,
     });
   };

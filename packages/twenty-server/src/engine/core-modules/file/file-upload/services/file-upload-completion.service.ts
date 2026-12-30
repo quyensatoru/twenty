@@ -24,7 +24,7 @@ import {
   fileFolderConfigs,
 } from 'src/engine/core-modules/file/interfaces/file-folder.interface';
 import { extractFileInfoOrThrow } from 'src/engine/core-modules/file/utils/extract-file-info-or-throw.utils';
-import { removeFileFolderFromFileEntityPath } from 'src/engine/core-modules/file/utils/remove-file-folder-from-file-entity-path.utils';
+import { removeFileFolderFromFileEntityPath } from 'src/engine/core-modules/file/utils/remove-file-folder-from-file-entity-path.util';
 import { sanitizeFile } from 'src/engine/core-modules/file/utils/sanitize-file.util';
 import { StreamSizeExceededError } from 'src/utils/stream-size-exceeded-error';
 import { streamToBuffer } from 'src/utils/stream-to-buffer';
@@ -56,10 +56,18 @@ export class FileUploadCompletionService {
     return Promise.all(
       requests.map(async (request) => {
         try {
+          const storageLocation =
+            this.getApplicationFileStorageLocation(request);
           const value = await this.completeUploadedFile({
             workspaceId: request.workspaceId,
             file: request.file,
-            storageLocation: this.getApplicationFileStorageLocation(request),
+            storageLocation,
+          });
+
+          await this.fileStorageService.saveContentSha256({
+            workspaceId: request.workspaceId,
+            fileId: request.file.id,
+            resourceIdentifier: storageLocation,
           });
 
           return { success: true as const, value };

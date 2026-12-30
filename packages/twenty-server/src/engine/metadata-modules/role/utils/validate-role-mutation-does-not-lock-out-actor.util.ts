@@ -1,4 +1,7 @@
-import { PermissionFlagType } from 'twenty-shared/constants';
+import {
+  PermissionFlagType,
+  SystemPermissionFlag,
+} from 'twenty-shared/constants';
 
 import { type FlatRolePermissionFlagMaps } from 'src/engine/metadata-modules/flat-role-permission-flag/types/flat-role-permission-flag-maps.type';
 import { type FlatRole } from 'src/engine/metadata-modules/flat-role/types/flat-role.type';
@@ -7,7 +10,7 @@ import {
   PermissionsException,
   PermissionsExceptionCode,
   PermissionsExceptionMessage,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
+} from 'src/engine/permissions/permissions.exception';
 
 // Non-editable roles are left to the more accurate downstream ROLE_NOT_EDITABLE error
 export const validateRoleDeletionDoesNotLockOutActorOrThrow = ({
@@ -48,7 +51,8 @@ export const validateRoleUpdateDoesNotLockOutActorOrThrow = ({
 
   const hasExplicitRolesPermissionFlag = flatRoleHasPermissionFlag({
     flatRole,
-    permissionFlag: PermissionFlagType.ROLES,
+    permissionFlagUniversalIdentifier:
+      SystemPermissionFlag[PermissionFlagType.ROLES],
     flatRolePermissionFlagMaps,
   });
 

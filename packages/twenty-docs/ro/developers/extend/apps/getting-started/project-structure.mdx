@@ -5,13 +5,14 @@ description: Ce conține o aplicație Twenty generată — fișiere, foldere și
 
 import { PageBanner } from "/snippets/page-banner.mdx"
 
-## Prezentare generală
+## Prezentare generală {#overview}
 
 O aplicație nouă generată de `twenty app init` arată astfel:
 
 ```text filename="my-twenty-app/"
 my-twenty-app/
   package.json
+  yarn.lock                                 # Created by app init; used by yarn install
   src/
     application-config.ts                   # Required — your app's entry point
     default-role.ts                         # Permissions for logic functions
@@ -28,6 +29,7 @@ my-twenty-app/
     __tests__/
       application-config.test.ts            # Unit test
       global-setup.ts                       # Integration test setup (sync + uninstall)
+      run-twenty.ts                         # CLI subprocess helper for tests
       schema.integration-test.ts            # Integration test against a live server
   .github/workflows/
     ci.yml                                  # Lint, typecheck, unit + integration tests
@@ -44,7 +46,7 @@ my-twenty-app/
   README.md, AGENTS.md, CLAUDE.md, CHANGELOG.md, SETUP.md
 ```
 
-## Fișiere cheie
+## Fișiere cheie {#key-files}
 
 | Fișier / Folder                                                            | Scop                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,7 +54,7 @@ my-twenty-app/
 | `src/default-role.ts`                                                      | Rol implicit care controlează la ce pot avea acces funcțiile logice.                                                                                                                                                                                                                                                                                                                                                                          |
 | `src/constants/universal-identifiers.ts`                                   | UUID-uri generate automat și metadate (nume afișat, descriere).                                                                                                                                                                                                                                                                                                                                                                               |
 | `src/front-components/`, `src/navigation-menu-items/`, `src/page-layouts/` | O pagină de bun venit inițială: o componentă de interfață randată de un layout de pagină autonom, accesibilă din bara laterală.                                                                                                                                                                                                                                                                                                               |
-| `src/logic-functions/health-check.ts`                                      | O [verificare a stării de sănătate](/ro/developers/extend/apps/logic/logic-functions#health-check) de bază care raportează `ok`. Completați-o pentru a evidenția problemele de configurare pe care doar aplicația dvs. le poate detecta.                                                                                                                                                                                                         |
+| `src/logic-functions/health-check.ts`                                      | Un început [bilanț de sănătate](/ro/developers/extend/apps/logic/logic-functions#health-check) raportând `OK`. Completați-o pentru a evidenția problemele de configurare pe care doar aplicația dvs. le poate detecta.                                                                                                                                                                                                                           |
 | `src/__tests__/`                                                           | Un test unitar plus un test de integrare (cu configurarea sa globală) care sincronizează aplicația cu un server real.                                                                                                                                                                                                                                                                                                                         |
 | `public/`                                                                  | Resurse statice (imagini, fonturi) servite împreună cu aplicația.                                                                                                                                                                                                                                                                                                                                                                             |
 | `locales/`                                                                 | Cataloage de traduceri. `en.json` este catalogul sursă pe care îl completează `twenty app translations extract`; setul de fișiere de aici este ceea ce publică o sincronizare, astfel încât un folder gol declară că nu există traduceri. `locales/compiled/` este scris de `twenty app pull` pentru intrările ale căror șiruri sursă nu se află încă în arbore, este publicat și printr-o sincronizare și nu este destinat editării manuale. |
@@ -65,22 +67,11 @@ my-twenty-app/
   indiferent unde se află fișierul.
 </Note>
 
-## Dependențe
+## Dependențe {#dependencies}
 
-Pachetele SDK și UI Twenty aparțin în `devDependencies`:
+`twenty app init` adaugă `twenty-sdk`, `twenty-client-sdk` și `twenty-ui` în `devDependencies`, fixate la versiunea SDK selectată de acea versiune CLI. Păstrați versiunile generate pentru o aplicație nouă și mențineți toate cele trei pachete sincronizate la actualizare. CLI-ul poate primi versiuni patch în mod independent, astfel încât versiunea sa nu trebuie să corespundă cu cea a acestor pachete.
 
-```json filename="package.json"
-{
-  "dependencies": {},
-  "devDependencies": {
-    "twenty-client-sdk": "2.40.0",
-    "twenty-sdk": "2.40.0",
-    "twenty-ui": "2.40.0"
-  }
-}
-```
-
-`twenty app init` fixează `twenty-sdk`, `twenty-client-sdk` și `twenty-ui` la propria sa versiune. Menține-le pe toate trei sincronizate atunci când faci actualizarea.
+Elementul generat `engines.twenty` stabilește versiunea minimă de server la versiunea majoră și minoră a acelui SDK. Fluxurile de lucru GitHub Actions generate fixează separat versiunea CLI.
 
 * **`twenty-sdk`** oferă definiții de aplicații, ajutoare pentru timpul de execuție și integrare cu motorul de randare. Utilizați pachetul **`twenty`** instalat separat pentru comenzile CLI și instrumentele de compilare/generare a structurii de bază.
 * **`twenty-client-sdk`** este importat de codul aplicației tale (`CoreApiClient`, `MetadataApiClient`, `RestApiClient`), dar Twenty îl furnizează la runtime — funcțiile de logică îl obțin dintr-un strat SDK generat, iar componentele de interfață îl rezolvă din module livrate de server. Copia instalată local este folosită doar pentru verificarea tipurilor și pentru build-ul la momentul de deploy, astfel că nu trebuie niciodată inclusă în bundle-ul livrat.
