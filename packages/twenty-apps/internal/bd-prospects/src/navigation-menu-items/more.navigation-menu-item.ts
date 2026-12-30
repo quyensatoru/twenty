@@ -5,17 +5,17 @@ import {
 
 import {
   BD_FOLDER_NAV_ITEM_UID,
-  IMPORT_PAGE_LAYOUT_UID,
-  IMPORT_PAGE_NAV_ITEM_UID,
+  MORE_PAGE_LAYOUT_UID,
+  MORE_PAGE_NAV_ITEM_UID,
 } from '../constants/universal-identifiers';
 
 export default defineNavigationMenuItem({
-  universalIdentifier: IMPORT_PAGE_NAV_ITEM_UID,
-  name: 'Import prospects',
-  icon: 'IconFileImport',
-  color: 'grass',
-  position: 5,
+  universalIdentifier: MORE_PAGE_NAV_ITEM_UID,
+  name: 'More',
+  icon: 'IconDots',
+  color: 'gray',
+  position: 7,
   type: NavigationMenuItemType.PAGE_LAYOUT,
-  pageLayoutUniversalIdentifier: IMPORT_PAGE_LAYOUT_UID,
+  pageLayoutUniversalIdentifier: MORE_PAGE_LAYOUT_UID,
   folderUniversalIdentifier: BD_FOLDER_NAV_ITEM_UID,
 });
