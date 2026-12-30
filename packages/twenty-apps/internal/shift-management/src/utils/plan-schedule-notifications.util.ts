@@ -126,18 +126,16 @@ export const planEmptySlotsReminder = ({
 // submitted; notify() writes one message per recipient.
 export const planNotSubmittedReminder = ({
   weekStart,
-  deadline,
   memberIds,
   actorMemberId,
   now,
 }: {
   weekStart: string;
-  deadline: string;
   memberIds: string[];
   actorMemberId: string;
   now: Date;
 }): PlannedNotification => ({
-  ...buildRegistrationReminder({ weekStart, deadline }),
+  ...buildRegistrationReminder({ weekStart }),
   recipients: memberIds,
   includeCtvGroup: false,
   dedupeKey: `schedule-remind-registration:${weekStart}:${formatIctMinuteKey(now)}`,

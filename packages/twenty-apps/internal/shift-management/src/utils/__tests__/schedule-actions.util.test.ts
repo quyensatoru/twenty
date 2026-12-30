@@ -434,7 +434,6 @@ describe('schedule notifications', () => {
     expect(
       planNotSubmittedReminder({
         weekStart: '2026-12-07',
-        deadline: ictInstant(SUNDAY, '23:59'),
         memberIds: ['xuan', 'linh'],
         actorMemberId: 'boss',
         now: NOW,
@@ -442,7 +441,7 @@ describe('schedule notifications', () => {
     ).toMatchObject({
       kind: 'REGISTRATION_REMINDER',
       title: 'Nhắc đăng kí ca tuần 07/12–13/12',
-      body: 'Bạn chưa nộp đăng kí ca tuần sau. Hạn chót 23:59 06/12.',
+      body: 'Bạn chưa nộp đăng kí ca tuần sau.',
       link: '#tab=register',
       recipients: ['xuan', 'linh'],
       includeCtvGroup: false,

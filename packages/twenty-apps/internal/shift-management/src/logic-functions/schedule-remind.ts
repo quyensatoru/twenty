@@ -17,7 +17,6 @@ import { readErrorMessage } from '../utils/read-error-message.util';
 import { addDaysToIsoDate } from '../utils/shift-calendar.util';
 import { getTodayIct } from '../utils/shift-time.util';
 import {
-  getRegistrationDeadline,
   getRegistrationWeek,
   getWeekStart,
 } from '../utils/shift-week-window.util';
@@ -34,7 +33,6 @@ import { listShiftsInRange } from './utils/list-shifts-in-range.util';
 import { listWeekSubmissions } from './utils/list-week-submissions.util';
 import { notify } from './utils/notify.util';
 import { readShiftAccess } from './utils/read-shift-access.util';
-import { readShiftSettings } from './utils/read-shift-settings.util';
 import { writeActivityLog } from './utils/write-activity-log.util';
 
 type RemindBody = { mode?: unknown; weekStart?: unknown };
@@ -136,20 +134,10 @@ const planNotSubmitted = async ({
   now: Date;
 }): Promise<RemindPlan> => {
   const weekStart = getRegistrationWeek(now);
-  const [settings, members, submissions] = await Promise.all([
-    readShiftSettings(client),
+  const [members, submissions] = await Promise.all([
     listShiftMembers(client),
     listWeekSubmissions(client, weekStart),
   ]);
-  const deadline = getRegistrationDeadline(
-    weekStart,
-    settings.registrationDeadlineTime,
-  );
-
-  if (now.getTime() > deadline.getTime()) {
-    return { ok: false, error: 'Registration for this week is closed.' };
-  }
-
   const { memberIds } = listNotSubmittedMemberIds({
     members,
     submissions,
@@ -165,7 +153,6 @@ const planNotSubmitted = async ({
     weekStart,
     notification: planNotSubmittedReminder({
       weekStart,
-      deadline: deadline.toISOString(),
       memberIds,
       actorMemberId,
       now,

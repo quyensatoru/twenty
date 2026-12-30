@@ -1,6 +1,5 @@
 import { type ShiftSettings } from '../types/shift-settings';
 import { formatDayMonth } from './format-day-month.util';
-import { formatIctDateTime } from './format-ict-date-time.util';
 import { type ShiftTickAction, type TickShift } from './plan-tick-actions.util';
 import { addDaysToIsoDate, getWeekdayIndex } from './shift-calendar.util';
 import { minutesBetween } from './shift-instant.util';
@@ -159,14 +158,12 @@ export const buildShiftTickNotification = ({
 
 export const buildRegistrationReminder = ({
   weekStart,
-  deadline,
 }: {
   weekStart: string;
-  deadline: string;
 }): TickNotificationText => ({
   kind: 'REGISTRATION_REMINDER',
   title: `Nhắc đăng kí ca tuần ${formatWeekRange(weekStart)}`,
-  body: `Bạn chưa nộp đăng kí ca tuần sau. Hạn chót ${formatIctDateTime(new Date(deadline))}.`,
+  body: 'Bạn chưa nộp đăng kí ca tuần sau.',
   link: '#tab=register',
 });
 

@@ -438,7 +438,6 @@ describe('planTickActions: scheduled actions', () => {
         dedupeKey: 'registration-reminder:2026-12-14:cs-an',
         weekStart: '2026-12-14',
         memberId: 'cs-an',
-        deadline: ict('2026-12-13T23:59').toISOString(),
       },
     ]);
     expect(

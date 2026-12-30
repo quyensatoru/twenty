@@ -84,7 +84,6 @@ export type ScheduledTickAction =
       dedupeKey: string;
       weekStart: string;
       memberId: string;
-      deadline: string;
     }
   | { type: 'DEADLINE_DIGEST'; dedupeKey: string; weekStart: string }
   | { type: 'WEEKLY_REPORT'; dedupeKey: string; weekStart: string }
@@ -390,7 +389,6 @@ const planScheduledActions = ({
         dedupeKey: `registration-reminder:${reminderWeekStart}:${member.memberId}`,
         weekStart: reminderWeekStart,
         memberId: member.memberId,
-        deadline: reminderDeadline.toISOString(),
       });
     }
   }
