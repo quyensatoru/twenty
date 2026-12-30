@@ -13,7 +13,7 @@ import {
 
 export default definePageLayout({
   universalIdentifier: EXPORT_PAGE_LAYOUT_UID,
-  name: 'Export prospects',
+  name: 'Export merchants',
   type: PageLayoutType.STANDALONE_PAGE,
   tabs: [
     {
@@ -25,7 +25,7 @@ export default definePageLayout({
       widgets: [
         {
           universalIdentifier: EXPORT_PAGE_LAYOUT_WIDGET_UID,
-          title: 'Export prospects',
+          title: 'Export merchants',
           type: 'FRONT_COMPONENT',
           heightBehavior: 'TAB_VIEWPORT',
           configuration: {

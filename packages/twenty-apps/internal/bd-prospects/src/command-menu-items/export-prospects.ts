@@ -9,8 +9,8 @@ import {
 export default defineCommandMenuItem({
   universalIdentifier: EXPORT_PROSPECTS_COMMAND_MENU_ITEM_UID,
   frontComponentUniversalIdentifier: EXPORT_PROSPECTS_FRONT_COMPONENT_UID,
-  label: 'Export prospects',
-  shortLabel: 'Export prospects',
+  label: 'Export merchants',
+  shortLabel: 'Export merchants',
   isPinned: true,
   availabilityType: 'GLOBAL_OBJECT_CONTEXT',
   conditionalAvailabilityExpression: pageType === 'INDEX_PAGE',

@@ -13,7 +13,7 @@ import {
 
 export default definePageLayout({
   universalIdentifier: IMPORT_PAGE_LAYOUT_UID,
-  name: 'Import prospects',
+  name: 'Import merchants',
   type: PageLayoutType.STANDALONE_PAGE,
   tabs: [
     {
@@ -25,7 +25,7 @@ export default definePageLayout({
       widgets: [
         {
           universalIdentifier: IMPORT_PAGE_LAYOUT_WIDGET_UID,
-          title: 'Import prospects from CSV',
+          title: 'Import merchants from CSV',
           type: 'FRONT_COMPONENT',
           heightBehavior: 'TAB_VIEWPORT',
           configuration: {

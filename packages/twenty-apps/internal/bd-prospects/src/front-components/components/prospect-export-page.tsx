@@ -112,7 +112,7 @@ export const ProspectExportPage = () => {
       setError(
         exportError instanceof Error
           ? exportError.message
-          : t('Could not export prospects.'),
+          : t('Could not export merchants.'),
       );
     } finally {
       setIsLoading(false);
@@ -124,14 +124,14 @@ export const ProspectExportPage = () => {
 
   return (
     <ProspectTransferLayout
-      title={t('Export prospects')}
+      title={t('Export merchants')}
       description={t('Configure your export')}
       icon={<IconFileExport size={16} />}
       actions={
         <>
           {result && (
             <iframe
-              title={t('Download prospects')}
+              title={t('Download merchants')}
               sandbox="allow-downloads"
               srcDoc={result.document}
               style={{ border: 'none', height: 32, width: 148 }}
@@ -162,7 +162,7 @@ export const ProspectExportPage = () => {
         <IconTable size={15} />
         <span>
           {rules.length === 0
-            ? t('All prospects')
+            ? t('All merchants')
             : rules.length === 1
               ? t('1 filter condition')
               : t('{count} filter conditions', { count: rules.length })}
@@ -386,7 +386,7 @@ export const ProspectExportPage = () => {
             <span style={{ color: TOKENS.muted, fontSize: 11 }}>
               {rules.length === 0
                 ? t(
-                    'All prospects are included. Filters are independent of list views.',
+                    'All merchants are included. Filters are independent of list views.',
                   )
                 : t('Filters are independent of list views.')}
             </span>

@@ -276,7 +276,7 @@ export const ProspectImportPage = () => {
 
   return (
     <ProspectTransferLayout
-      title={t('Import prospects')}
+      title={t('Import merchants')}
       description={
         phase.kind === 'previewed'
           ? t('Review your stores before importing')
