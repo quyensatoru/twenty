@@ -1,3 +1,5 @@
+import { t } from 'twenty-sdk/front-component';
+
 import { type ParsedPartnerRow } from './parse-partner-csv';
 import { type ProspectCsvRowError } from './parse-prospect-csv';
 
@@ -46,13 +48,22 @@ export const planPartnerImport = (
         lineNumber,
         message:
           emailHolder !== undefined
-            ? `Email ${email} already belongs to ${emailHolder}`
-            : `Website ${website} already belongs to ${websiteHolder}`,
+            ? t('Email {email} already belongs to {holder}', {
+                email: email ?? '',
+                holder: emailHolder,
+              })
+            : t('Website {website} already belongs to {holder}', {
+                website: website ?? '',
+                holder: websiteHolder ?? '',
+              }),
       });
       continue;
     }
 
-    const holder = `${row.company} on line ${lineNumber}`;
+    const holder = t('{company} on line {line}', {
+      company: row.company,
+      line: lineNumber,
+    });
 
     if (email !== null) {
       holderByEmail.set(email, holder);

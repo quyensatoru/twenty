@@ -1,3 +1,5 @@
+import { t } from 'twenty-sdk/front-component';
+
 import {
   PARTNER_STATUS_OPTIONS,
   PARTNER_TYPE_OPTIONS,
@@ -125,7 +127,7 @@ const refuse = (lineNumber: number, message: string): ParsedPartnerCsv => ({
 
 export const parsePartnerCsv = (text: string): ParsedPartnerCsv => {
   if (text.length > MAX_TEXT_LENGTH) {
-    return refuse(0, 'File is too large (max 5 MB)');
+    return refuse(0, t('File is too large (max 5 MB)'));
   }
 
   // Cells copied from Google Sheets or Excel arrive separated by tabs.
@@ -133,7 +135,7 @@ export const parsePartnerCsv = (text: string): ParsedPartnerCsv => {
   const records = parseDelimitedText(text, delimiter);
 
   if (records.length === 0) {
-    return refuse(0, 'File is empty');
+    return refuse(0, t('File is empty'));
   }
 
   const columnIndexByName = new Map<PartnerCsvColumn, number>();
@@ -153,17 +155,23 @@ export const parsePartnerCsv = (text: string): ParsedPartnerCsv => {
   });
 
   if (!columnIndexByName.has('company')) {
-    return refuse(1, 'Missing required column: company');
+    return refuse(1, t('Missing required column: company'));
   }
 
   if (!columnIndexByName.has('email') && !columnIndexByName.has('website')) {
-    return refuse(1, 'Add an email or a website column');
+    return refuse(1, t('Add an email or a website column'));
   }
 
   const dataRecords = records.slice(1);
 
   if (dataRecords.length > MAX_ROWS) {
-    return refuse(0, `Too many rows: ${dataRecords.length} (max ${MAX_ROWS})`);
+    return refuse(
+      0,
+      t('Too many rows: {count} (max {max})', {
+        count: dataRecords.length,
+        max: MAX_ROWS,
+      }),
+    );
   }
 
   const rows: ParsedPartnerRow[] = [];
@@ -208,25 +216,30 @@ export const parsePartnerCsv = (text: string): ParsedPartnerCsv => {
 
     const message =
       company === ''
-        ? 'Missing company name'
+        ? t('Missing company name')
         : email === null && rawWebsite === null
-          ? 'Needs an email or a website'
+          ? t('Needs an email or a website')
           : email !== null && !isPlausibleEmail(email)
-            ? `Invalid email: "${email}"`
+            ? t('Invalid email: "{email}"', { email })
             : rawWebsite !== null && website === null
-              ? `Invalid website: "${rawWebsite}"`
+              ? t('Invalid website: "{website}"', { website: rawWebsite })
               : type === undefined
-                ? `Unknown partner type: "${rawType}"`
+                ? t('Unknown partner type: "{type}"', { type: rawType ?? '' })
                 : status === undefined
-                  ? `Unknown status: "${rawStatus}"`
+                  ? t('Unknown status: "{status}"', { status: rawStatus ?? '' })
                   : rawFollowUp !== null && nextFollowUp === null
-                    ? `Invalid follow-up date: "${rawFollowUp}" (use DD/MM/YYYY or YYYY-MM-DD)`
+                    ? t(
+                        'Invalid follow-up date: "{date}" (use DD/MM/YYYY or YYYY-MM-DD)',
+                        { date: rawFollowUp },
+                      )
                     : !isRegistered && !NO_VALUES.includes(registered)
-                      ? `Registered must be yes or no, got "${registered}"`
+                      ? t('Registered must be yes or no, got "{value}"', {
+                          value: registered,
+                        })
                       : null;
 
     if (message !== null || type === undefined || status === undefined) {
-      errors.push({ lineNumber, message: message ?? 'Invalid row' });
+      errors.push({ lineNumber, message: message ?? t('Invalid row') });
 
       return;
     }
