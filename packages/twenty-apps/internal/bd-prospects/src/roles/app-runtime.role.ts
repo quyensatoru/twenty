@@ -7,6 +7,7 @@ import {
   APP_OBJECT_UID,
   CALL_OBJECT_UID,
   CRISP_CONVERSATION_OBJECT_UID,
+  LEAD_OBJECT_UID,
   MERCHANT_OBJECT_UID,
   OUTREACH_OBJECT_UID,
   PARTNER_OBJECT_UID,
@@ -21,6 +22,13 @@ const readWrite = {
   canUpdateObjectRecords: true,
   canSoftDeleteObjectRecords: false,
   canDestroyObjectRecords: false,
+};
+
+// Lead Hub reports leads and calls that left the division; the sync has to
+// remove them.
+const readWriteDelete = {
+  ...readWrite,
+  canSoftDeleteObjectRecords: true,
 };
 
 const readOnly = {
@@ -50,7 +58,8 @@ export default defineApplicationRole({
     // The BD pages are capped by this role as well as by the member's own.
     { objectUniversalIdentifier: PARTNER_OBJECT_UID, ...readWrite },
     { objectUniversalIdentifier: OUTREACH_OBJECT_UID, ...readWrite },
-    { objectUniversalIdentifier: CALL_OBJECT_UID, ...readWrite },
+    { objectUniversalIdentifier: CALL_OBJECT_UID, ...readWriteDelete },
+    { objectUniversalIdentifier: LEAD_OBJECT_UID, ...readWriteDelete },
     ...[
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.note,
       STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.noteTarget,

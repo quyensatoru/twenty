@@ -27,6 +27,9 @@ export type CallLogItem = {
   entry: CallEntry;
   linkedContact: LinkedContact | null;
   ownerName: string | null;
+  // Who Lead Hub says was on the call, for one it could not link to a contact.
+  guest: string | null;
+  leadHubUrl: string | null;
 };
 export type OutreachLogItem = {
   entry: OutreachEntry;
@@ -44,18 +47,26 @@ type CallLogRow = CallRow &
     owner: {
       name: { firstName: string | null; lastName: string | null } | null;
     } | null;
+    guestName: string | null;
+    guestEmail: string | null;
+    leadHubUrl: { primaryLinkUrl: string | null } | null;
   };
 
 const CALL_LOG_SELECTION = {
   ...CALL_ROW_SELECTION,
   ...LINKED_CONTACT_SELECTION,
   owner: { name: { firstName: true, lastName: true } },
+  guestName: true,
+  guestEmail: true,
+  leadHubUrl: { primaryLinkUrl: true },
 };
 
 const toCallLogItem = (row: CallLogRow): CallLogItem => ({
   entry: toCallEntry(row),
   linkedContact: toLinkedContact(row),
   ownerName: readFullName(row.owner?.name) || null,
+  guest: row.guestName || row.guestEmail || null,
+  leadHubUrl: row.leadHubUrl?.primaryLinkUrl || null,
 });
 
 export const getCallSegmentFilters = (

@@ -87,6 +87,16 @@ nên mặc định 400 luôn bị từ chối.
 - Merchant onboarded tính theo `convertedAt` của deal, partner registered theo `registeredAt`. Hai ngày này tự điền
   khi đổi trạng thái. Deal đã Converted từ trước và partner import vào thì để trống, BD tự điền nếu muốn tính.
 
+## Lead Hub
+
+`sync-lead-hub` chạy 10 phút một lần, đọc `/leads` và `/calls` của Lead Hub Data API bằng token ở biến `LEAD_HUB_API_TOKEN` (secret, chỉ logic function đọc, không ra frontend). Token trống thì job bỏ qua. `LEAD_HUB_API_URL` mặc định `https://leads.insight-snap.app/api/data/v1`.
+
+- Lần đầu lấy hết, các lần sau gửi `updated_since` = `next_updated_since` của trang đầu lần trước; mốc chỉ được lưu (kv `lead-hub-sync-state`) khi đọc hết các trang. `deleted_ids` thì xoá mềm.
+- Lead ghi vào `bdLead`, id suy ra từ id Lead Hub. Shop chưa có trong CRM thì tạo prospect mới (id từ domain như merchant sync), owner là người giữ lead.
+- Call ghi vào `bdCall`. Có `shop` thì gắn prospect; không có thì ghép khách theo email (partner trước, rồi merchant). Call BD tự log cùng khách, cùng ngày giờ Việt Nam được nhận làm call đó thay vì tạo trùng.
+- Summary và Next step BD nhập tay được giữ; API chỉ điền khi ô đang trống. Khi shop yêu cầu xoá dữ liệu cá nhân thì tiêu đề, khách và hai ô này bị xoá theo.
+- Chạy ngay: `POST /s/bd-prospects/sync-lead-hub` (`{"fromScratch": true}` để đọc lại từ đầu).
+
 ## Nó làm gì
 
 | Yêu cầu                                                      | Cách đáp ứng                                                                                             |

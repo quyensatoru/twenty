@@ -49,6 +49,7 @@ export const buildTestMerchant = (
   linkedinCheckedAt: null,
   lastSyncedAt: null,
   deals: [],
+  leads: [],
   ...overrides,
 });
 

@@ -1,4 +1,5 @@
 import { type CallStatus } from '../constants/call-options';
+import { type LeadStatus } from '../constants/lead-options';
 import {
   type OutreachChannel,
   type OutreachKind,
@@ -21,6 +22,16 @@ export type BdDeal = {
   stage: string | null;
   nextFollowUpAt: CalendarDay | null;
   isCloseSuggested: boolean;
+};
+
+export type BdLead = {
+  id: string;
+  app: string | null;
+  status: LeadStatus | null;
+  holderName: string | null;
+  claimedAt: string | null;
+  lastContactAt: string | null;
+  closeReason: string | null;
 };
 
 type BdContactBase = {
@@ -63,6 +74,7 @@ export type BdMerchant = BdContactBase & {
   linkedinCheckedAt: string | null;
   lastSyncedAt: string | null;
   deals: BdDeal[];
+  leads: BdLead[];
 };
 
 export type BdContact = BdPartner | BdMerchant;

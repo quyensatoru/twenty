@@ -8,6 +8,7 @@ import {
   IconInbox,
   IconNotes,
   IconPhone,
+  IconCalendarRepeat,
   IconCalendarX,
 } from 'twenty-ui/icon';
 
@@ -122,6 +123,13 @@ const getCallDisplay = (
         color: 'gray',
         title: t('Call cancelled'),
         shortTitle: t('Call cancelled'),
+      };
+    case 'RESCHEDULED':
+      return {
+        Icon: IconCalendarRepeat,
+        color: 'gray',
+        title: t('Call rescheduled'),
+        shortTitle: t('Call rescheduled'),
       };
     default:
       return {

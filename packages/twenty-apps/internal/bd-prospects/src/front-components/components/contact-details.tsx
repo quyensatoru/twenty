@@ -46,6 +46,7 @@ import { BdOptionTag } from './bd-tag';
 import { BD_TOKENS, spacing } from './bd-theme';
 import { FollowUpDate } from './follow-up-date';
 import { MerchantDeals, type SaveChange } from './merchant-deals';
+import { MerchantLeads } from './merchant-leads';
 import { OwnerMenu } from './owner-menu';
 
 const ICON_SIZE = 14;
@@ -232,6 +233,7 @@ export const MerchantDetails = ({
         ownerId={currentMemberId}
         saveChange={saveChange}
       />
+      <MerchantLeads leads={contact.leads} />
       <BdSection title={t('Contact')}>
         <EmailRow
           email={contact.email}

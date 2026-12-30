@@ -416,3 +416,64 @@ export const MORE_PAGE_LAYOUT_TAB_UID = '21996731-f555-4b3a-8097-44b1742add9f';
 export const MORE_PAGE_LAYOUT_WIDGET_UID =
   'aa5d2567-6047-435b-9158-585dd40b4ffa';
 export const MORE_PAGE_NAV_ITEM_UID = '20860c7f-b73c-40ba-a158-6a2562e9d8e9';
+
+// Lead Hub: leads and calls read from the Lead Hub Data API
+export const LEAD_HUB_API_URL_VARIABLE_UID =
+  '7874b710-0691-4fc5-9bef-9bc16c9d4b83';
+export const LEAD_HUB_API_TOKEN_VARIABLE_UID =
+  '4f296ccf-c371-4a0a-b170-cda5735cb5f6';
+export const SYNC_LEAD_HUB_LOGIC_FUNCTION_UID =
+  '11f56c26-a166-4c4f-9625-e55537b76c63';
+export const SYNC_LEAD_HUB_MANUAL_LOGIC_FUNCTION_UID =
+  'e66ab4a9-295f-4053-856c-68f98d3f4a0e';
+export const LEAD_OBJECT_UID = '8a8159cf-189e-4de1-b183-38fe148a04bc';
+export const LEAD_NAME_FIELD_UID = '2aa07f9a-3288-4046-86e0-8005a99a1b1d';
+export const LEAD_LEAD_HUB_ID_FIELD_UID =
+  'b0a8e015-f1f7-40e5-a062-0a952922e7fa';
+export const LEAD_SHOP_FIELD_UID = '35f533c8-9469-4ec9-b76e-d2c86f0688cc';
+export const LEAD_SHOP_NAME_FIELD_UID = '5963a90d-4528-4ec6-800c-2a655f69ba61';
+export const LEAD_APP_FIELD_UID = '32f5f406-a964-4552-9fb1-b32d9e931e6d';
+export const LEAD_STATUS_FIELD_UID = 'a0f1dda0-97cb-46b6-90d6-0bc8b909d4a9';
+export const LEAD_CLOSE_REASON_FIELD_UID =
+  'c3cf9f07-514d-4167-ba3f-f139137ad78f';
+export const LEAD_HOLDER_EMAIL_FIELD_UID =
+  'c30b0001-1a4b-4db6-839a-41f37927df9b';
+export const LEAD_CLAIMED_AT_FIELD_UID = 'eb5ad38d-1ffe-4524-8611-6375fdf18d64';
+export const LEAD_REACHED_AT_FIELD_UID = '4ac153ab-287d-4b9c-acda-aa2ef1c9011e';
+export const LEAD_LAST_CONTACT_AT_FIELD_UID =
+  'df9bf058-d4f4-45ab-ae14-bc76f5b046c6';
+export const LEAD_REPLIED_AT_FIELD_UID = '775fc4cf-8dbd-44c1-8a4a-757e09da3fdf';
+export const LEAD_REACH_LATER_UNTIL_FIELD_UID =
+  '94d2eb59-d5ab-455d-b5c0-acdf80e99fea';
+export const LEAD_INSTALLED_AT_FIELD_UID =
+  '23619d53-514a-415d-a7fc-b58fd2c302d5';
+export const LEAD_PAID_AT_FIELD_UID = 'ac5b0c84-dcb8-4667-bdf3-28c110caeda4';
+export const LEAD_CLOSED_AT_FIELD_UID = '00423a91-e5c6-4512-b4f7-57bd0a126b0e';
+export const LEAD_LEAD_HUB_UPDATED_AT_FIELD_UID =
+  'c93f202b-b40e-4806-9351-500d6076e7ff';
+export const PROSPECT_ON_LEAD_FIELD_UID =
+  '2b77e52c-93e5-4e22-8408-430e15fb847a';
+export const LEADS_ON_PROSPECT_FIELD_UID =
+  '8d1414c0-dfbf-4b1e-bae3-3c0cc7b073e0';
+export const OWNER_ON_LEAD_FIELD_UID = '5593a4c2-f0f8-4bce-968b-90bad93e27db';
+export const OWNED_LEADS_ON_MEMBER_FIELD_UID =
+  'e23f9e34-acdf-47bc-8182-a0a007e27980';
+export const CALL_LEAD_HUB_ID_FIELD_UID =
+  'e0db76f1-6673-4fb6-a1c3-b1bd452b638d';
+export const CALL_LEAD_HUB_URL_FIELD_UID =
+  '2133ff2f-d39e-48a6-a2bb-2578bfa2d200';
+export const CALL_LEAD_HUB_SOURCE_FIELD_UID =
+  '33b0c13c-1714-47f8-a0a0-26a0a236e809';
+export const CALL_GUEST_NAME_FIELD_UID = 'c08427e9-19ef-43dd-af7b-9449079a3368';
+export const CALL_GUEST_EMAIL_FIELD_UID =
+  '1809eb49-7638-4dd9-a1bb-5b5202c3ece8';
+export const CALL_DURATION_SEC_FIELD_UID =
+  'da053777-31a3-4fb7-9582-018d0c183a0d';
+export const ALL_LEADS_VIEW_UID = '08881567-b2c8-4c16-a193-57c4f5d4039b';
+export const LEADS_PAGE_FRONT_COMPONENT_UID =
+  'c93bf457-f10a-4979-8188-a8411423e87d';
+export const LEADS_PAGE_LAYOUT_UID = 'd7453c7c-5e4c-4e47-959d-ed491f41ba8f';
+export const LEADS_PAGE_LAYOUT_TAB_UID = '1d485d43-faa5-4d32-8bc4-e47fca141da9';
+export const LEADS_PAGE_LAYOUT_WIDGET_UID =
+  '0242ace0-e589-4b93-a498-e01cb3effc40';
+export const LEADS_PAGE_NAV_ITEM_UID = 'db294278-271f-4c83-98f3-2e1ba90230b4';

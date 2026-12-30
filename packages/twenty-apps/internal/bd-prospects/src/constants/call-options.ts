@@ -27,6 +27,13 @@ export const CALL_STATUS_OPTIONS = [
     position: 3,
     color: 'gray',
   },
+  {
+    id: '1b76315f-8a9e-4266-a72e-24c505789a42',
+    value: 'RESCHEDULED',
+    label: 'Rescheduled',
+    position: 4,
+    color: 'yellow',
+  },
 ] as const;
 
 export type CallStatus = (typeof CALL_STATUS_OPTIONS)[number]['value'];

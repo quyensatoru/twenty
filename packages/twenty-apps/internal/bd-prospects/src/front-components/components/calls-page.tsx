@@ -1,4 +1,5 @@
 import { t, useLocale } from 'twenty-sdk/front-component';
+import { IconExternalLink } from 'twenty-ui/icon';
 
 import { CALL_STATUS_OPTIONS } from '../../constants/call-options';
 import {
@@ -11,6 +12,7 @@ import { useSave } from '../hooks/use-save';
 import { createBdClient } from '../utils/bd-client';
 import { formatInstant } from '../utils/format-date';
 import { ActivityLogPage, LinkedContactCell } from './activity-log-page';
+import { BdLink } from './bd-link';
 import { BdMenu } from './bd-menu';
 import { type BdColumn, BdMutedValue } from './bd-table';
 import { BdOptionTag } from './bd-tag';
@@ -54,9 +56,12 @@ const CallLog = () => {
     {
       key: 'contact',
       label: t('With'),
-      render: ({ linkedContact }) => (
-        <LinkedContactCell linkedContact={linkedContact} />
-      ),
+      render: ({ linkedContact, guest }) =>
+        linkedContact === null && guest !== null ? (
+          <BdMutedValue>{guest}</BdMutedValue>
+        ) : (
+          <LinkedContactCell linkedContact={linkedContact} />
+        ),
     },
     {
       key: 'status',
@@ -103,6 +108,19 @@ const CallLog = () => {
       label: t('Owner'),
       render: ({ ownerName }) =>
         ownerName ?? <BdMutedValue>{t('No owner')}</BdMutedValue>,
+    },
+    {
+      key: 'source',
+      label: t('Source'),
+      width: 120,
+      render: ({ leadHubUrl }) =>
+        leadHubUrl === null ? (
+          <BdMutedValue>{t('Logged in CRM')}</BdMutedValue>
+        ) : (
+          <BdLink href={leadHubUrl} icon={<IconExternalLink size={14} />}>
+            {t('Lead Hub')}
+          </BdLink>
+        ),
     },
   ];
 

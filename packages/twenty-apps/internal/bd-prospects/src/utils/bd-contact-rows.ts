@@ -1,4 +1,5 @@
 import { type CallStatus } from '../constants/call-options';
+import { type LeadStatus } from '../constants/lead-options';
 import {
   type OutreachChannel,
   type OutreachKind,
@@ -8,6 +9,7 @@ import { type Connection } from './api-types';
 import {
   type BdContactType,
   type BdDeal,
+  type BdLead,
   type BdMember,
   type BdMerchant,
   type BdPartner,
@@ -56,6 +58,17 @@ export type DealRow = {
   targetApp: { id: string; name: string | null } | null;
 };
 
+export type LeadRow = {
+  id: string;
+  app: string | null;
+  status: LeadStatus | null;
+  holderEmail: string | null;
+  owner: { name: FullName } | null;
+  claimedAt: string | null;
+  lastContactAt: string | null;
+  closeReason: string | null;
+};
+
 export type MerchantRow = ContactRow & {
   domain: string | null;
   shopName: string | null;
@@ -69,6 +82,7 @@ export type MerchantRow = ContactRow & {
   linkedinCheckedAt: string | null;
   lastSyncedAt: string | null;
   upsellDeals: Connection<DealRow> | null;
+  leads?: Connection<LeadRow> | null;
 };
 
 export type MemberRow = { id: string; name: FullName; userId: string | null };
@@ -112,6 +126,17 @@ export const DEAL_SELECTION = {
   targetApp: { id: true, name: true },
 };
 
+export const LEAD_SELECTION = {
+  id: true,
+  app: true,
+  status: true,
+  holderEmail: true,
+  owner: { name: { firstName: true, lastName: true } },
+  claimedAt: true,
+  lastContactAt: true,
+  closeReason: true,
+};
+
 export const PARTNER_SELECTION = {
   ...CONTACT_SELECTION,
   name: true,
@@ -139,6 +164,10 @@ export const MERCHANT_SELECTION = {
   linkedinCheckedAt: true,
   lastSyncedAt: true,
   upsellDeals: { __args: { first: 20 }, edges: { node: DEAL_SELECTION } },
+  leads: {
+    __args: { first: 20, orderBy: [{ claimedAt: 'DescNullsLast' }] },
+    edges: { node: LEAD_SELECTION },
+  },
 };
 
 export const OUTREACH_ROW_SELECTION = {
@@ -249,6 +278,17 @@ export const toBdMerchant = (row: MerchantRow): BdMerchant => ({
   linkedinCheckedAt: row.linkedinCheckedAt,
   lastSyncedAt: row.lastSyncedAt,
   deals: (row.upsellDeals?.edges ?? []).map(({ node }) => toBdDeal(node)),
+  leads: (row.leads?.edges ?? []).map(({ node }) => toBdLead(node)),
+});
+
+export const toBdLead = (row: LeadRow): BdLead => ({
+  id: row.id,
+  app: readText(row.app),
+  status: row.status,
+  holderName: readFullName(row.owner?.name) || readText(row.holderEmail),
+  claimedAt: row.claimedAt,
+  lastContactAt: row.lastContactAt,
+  closeReason: readText(row.closeReason),
 });
 
 export const toOutreachEntry = (row: OutreachRow): OutreachEntry => ({
