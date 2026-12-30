@@ -18,7 +18,6 @@ import {
   SHIFT_SETTING_NOTIFY_MANAGER_ON_CANCEL_FIELD_UID,
   SHIFT_SETTING_NO_CHECK_IN_ALERT_MINUTES_FIELD_UID,
   SHIFT_SETTING_OBJECT_UID,
-  SHIFT_SETTING_REGISTRATION_DEADLINE_TIME_FIELD_UID,
   SHIFT_SETTING_REGISTRATION_REMINDER_TIME_FIELD_UID,
   SHIFT_SETTING_REQUIRE_CRISP_NOTE_ON_CHECK_OUT_FIELD_UID,
   SHIFT_SETTING_SECOND_CHECK_OUT_REMINDER_MINUTES_FIELD_UID,
@@ -198,15 +197,6 @@ export default defineObject({
       label: 'Very slow reply after (minutes)',
       description: 'Empty uses the code default',
       icon: 'IconNumber',
-      isNullable: true,
-    },
-    {
-      universalIdentifier: SHIFT_SETTING_REGISTRATION_DEADLINE_TIME_FIELD_UID,
-      type: FieldType.TEXT,
-      name: 'registrationDeadlineTime',
-      label: 'Registration deadline time',
-      description: 'HH:mm, ICT. Empty uses the code default',
-      icon: 'IconClock',
       isNullable: true,
     },
     {
