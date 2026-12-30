@@ -300,20 +300,6 @@ export const RulesSection = ({
           )}
         </RuleRow>
         <RuleRow
-          key="registrationDeadlineTime"
-          label={t('Deadline to register for next week')}
-          hint={t(
-            'After the deadline, a CS can only change shifts through a swap request',
-          )}
-          errors={[errors.registrationDeadlineTime]}
-        >
-          {renderTime(
-            'registrationDeadlineTime',
-            t('Deadline to register for next week'),
-            t('Sunday'),
-          )}
-        </RuleRow>
-        <RuleRow
           key="registrationReminderTime"
           label={t('Remind CS who have not submitted')}
           errors={[errors.registrationReminderTime]}

@@ -14,7 +14,7 @@ describe('buildRulesForm', () => {
   it('turns numbers into text and keeps times and switches', () => {
     expect(buildRulesForm(SETTINGS)).toMatchObject({
       minWeeklyHours: '29',
-      registrationDeadlineTime: '23:59',
+      registrationReminderTime: '20:00',
       autoApproveValidClaims: true,
     });
   });
@@ -135,7 +135,7 @@ describe('readRulesPatch', () => {
       {
         ...buildRulesForm(SETTINGS),
         minWeeklyHours: 'x',
-        registrationDeadlineTime: 'x',
+        registrationReminderTime: 'x',
       },
       SETTINGS,
     );
@@ -143,7 +143,7 @@ describe('readRulesPatch', () => {
     expect(outcome.ok).toBe(false);
     expect(Object.keys(outcome.ok ? {} : outcome.errors)).toEqual([
       'minWeeklyHours',
-      'registrationDeadlineTime',
+      'registrationReminderTime',
     ]);
   });
 });

@@ -13,7 +13,7 @@ const DIGITS_PATTERN = /^\d+$/;
 
 // The kind of every rule comes from its default, so a rule added to
 // SHIFT_SETTING_DEFAULTS is validated without touching this file. The only
-// text rules are the three clock times.
+// text rules are the clock times.
 const KIND_BY_KEY = new Map<string, SettingKind>(
   Object.entries(SHIFT_SETTING_DEFAULTS).map(([key, defaultValue]) => [
     key,

@@ -6,7 +6,6 @@ export const SHIFT_SETTING_DEFAULTS = {
   minWeekdayShifts: 5,
   weekendShiftsMin: 1,
   weekendShiftsMax: 3,
-  registrationDeadlineTime: '23:59', // Sunday before the week
   registrationReminderTime: '20:00', // Sunday
   weeklyReportTime: '08:30', // Monday
   checkInOpensBeforeMinutes: 15,

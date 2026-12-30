@@ -25,23 +25,23 @@ describe('mergeShiftSettings', () => {
       minWeeklyHours: 32,
       weekendShiftsMin: 0,
       autoApproveValidClaims: false,
-      registrationDeadlineTime: '22:00',
+      registrationReminderTime: '22:00',
     });
 
     expect(merged.minWeeklyHours).toBe(32);
     expect(merged.weekendShiftsMin).toBe(0);
     expect(merged.autoApproveValidClaims).toBe(false);
-    expect(merged.registrationDeadlineTime).toBe('22:00');
+    expect(merged.registrationReminderTime).toBe('22:00');
   });
 
   it('treats an empty string as missing, so the default stands', () => {
     const merged = mergeShiftSettings({
-      registrationDeadlineTime: '',
+      registrationReminderTime: '',
       weeklyReportTime: '09:00',
     });
 
-    expect(merged.registrationDeadlineTime).toBe(
-      SHIFT_SETTING_DEFAULTS.registrationDeadlineTime,
+    expect(merged.registrationReminderTime).toBe(
+      SHIFT_SETTING_DEFAULTS.registrationReminderTime,
     );
     expect(merged.weeklyReportTime).toBe('09:00');
   });

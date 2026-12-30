@@ -26,14 +26,14 @@ describe('validateSettingsInput', () => {
     expect(
       validateSettingsInput({
         minWeeklyHours: 30,
-        registrationDeadlineTime: '22:30',
+        registrationReminderTime: '22:30',
         autoApproveValidClaims: false,
       }),
     ).toEqual({
       ok: true,
       data: {
         minWeeklyHours: 30,
-        registrationDeadlineTime: '22:30',
+        registrationReminderTime: '22:30',
         autoApproveValidClaims: false,
       },
     });
@@ -81,18 +81,17 @@ describe('validateSettingsInput', () => {
     });
   });
 
-  it.each([
-    'registrationDeadlineTime',
-    'registrationReminderTime',
-    'weeklyReportTime',
-  ] as const)('requires %s to be an HH:mm clock time', (key) => {
-    expect(validateSettingsInput({ [key]: '08:30' }).ok).toBe(true);
-    expect(validateSettingsInput({ [key]: '23:59' }).ok).toBe(true);
-    expectError({ [key]: '8:30' }, '{key} must be HH:mm.', { key });
-    expectError({ [key]: '24:00' }, '{key} must be HH:mm.', { key });
-    expectError({ [key]: '12:60' }, '{key} must be HH:mm.', { key });
-    expectError({ [key]: 830 }, '{key} must be HH:mm.', { key });
-  });
+  it.each(['registrationReminderTime', 'weeklyReportTime'] as const)(
+    'requires %s to be an HH:mm clock time',
+    (key) => {
+      expect(validateSettingsInput({ [key]: '08:30' }).ok).toBe(true);
+      expect(validateSettingsInput({ [key]: '23:59' }).ok).toBe(true);
+      expectError({ [key]: '8:30' }, '{key} must be HH:mm.', { key });
+      expectError({ [key]: '24:00' }, '{key} must be HH:mm.', { key });
+      expectError({ [key]: '12:60' }, '{key} must be HH:mm.', { key });
+      expectError({ [key]: 830 }, '{key} must be HH:mm.', { key });
+    },
+  );
 
   it.each([-1, 1.5, 'abc', '1.5', '-3', Number.NaN, true])(
     'rejects %s as a minute or hour count',
