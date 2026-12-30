@@ -54,8 +54,8 @@ const emptyNonBreakingSpaceParagraphs = (root: DocumentFragment) => {
   }
 };
 
-// `breaks` because tipTapDocumentToMarkdown writes a hard break as a bare
-// newline, which plain markdown would fold back into a space.
+// `breaks` because text saved before 2.77 has a hard break as a bare newline,
+// which plain markdown would fold back into a space.
 export const parseMarkdownAsEditorContent = (markdown: string): string => {
   const template = document.createElement('template');
 

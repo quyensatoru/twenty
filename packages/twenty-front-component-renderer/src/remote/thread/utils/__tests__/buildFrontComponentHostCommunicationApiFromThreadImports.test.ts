@@ -49,6 +49,7 @@ describe('buildFrontComponentHostCommunicationApiFromThreadImports', () => {
       'unmountFrontComponent',
       'updateProgress',
       'uploadFile',
+      'uploadFileByHandle',
     ]);
     expect(hostCommunicationApi.navigate).toBe(hostThreadImports.navigate);
     expect(hostCommunicationApi.requestAccessTokenRefresh).toBe(

@@ -36,13 +36,19 @@ describe('parseMarkdownAsEditorContent', () => {
     '- [ ] todo\n- [x] done',
     '> quoted',
     '[link](https://twenty.com)',
-    'first line\nsecond line',
+    'first line  \nsecond line',
     'First paragraph\n\nSecond paragraph',
     '```\nconst a = 1;\n```',
     'Above\n\n&nbsp;\n\n&nbsp;\n\nBelow',
     'Text\n\n![shot.png](https://twenty.com/shot.png)\n\nMore',
   ])('keeps %j unchanged through the editor', (markdown) => {
     expect(roundTrip(markdown)).toBe(markdown);
+  });
+
+  it('keeps a line break saved as a bare newline', () => {
+    expect(roundTrip('first line\nsecond line')).toBe(
+      'first line  \nsecond line',
+    );
   });
 });
 
