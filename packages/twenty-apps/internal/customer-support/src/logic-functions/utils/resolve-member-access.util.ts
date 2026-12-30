@@ -1,8 +1,9 @@
 import { MetadataApiClient } from 'twenty-client-sdk/metadata';
 
-type ObjectPermissionNode = {
+type ObjectRecordsPermissionsNode = {
   objectMetadataId?: string | null;
-  canUpdateObjectRecords?: boolean | null;
+  canUpdateAllRecords?: boolean | null;
+  rowLevelRecordsPermissions?: { canUpdateRecords?: boolean | null }[] | null;
 };
 
 export type MemberAccess = {
@@ -31,9 +32,11 @@ export const resolveMemberAccess = async (
         roles: { universalIdentifier: true },
       },
       currentUserWorkspace: {
-        objectPermissions: {
+        // @ts-expect-error -- added in 2.77, the pinned client SDK types predate it
+        objectRecordsPermissions: {
           objectMetadataId: true,
-          canUpdateObjectRecords: true,
+          canUpdateAllRecords: true,
+          rowLevelRecordsPermissions: { canUpdateRecords: true },
         },
       },
     },
@@ -52,7 +55,7 @@ export const resolveMemberAccess = async (
         roles?: { universalIdentifier?: string | null }[] | null;
       } | null;
       currentUserWorkspace?: {
-        objectPermissions?: ObjectPermissionNode[] | null;
+        objectRecordsPermissions?: ObjectRecordsPermissionsNode[] | null;
       } | null;
     } | null;
     objects?: { edges?: { node?: { id?: string } }[] };
@@ -69,10 +72,15 @@ export const resolveMemberAccess = async (
     name: name.length > 0 ? name : null,
     canUpdate:
       objectId !== null &&
-      (result.currentUser?.currentUserWorkspace?.objectPermissions ?? []).some(
+      (
+        result.currentUser?.currentUserWorkspace?.objectRecordsPermissions ?? []
+      ).some(
         (permission) =>
           permission.objectMetadataId === objectId &&
-          permission.canUpdateObjectRecords === true,
+          (permission.canUpdateAllRecords === true ||
+            (permission.rowLevelRecordsPermissions ?? []).some(
+              (rule) => rule.canUpdateRecords === true,
+            )),
       ),
     isAdmin: (member?.roles ?? []).some(
       (role) => role.universalIdentifier === ADMIN_ROLE_UNIVERSAL_IDENTIFIER,
