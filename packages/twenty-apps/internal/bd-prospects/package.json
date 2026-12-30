@@ -16,7 +16,8 @@
     "twenty": "twenty",
     "lint": "oxlint -c .oxlintrc.json .",
     "lint:fix": "oxlint --fix -c .oxlintrc.json .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n:extract": "node scripts/extract-translations.mjs"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
