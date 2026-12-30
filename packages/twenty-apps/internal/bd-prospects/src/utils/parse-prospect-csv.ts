@@ -4,7 +4,9 @@ import {
 } from '../constants/shopify-plans';
 
 import { toAppKey } from './app-key';
+import { isPlausibleEmail } from './is-plausible-email';
 import { normalizeDomain } from './normalize-domain';
+import { parseDelimitedText } from './parse-delimited-text';
 
 export const PROSPECT_CSV_COLUMNS = [
   'domain',
@@ -202,76 +204,4 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
   });
 
   return { rows, errors, ignoredColumns };
-};
-
-// Deliberately loose: the point is to catch a mistyped cell, not to decide
-// what an address may contain. Split on a single @ and check both sides are
-// non-empty with a dot in the domain — no backtracking regex on user input.
-const isPlausibleEmail = (value: string): boolean => {
-  const parts = value.split('@');
-
-  return (
-    parts.length === 2 &&
-    parts[0].length > 0 &&
-    parts[1].includes('.') &&
-    !parts[1].startsWith('.') &&
-    !parts[1].endsWith('.') &&
-    !value.includes(' ')
-  );
-};
-
-// Minimal RFC 4180 reader: quoted fields, doubled quotes inside them, and
-// CR/LF or LF line endings. Kept local so the import path pulls in no runtime
-// dependency.
-const parseDelimitedText = (fileContent: string): string[][] => {
-  const records: string[][] = [];
-  let currentRecord: string[] = [];
-  let currentCell = '';
-  let isInsideQuotes = false;
-
-  const pushCell = (): void => {
-    currentRecord.push(currentCell);
-    currentCell = '';
-  };
-
-  const pushRecord = (): void => {
-    pushCell();
-    records.push(currentRecord);
-    currentRecord = [];
-  };
-
-  for (let index = 0; index < fileContent.length; index += 1) {
-    const character = fileContent[index];
-
-    if (isInsideQuotes) {
-      if (character === '"') {
-        if (fileContent[index + 1] === '"') {
-          currentCell += '"';
-          index += 1;
-        } else {
-          isInsideQuotes = false;
-        }
-      } else {
-        currentCell += character;
-      }
-
-      continue;
-    }
-
-    if (character === '"') {
-      isInsideQuotes = true;
-    } else if (character === ',') {
-      pushCell();
-    } else if (character === '\n') {
-      pushRecord();
-    } else if (character !== '\r') {
-      currentCell += character;
-    }
-  }
-
-  if (currentCell !== '' || currentRecord.length > 0) {
-    pushRecord();
-  }
-
-  return records;
 };
