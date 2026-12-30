@@ -24,6 +24,17 @@ không cung cấp file thiếu dòng.
 Action và giao diện export nằm hoàn toàn trong application. File được tạo trong trình duyệt và tải qua frame sandbox của application;
 không tạo thêm bản ghi hay lưu file lên CRM.
 
+## Danh sách partner
+
+Object `bdPartner`, tách khỏi `prospect` vì partner không có store hay plan. Mở **BD Prospects → Partner pipeline**;
+hai view còn lại là **Open partners by follow-up** và **All partners**.
+
+- Email và website là duy nhất, CRM từ chối bản ghi trùng cả khi tạo tay. Website so theo domain, nên
+  mỗi công ty chỉ có một bản ghi partner; contact thứ hai cùng công ty ghi vào notes.
+- **Import partners** nhận dữ liệu dán thẳng từ Google Sheets hoặc CSV, header tiếng Việt hoặc tiếng Anh.
+  Dòng trùng hoặc lỗi được liệt kê kèm lý do rồi bỏ qua, không ghi đè bản ghi đã có.
+- Role của BD cần quyền đọc và ghi trên object Partner sau khi deploy.
+
 ## Nó làm gì
 
 | Yêu cầu                                                      | Cách đáp ứng                                                                                             |
