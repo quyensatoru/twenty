@@ -1,9 +1,14 @@
-import { defineApplicationRole } from 'twenty-sdk/define';
+import {
+  defineApplicationRole,
+  STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
+} from 'twenty-sdk/define';
 
 import {
   APP_OBJECT_UID,
+  CALL_OBJECT_UID,
   CRISP_CONVERSATION_OBJECT_UID,
   MERCHANT_OBJECT_UID,
+  OUTREACH_OBJECT_UID,
   PARTNER_OBJECT_UID,
   PROSPECT_OBJECT_UID,
   UPSELL_DEAL_OBJECT_UID,
@@ -44,6 +49,16 @@ export default defineApplicationRole({
     { objectUniversalIdentifier: MERCHANT_OBJECT_UID, ...readWrite },
     // The import page is capped by this role as well as by the member's own.
     { objectUniversalIdentifier: PARTNER_OBJECT_UID, ...readWrite },
+    { objectUniversalIdentifier: OUTREACH_OBJECT_UID, ...readWrite },
+    { objectUniversalIdentifier: CALL_OBJECT_UID, ...readOnly },
+    ...[
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.message,
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.messageParticipant,
+      STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.messageChannelMessageAssociation,
+    ].map(({ universalIdentifier }) => ({
+      objectUniversalIdentifier: universalIdentifier,
+      ...readOnly,
+    })),
     { objectUniversalIdentifier: CRISP_CONVERSATION_OBJECT_UID, ...readOnly },
     // Read-only: the sync resolves app ids to the keys written into
     // prospect.appsUsed, it never edits the app registry.
