@@ -1,3 +1,5 @@
+import { t } from 'twenty-sdk/front-component';
+
 import {
   MERCHANT_PLAN_ALIASES,
   SHOPIFY_PLAN_OPTIONS,
@@ -61,7 +63,7 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
   if (fileContent.length > MAX_FILE_LENGTH) {
     return {
       rows: [],
-      errors: [{ lineNumber: 0, message: 'File is too large (max 5 MB)' }],
+      errors: [{ lineNumber: 0, message: t('File is too large (max 5 MB)') }],
       ignoredColumns: [],
     };
   }
@@ -71,7 +73,7 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
   if (records.length === 0) {
     return {
       rows: [],
-      errors: [{ lineNumber: 0, message: 'File is empty' }],
+      errors: [{ lineNumber: 0, message: t('File is empty') }],
       ignoredColumns: [],
     };
   }
@@ -99,7 +101,9 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
       errors: [
         {
           lineNumber: 1,
-          message: `Missing required column(s): ${missingColumns.join(', ')}`,
+          message: t('Missing required column(s): {columns}', {
+            columns: missingColumns.join(', '),
+          }),
         },
       ],
       ignoredColumns: [],
@@ -124,7 +128,10 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
       errors: [
         {
           lineNumber: 0,
-          message: `Too many rows: ${dataRecords.length} (max ${MAX_ROWS})`,
+          message: t('Too many rows: {count} (max {max})', {
+            count: dataRecords.length,
+            max: MAX_ROWS,
+          }),
         },
       ],
       ignoredColumns,
@@ -150,7 +157,9 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
     if (domain === null) {
       errors.push({
         lineNumber,
-        message: `Invalid or missing domain: "${cellAt('domain')}"`,
+        message: t('Invalid or missing domain: "{domain}"', {
+          domain: cellAt('domain'),
+        }),
       });
 
       return;
@@ -159,7 +168,7 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
     const appKey = toAppKey(cellAt('app'));
 
     if (appKey === null) {
-      errors.push({ lineNumber, message: 'Missing app name' });
+      errors.push({ lineNumber, message: t('Missing app name') });
 
       return;
     }
@@ -172,7 +181,10 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
     if (spelling !== null && shopifyPlan === null) {
       errors.push({
         lineNumber,
-        message: `Unknown Shopify plan "${rawPlan}" (expected one of ${ACCEPTED_PLAN_SPELLINGS.join(', ')})`,
+        message: t('Unknown Shopify plan "{plan}" (expected one of {plans})', {
+          plan: rawPlan,
+          plans: ACCEPTED_PLAN_SPELLINGS.join(', '),
+        }),
       });
 
       return;
@@ -183,7 +195,7 @@ export const parseProspectCsv = (fileContent: string): ParsedProspectCsv => {
     if (rawEmail !== '' && !isPlausibleEmail(rawEmail)) {
       errors.push({
         lineNumber,
-        message: `Invalid email: "${rawEmail}"`,
+        message: t('Invalid email: "{email}"', { email: rawEmail }),
       });
 
       return;
