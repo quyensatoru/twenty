@@ -5,9 +5,15 @@ import {
 } from 'twenty-sdk/define';
 
 import {
+  CALLS_ON_PARTNER_FIELD_UID,
+  OUTREACHES_ON_PARTNER_FIELD_UID,
   PARTNER_FIELDS_VIEW_UID,
   PARTNER_OBJECT_UID,
+  PARTNER_RECORD_PAGE_CALLS_TAB_UID,
+  PARTNER_RECORD_PAGE_CALLS_WIDGET_UID,
   PARTNER_RECORD_PAGE_LAYOUT_UID,
+  PARTNER_RECORD_PAGE_OUTREACH_TAB_UID,
+  PARTNER_RECORD_PAGE_OUTREACH_WIDGET_UID,
   PARTNER_RECORD_PAGE_TABS,
   PARTNER_RECORD_PAGE_WIDGETS,
 } from '../constants/universal-identifiers';
@@ -54,6 +60,58 @@ export default definePageLayout({
             columnSpan: 12,
           },
           configuration: { configurationType: 'NOTES' },
+        },
+      ],
+    },
+    {
+      universalIdentifier: PARTNER_RECORD_PAGE_OUTREACH_TAB_UID,
+      title: 'Outreach',
+      position: 12,
+      icon: 'IconMailForward',
+      layoutMode: PageLayoutTabLayoutMode.GRID,
+      widgets: [
+        {
+          universalIdentifier: PARTNER_RECORD_PAGE_OUTREACH_WIDGET_UID,
+          title: 'Outreach',
+          type: 'FIELD',
+          position: {
+            layoutMode: 'GRID',
+            row: 0,
+            column: 0,
+            rowSpan: 12,
+            columnSpan: 12,
+          },
+          configuration: {
+            configurationType: 'FIELD',
+            fieldMetadataId: OUTREACHES_ON_PARTNER_FIELD_UID,
+            fieldDisplayMode: 'CARD',
+          },
+        },
+      ],
+    },
+    {
+      universalIdentifier: PARTNER_RECORD_PAGE_CALLS_TAB_UID,
+      title: 'Calls',
+      position: 14,
+      icon: 'IconPhone',
+      layoutMode: PageLayoutTabLayoutMode.GRID,
+      widgets: [
+        {
+          universalIdentifier: PARTNER_RECORD_PAGE_CALLS_WIDGET_UID,
+          title: 'Calls',
+          type: 'FIELD',
+          position: {
+            layoutMode: 'GRID',
+            row: 0,
+            column: 0,
+            rowSpan: 12,
+            columnSpan: 12,
+          },
+          configuration: {
+            configurationType: 'FIELD',
+            fieldMetadataId: CALLS_ON_PARTNER_FIELD_UID,
+            fieldDisplayMode: 'CARD',
+          },
         },
       ],
     },
