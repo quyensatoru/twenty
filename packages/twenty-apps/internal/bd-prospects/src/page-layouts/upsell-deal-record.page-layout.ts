@@ -5,83 +5,88 @@ import {
 } from 'twenty-sdk/define';
 
 import {
-  UPSELL_DEAL_FIELDS_VIEW_UID,
   UPSELL_DEAL_OBJECT_UID,
+  UPSELL_DEAL_PAGE_FRONT_COMPONENT_UID,
+  UPSELL_DEAL_RECORD_PAGE_FILES_TAB_UID,
+  UPSELL_DEAL_RECORD_PAGE_FILES_WIDGET_UID,
   UPSELL_DEAL_RECORD_PAGE_LAYOUT_UID,
-  UPSELL_DEAL_RECORD_PAGE_TABS,
-  UPSELL_DEAL_RECORD_PAGE_WIDGETS,
+  UPSELL_DEAL_RECORD_PAGE_OVERVIEW_TAB_UID,
+  UPSELL_DEAL_RECORD_PAGE_OVERVIEW_WIDGET_UID,
+  UPSELL_DEAL_RECORD_PAGE_TASKS_WIDGET_UID,
+  UPSELL_DEAL_RECORD_PAGE_TIMELINE_WIDGET_UID,
 } from '../constants/universal-identifiers';
 
-// Without a layout of its own a record page gets the default one: every tab and
-// every field. Declaring the layout is what hides a tab — a tab left out of this
-// list does not exist on the page. Tasks and Files are out because a deal is
-// worked through notes and the pipeline, not attachments.
 export default definePageLayout({
   universalIdentifier: UPSELL_DEAL_RECORD_PAGE_LAYOUT_UID,
   name: 'Upsell deal record page',
   type: PageLayoutType.RECORD_PAGE,
   objectUniversalIdentifier: UPSELL_DEAL_OBJECT_UID,
+  // Pinned, the page would be squeezed into the narrow left column.
+  isFirstTabPinned: false,
   tabs: [
     {
-      universalIdentifier: UPSELL_DEAL_RECORD_PAGE_TABS.home,
-      title: 'Home',
+      universalIdentifier: UPSELL_DEAL_RECORD_PAGE_OVERVIEW_TAB_UID,
+      title: 'Overview',
       position: 10,
       icon: 'IconHome',
-      layoutMode: PageLayoutTabLayoutMode.GRID,
+      layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
       widgets: [
         {
-          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_WIDGETS.fields,
-          title: 'Fields',
-          type: 'FIELDS',
-          position: {
-            layoutMode: 'GRID',
-            row: 0,
-            column: 0,
-            rowSpan: 4,
-            columnSpan: 12,
-          },
+          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_OVERVIEW_WIDGET_UID,
+          // The page draws its own header.
+          title: ' ',
+          type: 'FRONT_COMPONENT',
+          heightBehavior: 'TAB_VIEWPORT',
           configuration: {
-            configurationType: 'FIELDS',
-            // Which fields show, and in what order.
-            viewUniversalIdentifier: UPSELL_DEAL_FIELDS_VIEW_UID,
-            // A field added later stays hidden until it is put in the view
-            // above, so the page cannot silently fill up again.
-            newFieldDefaultVisibility: false,
+            configurationType: 'FRONT_COMPONENT',
+            frontComponentUniversalIdentifier:
+              UPSELL_DEAL_PAGE_FRONT_COMPONENT_UID,
           },
-        },
-        {
-          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_WIDGETS.notes,
-          title: 'Deal notes',
-          type: 'NOTES',
-          // A note tile is a fixed 300px tall, so a 6-row box shows one note
-          // and hides the rest behind a scrollbar.
-          position: {
-            layoutMode: 'GRID',
-            row: 4,
-            column: 0,
-            rowSpan: 8,
-            columnSpan: 12,
-          },
-          configuration: { configurationType: 'NOTES' },
         },
       ],
     },
     {
-      universalIdentifier: UPSELL_DEAL_RECORD_PAGE_TABS.timeline,
-      title: 'Timeline',
+      universalIdentifier: UPSELL_DEAL_RECORD_PAGE_FILES_TAB_UID,
+      title: 'Files and history',
       position: 20,
-      icon: 'IconTimelineEvent',
+      icon: 'IconPaperclip',
       layoutMode: PageLayoutTabLayoutMode.GRID,
       widgets: [
         {
-          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_WIDGETS.timeline,
-          title: 'Timeline',
-          type: 'TIMELINE',
+          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_TASKS_WIDGET_UID,
+          title: 'Tasks',
+          type: 'TASKS',
           position: {
             layoutMode: 'GRID',
             row: 0,
             column: 0,
-            rowSpan: 12,
+            rowSpan: 5,
+            columnSpan: 12,
+          },
+          configuration: { configurationType: 'TASKS' },
+        },
+        {
+          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_FILES_WIDGET_UID,
+          title: 'Files',
+          type: 'FILES',
+          position: {
+            layoutMode: 'GRID',
+            row: 5,
+            column: 0,
+            rowSpan: 5,
+            columnSpan: 12,
+          },
+          configuration: { configurationType: 'FILES' },
+        },
+        {
+          universalIdentifier: UPSELL_DEAL_RECORD_PAGE_TIMELINE_WIDGET_UID,
+          title: 'Timeline',
+          type: 'TIMELINE',
+          position: {
+            layoutMode: 'GRID',
+            row: 10,
+            column: 0,
+            rowSpan: 8,
             columnSpan: 12,
           },
           configuration: { configurationType: 'TIMELINE' },

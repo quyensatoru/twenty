@@ -5,19 +5,15 @@ import {
 } from 'twenty-sdk/define';
 
 import {
-  CALLS_ON_PARTNER_FIELD_UID,
-  OUTREACHES_ON_PARTNER_FIELD_UID,
-  PARTNER_CALLS_VIEW_UID,
-  PARTNER_FIELDS_VIEW_UID,
   PARTNER_OBJECT_UID,
-  PARTNER_OUTREACHES_VIEW_UID,
-  PARTNER_RECORD_PAGE_CALLS_TAB_UID,
-  PARTNER_RECORD_PAGE_CALLS_WIDGET_UID,
+  PARTNER_PAGE_FRONT_COMPONENT_UID,
+  PARTNER_RECORD_PAGE_FILES_TAB_UID,
+  PARTNER_RECORD_PAGE_FILES_WIDGET_UID,
   PARTNER_RECORD_PAGE_LAYOUT_UID,
-  PARTNER_RECORD_PAGE_OUTREACH_TAB_UID,
-  PARTNER_RECORD_PAGE_OUTREACH_WIDGET_UID,
-  PARTNER_RECORD_PAGE_TABS,
-  PARTNER_RECORD_PAGE_WIDGETS,
+  PARTNER_RECORD_PAGE_OVERVIEW_TAB_UID,
+  PARTNER_RECORD_PAGE_OVERVIEW_WIDGET_UID,
+  PARTNER_RECORD_PAGE_TASKS_WIDGET_UID,
+  PARTNER_RECORD_PAGE_TIMELINE_WIDGET_UID,
 } from '../constants/universal-identifiers';
 
 export default definePageLayout({
@@ -25,18 +21,40 @@ export default definePageLayout({
   name: 'Partner record page',
   type: PageLayoutType.RECORD_PAGE,
   objectUniversalIdentifier: PARTNER_OBJECT_UID,
+  // Pinned, the page would be squeezed into the narrow left column.
+  isFirstTabPinned: false,
   tabs: [
     {
-      universalIdentifier: PARTNER_RECORD_PAGE_TABS.home,
-      title: 'Home',
+      universalIdentifier: PARTNER_RECORD_PAGE_OVERVIEW_TAB_UID,
+      title: 'Overview',
       position: 10,
       icon: 'IconHome',
+      layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
+      widgets: [
+        {
+          universalIdentifier: PARTNER_RECORD_PAGE_OVERVIEW_WIDGET_UID,
+          // The page draws its own header.
+          title: ' ',
+          type: 'FRONT_COMPONENT',
+          heightBehavior: 'TAB_VIEWPORT',
+          configuration: {
+            configurationType: 'FRONT_COMPONENT',
+            frontComponentUniversalIdentifier: PARTNER_PAGE_FRONT_COMPONENT_UID,
+          },
+        },
+      ],
+    },
+    {
+      universalIdentifier: PARTNER_RECORD_PAGE_FILES_TAB_UID,
+      title: 'Files and history',
+      position: 20,
+      icon: 'IconPaperclip',
       layoutMode: PageLayoutTabLayoutMode.GRID,
       widgets: [
         {
-          universalIdentifier: PARTNER_RECORD_PAGE_WIDGETS.fields,
-          title: 'Fields',
-          type: 'FIELDS',
+          universalIdentifier: PARTNER_RECORD_PAGE_TASKS_WIDGET_UID,
+          title: 'Tasks',
+          type: 'TASKS',
           position: {
             layoutMode: 'GRID',
             row: 0,
@@ -44,132 +62,33 @@ export default definePageLayout({
             rowSpan: 5,
             columnSpan: 12,
           },
-          configuration: {
-            configurationType: 'FIELDS',
-            viewUniversalIdentifier: PARTNER_FIELDS_VIEW_UID,
-            newFieldDefaultVisibility: false,
-          },
-        },
-        {
-          universalIdentifier: PARTNER_RECORD_PAGE_WIDGETS.notes,
-          title: 'Partner notes',
-          type: 'NOTES',
-          position: {
-            layoutMode: 'GRID',
-            row: 5,
-            column: 0,
-            rowSpan: 8,
-            columnSpan: 12,
-          },
-          configuration: { configurationType: 'NOTES' },
-        },
-      ],
-    },
-    {
-      universalIdentifier: PARTNER_RECORD_PAGE_OUTREACH_TAB_UID,
-      title: 'Outreach',
-      position: 12,
-      icon: 'IconMailForward',
-      layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
-      widgets: [
-        {
-          universalIdentifier: PARTNER_RECORD_PAGE_OUTREACH_WIDGET_UID,
-          title: 'Outreach',
-          type: 'FIELD',
-          position: { layoutMode: 'VERTICAL_LIST', index: 0 },
-          configuration: {
-            configurationType: 'FIELD',
-            fieldMetadataId: OUTREACHES_ON_PARTNER_FIELD_UID,
-            fieldDisplayMode: 'TABLE',
-            viewId: PARTNER_OUTREACHES_VIEW_UID,
-          },
-        },
-      ],
-    },
-    {
-      universalIdentifier: PARTNER_RECORD_PAGE_CALLS_TAB_UID,
-      title: 'Calls',
-      position: 14,
-      icon: 'IconPhone',
-      layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
-      widgets: [
-        {
-          universalIdentifier: PARTNER_RECORD_PAGE_CALLS_WIDGET_UID,
-          title: 'Calls',
-          type: 'FIELD',
-          position: { layoutMode: 'VERTICAL_LIST', index: 0 },
-          configuration: {
-            configurationType: 'FIELD',
-            fieldMetadataId: CALLS_ON_PARTNER_FIELD_UID,
-            fieldDisplayMode: 'TABLE',
-            viewId: PARTNER_CALLS_VIEW_UID,
-          },
-        },
-      ],
-    },
-    {
-      universalIdentifier: PARTNER_RECORD_PAGE_TABS.tasks,
-      title: 'Tasks',
-      position: 20,
-      icon: 'IconCheckbox',
-      layoutMode: PageLayoutTabLayoutMode.GRID,
-      widgets: [
-        {
-          universalIdentifier: PARTNER_RECORD_PAGE_WIDGETS.tasks,
-          title: 'Tasks',
-          type: 'TASKS',
-          position: {
-            layoutMode: 'GRID',
-            row: 0,
-            column: 0,
-            rowSpan: 12,
-            columnSpan: 12,
-          },
           configuration: { configurationType: 'TASKS' },
         },
-      ],
-    },
-    {
-      universalIdentifier: PARTNER_RECORD_PAGE_TABS.timeline,
-      title: 'Timeline',
-      position: 30,
-      icon: 'IconTimelineEvent',
-      layoutMode: PageLayoutTabLayoutMode.GRID,
-      widgets: [
         {
-          universalIdentifier: PARTNER_RECORD_PAGE_WIDGETS.timeline,
-          title: 'Timeline',
-          type: 'TIMELINE',
-          position: {
-            layoutMode: 'GRID',
-            row: 0,
-            column: 0,
-            rowSpan: 12,
-            columnSpan: 12,
-          },
-          configuration: { configurationType: 'TIMELINE' },
-        },
-      ],
-    },
-    {
-      universalIdentifier: PARTNER_RECORD_PAGE_TABS.files,
-      title: 'Files',
-      position: 40,
-      icon: 'IconPaperclip',
-      layoutMode: PageLayoutTabLayoutMode.GRID,
-      widgets: [
-        {
-          universalIdentifier: PARTNER_RECORD_PAGE_WIDGETS.files,
+          universalIdentifier: PARTNER_RECORD_PAGE_FILES_WIDGET_UID,
           title: 'Files',
           type: 'FILES',
           position: {
             layoutMode: 'GRID',
-            row: 0,
+            row: 5,
             column: 0,
-            rowSpan: 12,
+            rowSpan: 5,
             columnSpan: 12,
           },
           configuration: { configurationType: 'FILES' },
+        },
+        {
+          universalIdentifier: PARTNER_RECORD_PAGE_TIMELINE_WIDGET_UID,
+          title: 'Timeline',
+          type: 'TIMELINE',
+          position: {
+            layoutMode: 'GRID',
+            row: 10,
+            column: 0,
+            rowSpan: 8,
+            columnSpan: 12,
+          },
+          configuration: { configurationType: 'TIMELINE' },
         },
       ],
     },

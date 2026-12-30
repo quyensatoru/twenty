@@ -21,7 +21,6 @@ export const EXPORT_PROSPECTS_COMMAND_MENU_ITEM_UID =
   'bb68f446-81cc-4ae4-81c6-ac7c6e02f3ac';
 export const EXPORT_PROSPECTS_FRONT_COMPONENT_UID =
   '3607ce9d-c071-48da-9644-c65560af2156';
-export const EXPORT_PAGE_NAV_ITEM_UID = '936ad957-352a-4cb4-97a5-468e6abf77f6';
 export const EXPORT_PAGE_LAYOUT_UID = 'e4079a6e-bd15-4c7a-bd54-182a4bf50eca';
 export const EXPORT_PAGE_LAYOUT_TAB_UID =
   '21a750d3-25d7-456a-a10c-f45122dddf8c';
@@ -134,11 +133,6 @@ export const DEALS_PIPELINE_VIEW_UID = 'e92b3158-d563-4654-a24b-8e64a93140ac';
 export const DEALS_FOLLOW_UP_VIEW_UID = 'f8db4ff6-dbce-4ff5-bb3f-7b4ee0dc0602';
 
 export const BD_FOLDER_NAV_ITEM_UID = '2dfddda5-e1cd-4143-b78c-bbe576074730';
-export const ALL_PROSPECTS_NAV_ITEM_UID =
-  '08cbc2fe-6ffb-4b6a-8b88-7bb6a0fe9589';
-export const DEALS_PIPELINE_NAV_ITEM_UID =
-  'b505e209-51e0-4743-8774-083efcacd034';
-export const IMPORT_PAGE_NAV_ITEM_UID = '16262323-3ed3-46d2-8bda-b1e905b61ca7';
 
 // `BD` and `BD Manager` used to be declared here. They were handed over to the
 // workspace so the team can edit their actions in Settings, which a role owned
@@ -169,51 +163,18 @@ export const IMPORT_PROSPECTS_LOGIC_FUNCTION_UID =
   'fc237fea-86c6-4484-8066-79402ea3ff86';
 
 export const PROSPECT_RECORD_PAGE_LAYOUT_UID =
-  'd1beefd9-5131-4efa-a34f-6d879fec61c6';
-export const PROSPECT_RECORD_PAGE_TABS = {
-  home: '97d6904e-a48f-494f-be06-bf6801902aa9',
-  notes: '796c3609-4cbd-4382-88b0-0a4c8fe3990c',
-  tasks: '6db5f1e6-4b76-4913-998d-c749dc909683',
-  timeline: '411accad-1e34-4afd-bb53-96d7d728a512',
-  files: '552eebef-2dd4-49fa-ab7d-ac4426b69611',
-} as const;
-export const PROSPECT_RECORD_PAGE_WIDGETS = {
-  fields: 'a54a14ce-d843-4f6a-b4dc-70288e0bdea0',
-  linkedin: 'ea6888bd-0310-47bb-b0b2-bb10478600fe',
-  homeNotes: 'fad31b8b-dd3d-45b9-937c-26597ce49c86',
-  notes: 'bbe43e9d-681d-4794-b578-050b696bff9f',
-  tasks: '392cc8c6-fa7e-4d57-add2-e13c0865e618',
-  timeline: '8ade1bf3-93d2-47c9-bf4d-438b016283e0',
-  files: 'c81296ea-0128-433a-b8c5-ca4b9440c6f3',
-} as const;
+  '67434a55-f0a2-4d22-8fa4-8c159aa12e4c';
 
 export const IMPORT_WIZARD_FRONT_COMPONENT_UID =
   'f6425885-b989-4e83-b00a-f629e97a770d';
-export const PROSPECT_LINKEDIN_FRONT_COMPONENT_UID =
-  '1647f3ce-abac-4de3-b29b-d3ea82e1e8a2';
 export const IMPORT_PAGE_LAYOUT_UID = '6eb23455-ea6d-4b0f-b6a0-0ca44d98eb8a';
 export const IMPORT_PAGE_LAYOUT_TAB_UID =
   '33bd371d-f1d2-46b1-9904-e251b0f9f800';
 export const IMPORT_PAGE_LAYOUT_WIDGET_UID =
   'f813098c-ed1a-462a-8793-82876c2f0c38';
 
-export const UPSELL_DEAL_FIELDS_VIEW_UID =
-  'bcb3fd22-fbf5-425c-991c-4f244dcce657';
-
 export const UPSELL_DEAL_RECORD_PAGE_LAYOUT_UID =
-  '4fe25e3a-7bee-4f75-a075-352ea072c6eb';
-
-export const UPSELL_DEAL_RECORD_PAGE_TABS = {
-  home: 'a67df555-4b05-4f4f-93c3-6e3a076d4501',
-  notes: '4a0b1eb4-658e-4d18-a190-f4a247112386',
-  timeline: '8bbea59c-b68f-465c-8736-4d87ad709a92',
-} as const;
-
-export const UPSELL_DEAL_RECORD_PAGE_WIDGETS = {
-  fields: '948ff006-485b-4fb1-b8e9-d33adc817165',
-  notes: 'a339ca5c-abcf-45c8-b8ec-d4f22ccf7c7a',
-  timeline: '48982735-f31a-474f-945c-9c67c590416f',
-} as const;
+  '27bb24bc-0d07-4722-b89f-caa57ebee817';
 
 // Partners (agencies, tech partners, affiliates)
 export const PARTNER_OBJECT_UID = 'baf2160b-9507-49f7-af42-e899ee95c23a';
@@ -242,24 +203,8 @@ export const PARTNER_PIPELINE_VIEW_UID = '2f68876f-d469-4b50-b12e-186c486409a4';
 export const PARTNER_FOLLOW_UP_VIEW_UID =
   '11cb1a6d-e855-4e48-96e1-e62344d8d1e1';
 export const ALL_PARTNERS_VIEW_UID = 'd1605878-43cb-4e32-a251-26de7cc2560f';
-export const PARTNER_FIELDS_VIEW_UID = '53c8e0cf-96e5-4066-a4c9-2e71074e2d04';
-export const PARTNER_PIPELINE_NAV_ITEM_UID =
-  'fd3e9f3b-2fc6-4d85-a418-c48e3a390220';
 export const PARTNER_RECORD_PAGE_LAYOUT_UID =
-  '87b0a99c-0345-4972-9036-af65dec3997a';
-export const PARTNER_RECORD_PAGE_TABS = {
-  home: '249d9b32-c614-4603-a63a-05e130235ed1',
-  tasks: '73f82d0d-f0ef-4154-91f4-75658d941c07',
-  timeline: '43110bb9-1f39-4864-9a55-cbb9df638af7',
-  files: 'a51f4bdf-ff7c-4dc6-8fa6-5d0c421c0630',
-} as const;
-export const PARTNER_RECORD_PAGE_WIDGETS = {
-  fields: 'edc37e19-ce35-4ca2-9f68-bb74262c4547',
-  notes: '4f076e0b-f11f-4fb9-a438-2ae777f9905f',
-  tasks: 'af5b649f-bdd7-40c3-acc6-bd32df1c30f8',
-  timeline: '38edb707-3776-4df7-a25f-9d6100fd3c86',
-  files: '9a5aa74a-c31d-41f9-9010-5af4b65e86ca',
-} as const;
+  '356a715c-c47b-4e7d-a154-574bffcaee9a';
 export const IMPORT_PARTNERS_FRONT_COMPONENT_UID =
   '52bc2b14-c964-4b8c-a0cd-4176f5204355';
 export const IMPORT_PARTNERS_PAGE_LAYOUT_UID =
@@ -268,8 +213,6 @@ export const IMPORT_PARTNERS_PAGE_LAYOUT_TAB_UID =
   '48bc3054-c301-493b-977e-3908a1008319';
 export const IMPORT_PARTNERS_PAGE_LAYOUT_WIDGET_UID =
   '54856b84-3266-459e-882c-82781927d2b8';
-export const IMPORT_PARTNERS_NAV_ITEM_UID =
-  '95ebd39b-27e1-43aa-8e01-aaeff217260e';
 
 // Calls and meetings
 export const CALL_OBJECT_UID = 'f2e24109-1ebb-4677-a44b-1823a60821d9';
@@ -289,7 +232,6 @@ export const OWNER_ON_CALL_FIELD_UID = '131e4b23-0761-4de6-869a-b4a66c41743e';
 export const OWNED_CALLS_ON_MEMBER_FIELD_UID =
   '180ee935-24f5-43fc-bfd7-0306c3d75a2b';
 export const ALL_CALLS_VIEW_UID = '0b5f8494-5ef1-4838-beed-32b059cc3bbd';
-export const CALLS_NAV_ITEM_UID = 'c6656a94-015a-44ef-9685-fa42693ad520';
 
 // Outreach log: synced emails and hand-logged LinkedIn messages
 export const OUTREACH_OBJECT_UID = '17dc6321-ba29-4a8d-a4f2-40fa5ced4985';
@@ -316,7 +258,6 @@ export const PROSPECT_ON_OUTREACH_FIELD_UID =
 export const OUTREACHES_ON_PROSPECT_FIELD_UID =
   '1a13ad71-b718-4c3d-9188-046f70aa329c';
 export const ALL_OUTREACHES_VIEW_UID = '237f2a72-c157-4c3e-a02e-b7cbecc90eab';
-export const OUTREACHES_NAV_ITEM_UID = '6d28d8de-a687-4c72-a393-81ff4e014bbf';
 export const SYNC_OUTREACH_EMAILS_LOGIC_FUNCTION_UID =
   'cbfefc99-589d-40ff-9724-6ed9f9d650fa';
 export const RESCAN_OUTREACH_EMAILS_LOGIC_FUNCTION_UID =
@@ -367,31 +308,6 @@ export const DASHBOARD_PAGE_LAYOUT_TAB_UID =
 export const DASHBOARD_PAGE_LAYOUT_WIDGET_UID =
   '20407ba3-6982-4244-9448-9b0d14f0a1b5';
 export const DASHBOARD_NAV_ITEM_UID = '5ae81cf7-27a6-4e83-9c61-cbbab7b5aa79';
-
-// Outreach and call tabs on the record pages
-export const PARTNER_RECORD_PAGE_OUTREACH_TAB_UID =
-  '9db8d42e-3de7-49c1-88b7-59317c381332';
-export const PARTNER_RECORD_PAGE_OUTREACH_WIDGET_UID =
-  '0f2b100f-4f6c-4acf-89d0-516fef2732d8';
-export const PARTNER_RECORD_PAGE_CALLS_TAB_UID =
-  '3dc3caf5-a99a-4e91-93c7-25824cf14cb5';
-export const PARTNER_RECORD_PAGE_CALLS_WIDGET_UID =
-  '8171ef5f-9969-42ae-90fc-3fa2daafb460';
-export const PROSPECT_RECORD_PAGE_OUTREACH_TAB_UID =
-  'f9abbdf8-2903-47ab-b517-95bd5b8bc003';
-export const PROSPECT_RECORD_PAGE_OUTREACH_WIDGET_UID =
-  'f8c62f6d-4fb2-4b5d-8b66-bef8fea94f70';
-export const PROSPECT_RECORD_PAGE_CALLS_TAB_UID =
-  '853d0085-e75b-4738-b0e5-cfb86b4180e4';
-export const PROSPECT_RECORD_PAGE_CALLS_WIDGET_UID =
-  '175017db-895f-4c31-a9a0-26c4b03969d3';
-
-export const PARTNER_OUTREACHES_VIEW_UID =
-  '79941a39-596a-47f4-8c57-97cc304f6df3';
-export const PARTNER_CALLS_VIEW_UID = '9e4f24ad-e568-4287-be2e-eaecb707e431';
-export const PROSPECT_OUTREACHES_VIEW_UID =
-  '9084267d-87dd-4b56-8cb4-e1a6f2dc0f10';
-export const PROSPECT_CALLS_VIEW_UID = '097b1e05-024d-4784-90d3-fcfc10530503';
 
 // Set when BD answers outside Gmail
 export const PARTNER_ANSWERED_AT_FIELD_UID =
