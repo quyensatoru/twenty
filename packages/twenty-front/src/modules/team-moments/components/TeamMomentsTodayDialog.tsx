@@ -332,9 +332,7 @@ export const TeamMomentsTodayDialog = ({
               : copy.specialOccasions(moments.length)}
           </StyledTitle>
           <StyledSubtitle>
-            {isHonoree
-              ? copy.somethingWaiting
-              : copy.sendYourWishes}
+            {isHonoree ? copy.somethingWaiting : copy.sendYourWishes}
           </StyledSubtitle>
         </StyledHero>
         <StyledList>

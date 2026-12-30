@@ -8,7 +8,9 @@ describe('TwentyOverlayRenderer', () => {
   let root: Root;
 
   beforeAll(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
     globalThis.ResizeObserver ??= class {
       observe() {}
       disconnect() {}
@@ -53,7 +55,9 @@ describe('TwentyOverlayRenderer', () => {
       ),
     );
 
-    const event = pressEscapeOn(document.querySelector('button') as HTMLElement);
+    const event = pressEscapeOn(
+      document.querySelector('button') as HTMLElement,
+    );
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
@@ -73,7 +77,9 @@ describe('TwentyOverlayRenderer', () => {
       ),
     );
 
-    const event = pressEscapeOn(document.querySelector('button') as HTMLElement);
+    const event = pressEscapeOn(
+      document.querySelector('button') as HTMLElement,
+    );
 
     expect(event.defaultPrevented).toBe(false);
     expect(onContentKeyDown).toHaveBeenCalledTimes(1);

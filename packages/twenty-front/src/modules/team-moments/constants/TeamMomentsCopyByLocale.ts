@@ -48,8 +48,7 @@ export const TEAM_MOMENTS_COPY_BY_LOCALE: Record<
     holiday: 'Ngày lễ',
     teamEvent: 'Sự kiện của team',
     youAreCelebrated: 'Bạn là một trong những người được chúc mừng hôm nay',
-    celebratingFemaleTeammates: (count) =>
-      `Chúc mừng ${count} thành viên nữ`,
+    celebratingFemaleTeammates: (count) => `Chúc mừng ${count} thành viên nữ`,
     celebratingMaleTeammates: (count) => `Chúc mừng ${count} thành viên nam`,
     today: (date) => `Hôm nay · ${date}`,
     allAboutYou: 'Hôm nay là ngày của bạn!',
