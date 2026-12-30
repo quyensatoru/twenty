@@ -246,8 +246,8 @@ curl -X POST "$URL/s/bd-prospects/sync-crisp-manual" -H "Authorization: Bearer $
 
 ### Bước 6 — Kiểm tra
 
-- Menu **BD Prospects** hiện 3 mục.
-- Mở **High-Value Prospects**, có khách, cột Shopify plan chỉ toàn `ADVANCED` / `PLUS`.
+- Menu **BD Prospects** hiện 8 mục, từ **My day** đến **More**.
+- Mở **Merchants**, có khách, cột Shopify plan chỉ toàn `ADVANCED` / `PLUS`.
 - Tạo thử một deal, chọn app đích trong picker, quay lại danh sách xem cột `BLOY stage` có lên không.
   Lên được nghĩa là trigger đang chạy.
 - Muốn chắc phần realtime: gỡ một app trên shop test, đợi vài giây, ô Our apps phải bớt app đó.
@@ -292,6 +292,15 @@ yarn twenty apply -r prod
 ```
 
 Không cần `remote:add` lại. Sửa field, thêm view, đổi stage, tất cả chỉ hai lệnh này.
+
+Lần deploy đưa các trang BD mới lên:
+
+- Front phải build sau 02/10/2026, nếu không lịch chọn ngày bung ngay trong trang.
+- `plan` sẽ xoá menu, tab, widget và 6 view cũ của app rồi tạo cái mới. Không được có object hay field nào bị xoá.
+  Tab, widget mà workspace tự thêm vào record page cũ của app sẽ mất theo.
+- Role runtime có thêm quyền ghi `Call`, `Note`, `Note target` và đọc `Workspace member`.
+- Ai đang mở CRM lúc `apply` có thể thấy trang chi tiết trống vì trình duyệt giữ layout cũ. Bảo họ tải lại trang; nếu
+  vẫn trống thì xoá dữ liệu trang web của CRM trong trình duyệt rồi đăng nhập lại.
 
 ## 8. Đừng làm
 
