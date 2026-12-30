@@ -270,3 +270,118 @@ export const IMPORT_PARTNERS_PAGE_LAYOUT_WIDGET_UID =
   '54856b84-3266-459e-882c-82781927d2b8';
 export const IMPORT_PARTNERS_NAV_ITEM_UID =
   '95ebd39b-27e1-43aa-8e01-aaeff217260e';
+
+// Calls and meetings
+export const CALL_OBJECT_UID = 'f2e24109-1ebb-4677-a44b-1823a60821d9';
+export const CALL_NAME_FIELD_UID = 'fc79ad7a-e64f-45d7-96f1-7f5a684319bd';
+export const CALL_STATUS_FIELD_UID = 'e0cceeeb-59ea-4a51-87db-5a6f62d39906';
+export const CALL_HELD_AT_FIELD_UID = 'ac8cd43f-9850-4c73-9ca3-0c7c3bee9e73';
+export const CALL_SUMMARY_FIELD_UID = 'a9bb5b61-0dcf-4588-bf3b-5057a8180733';
+export const CALL_NEXT_STEP_FIELD_UID = '586daabe-be78-482c-9726-85449faca6ba';
+export const PARTNER_ON_CALL_FIELD_UID = '43e5dddc-8ad0-4910-9c22-08ec4f6892e4';
+export const CALLS_ON_PARTNER_FIELD_UID =
+  '87d271c3-147c-41dd-9c71-d77aafa7a6a9';
+export const PROSPECT_ON_CALL_FIELD_UID =
+  '2676261d-2618-42c0-bb78-1c45c522a697';
+export const CALLS_ON_PROSPECT_FIELD_UID =
+  'cf4c5cbd-0890-4d2c-923b-1a10be26b762';
+export const OWNER_ON_CALL_FIELD_UID = '131e4b23-0761-4de6-869a-b4a66c41743e';
+export const OWNED_CALLS_ON_MEMBER_FIELD_UID =
+  '180ee935-24f5-43fc-bfd7-0306c3d75a2b';
+export const ALL_CALLS_VIEW_UID = '0b5f8494-5ef1-4838-beed-32b059cc3bbd';
+export const CALLS_NAV_ITEM_UID = 'c6656a94-015a-44ef-9685-fa42693ad520';
+
+// Outreach log: synced emails and hand-logged LinkedIn messages
+export const OUTREACH_OBJECT_UID = '17dc6321-ba29-4a8d-a4f2-40fa5ced4985';
+export const OUTREACH_NAME_FIELD_UID = '64ef80e0-09d2-48bf-9a7c-349bb8fd1b8d';
+export const OUTREACH_CHANNEL_FIELD_UID =
+  '117409b8-65d1-4916-8cec-2e5f1a6f80a8';
+export const OUTREACH_KIND_FIELD_UID = '14fcdd69-d4ed-49ef-9cc5-00c7f20bdd89';
+export const OUTREACH_FOLLOW_UP_NUMBER_FIELD_UID =
+  'fa989ba7-f8f2-477b-913b-fd7c1c50d3a6';
+export const OUTREACH_SENT_AT_FIELD_UID =
+  'eebc1d41-0fcc-414f-98e3-bc29a41fe199';
+export const OUTREACH_CONTACT_EMAIL_FIELD_UID =
+  'b78ff3fd-b4d3-4893-9574-8ba4b786a844';
+export const OUTREACH_MESSAGE_ID_FIELD_UID =
+  'c46e00bd-d217-4589-a8ff-b1ce40d210a2';
+export const OUTREACH_THREAD_ID_FIELD_UID =
+  '955d4767-edc8-4da7-8c32-6386a976d82d';
+export const PARTNER_ON_OUTREACH_FIELD_UID =
+  '4a2b7227-28a9-44dd-9a0e-649f49f8766f';
+export const OUTREACHES_ON_PARTNER_FIELD_UID =
+  '78255397-4da0-4819-9b62-96a2eefe9421';
+export const PROSPECT_ON_OUTREACH_FIELD_UID =
+  '9a914e61-6f4e-47d2-b8ec-dca963913f2f';
+export const OUTREACHES_ON_PROSPECT_FIELD_UID =
+  '1a13ad71-b718-4c3d-9188-046f70aa329c';
+export const ALL_OUTREACHES_VIEW_UID = '237f2a72-c157-4c3e-a02e-b7cbecc90eab';
+export const OUTREACHES_NAV_ITEM_UID = '6d28d8de-a687-4c72-a393-81ff4e014bbf';
+export const SYNC_OUTREACH_EMAILS_LOGIC_FUNCTION_UID =
+  'cbfefc99-589d-40ff-9724-6ed9f9d650fa';
+export const RESCAN_OUTREACH_EMAILS_LOGIC_FUNCTION_UID =
+  '6bedf2da-0929-42d0-ac43-45f057622633';
+
+// Email totals, written by the outreach sync
+export const PARTNER_EMAILS_SENT_FIELD_UID =
+  '226aa552-9ba6-43c5-a391-403a356a49c9';
+export const PARTNER_LAST_EMAILED_AT_FIELD_UID =
+  '39c182fe-01e5-4baf-b81f-e854ad27f981';
+export const PARTNER_HAS_REPLIED_FIELD_UID =
+  '9e3c14c4-5f6f-46c5-81ae-a8991efa6165';
+export const PARTNER_LAST_REPLIED_AT_FIELD_UID =
+  'c2896c3d-33d5-4378-876d-2ffe5be722d0';
+export const PARTNER_HAS_BOUNCED_FIELD_UID =
+  '0233f6a9-974e-4fb5-b69c-924f83370d67';
+export const PROSPECT_EMAILS_SENT_FIELD_UID =
+  '6ea14bc9-c583-4541-936b-9f2a1b59313b';
+export const PROSPECT_LAST_EMAILED_AT_FIELD_UID =
+  '0ee7c977-2104-4665-8b4f-e62fbb4ff2bc';
+export const PROSPECT_HAS_REPLIED_FIELD_UID =
+  '2d82e84f-9957-48b5-8ab6-95db8992213f';
+export const PROSPECT_LAST_REPLIED_AT_FIELD_UID =
+  'c0c3d280-367e-4bd9-82cc-bb9bca461f30';
+export const PROSPECT_HAS_BOUNCED_FIELD_UID =
+  '4443493f-ba53-4f8d-ab90-9c31f21bc05b';
+
+// Dates the BD dashboard counts by
+export const PARTNER_REGISTERED_AT_FIELD_UID =
+  '443b270c-847a-4235-9ce1-043609dbb8e3';
+export const UPSELL_DEAL_CONVERTED_AT_FIELD_UID =
+  '47d2b34f-6a28-4a87-becc-3f074c1d0309';
+export const STAMP_PARTNER_REGISTERED_ON_CREATE_LOGIC_FUNCTION_UID =
+  'e4be4fa0-5418-43ff-be52-e63c482ec50b';
+export const STAMP_PARTNER_REGISTERED_LOGIC_FUNCTION_UID =
+  '641e09c6-7768-4721-a926-03705c486379';
+export const STAMP_DEAL_CONVERTED_ON_CREATE_LOGIC_FUNCTION_UID =
+  '23297e2c-0ad2-4db7-8a3f-b8e88e47a180';
+export const STAMP_DEAL_CONVERTED_LOGIC_FUNCTION_UID =
+  '67c1b181-9786-4109-abed-216f36c8e92b';
+
+// BD dashboard page
+export const DASHBOARD_FRONT_COMPONENT_UID =
+  '8bcc7598-4582-4ac2-b9ee-64b42a9b2782';
+export const DASHBOARD_PAGE_LAYOUT_UID = '7c5bfcb1-5dc5-4f17-9164-28899d46775b';
+export const DASHBOARD_PAGE_LAYOUT_TAB_UID =
+  '6deb84b0-a15c-4f33-8a1d-61755915cc96';
+export const DASHBOARD_PAGE_LAYOUT_WIDGET_UID =
+  '20407ba3-6982-4244-9448-9b0d14f0a1b5';
+export const DASHBOARD_NAV_ITEM_UID = '5ae81cf7-27a6-4e83-9c61-cbbab7b5aa79';
+
+// Outreach and call tabs on the record pages
+export const PARTNER_RECORD_PAGE_OUTREACH_TAB_UID =
+  '9db8d42e-3de7-49c1-88b7-59317c381332';
+export const PARTNER_RECORD_PAGE_OUTREACH_WIDGET_UID =
+  '0f2b100f-4f6c-4acf-89d0-516fef2732d8';
+export const PARTNER_RECORD_PAGE_CALLS_TAB_UID =
+  '3dc3caf5-a99a-4e91-93c7-25824cf14cb5';
+export const PARTNER_RECORD_PAGE_CALLS_WIDGET_UID =
+  '8171ef5f-9969-42ae-90fc-3fa2daafb460';
+export const PROSPECT_RECORD_PAGE_OUTREACH_TAB_UID =
+  'f9abbdf8-2903-47ab-b517-95bd5b8bc003';
+export const PROSPECT_RECORD_PAGE_OUTREACH_WIDGET_UID =
+  'f8c62f6d-4fb2-4b5d-8b66-bef8fea94f70';
+export const PROSPECT_RECORD_PAGE_CALLS_TAB_UID =
+  '853d0085-e75b-4738-b0e5-cfb86b4180e4';
+export const PROSPECT_RECORD_PAGE_CALLS_WIDGET_UID =
+  '175017db-895f-4c31-a9a0-26c4b03969d3';
