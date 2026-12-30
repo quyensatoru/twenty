@@ -3,9 +3,31 @@
 Khu vực **High-Value Prospects** cho team BD, đóng gói dưới dạng Twenty Application.
 Không sửa một dòng nào trong `twenty-front` / `twenty-server` / `twenty-shared`.
 
+## Các trang của BD
+
+Folder **BD Prospects** mở các trang do app tự vẽ, không dùng bảng và record page mặc định của Twenty:
+
+| Trang | Dùng để |
+| --- | --- |
+| **My day** | Ai đang chờ trả lời, ai đến hạn liên hệ lại, email nào bị trả lại, cuộc gọi hôm nay, target tháng |
+| **Merchants**, **Partners** | Danh sách có tab, bộ lọc, tìm kiếm; bấm một dòng để xem nhanh bên phải |
+| **Pipeline** | Kéo thẻ, hoặc dùng menu trên thẻ, để đổi giai đoạn deal hay trạng thái partner |
+| **Calls**, **Outreach log** | Nhật ký cuộc gọi và tin nhắn |
+| **BD dashboard** | Số liệu tuần, tháng so với target |
+| **More** | Import, export và các bảng gốc của Twenty để sửa hàng loạt |
+
+- Trang chi tiết partner, merchant và deal có hai tab: **Overview** do app vẽ, **Files and history** gồm task, file
+  và timeline. Mở deal thì thấy trang của merchant sở hữu deal đó.
+- Ghi cuộc gọi, tin LinkedIn và note ngay trên trang chi tiết. Email vẫn tự vào từ Gmail.
+- Trả lời khách ngoài Gmail thì bấm **Answered** ở My day, thời điểm đó lưu vào field `answeredAt`.
+- Giao diện có tiếng Anh và tiếng Việt, theo ngôn ngữ của từng người. Thêm chữ mới: bọc trong `t()`, chạy
+  `yarn i18n:extract`, rồi điền `locales/vi-VN.json`. Test `locales.test.ts` báo lỗi nếu còn thiếu.
+- Lịch chọn ngày và menu nổi dùng `twenty-overlay` của front. Bản front build trước 02/10/2026 chưa có thẻ này nên
+  lịch bung ngay trong trang và làm vỡ bố cục; build lại front là hết.
+
 ## Export danh sách outreach
 
-1. Mở **BD Prospects → Export prospects**, hoặc action **Export prospects** trên danh sách.
+1. Mở **BD Prospects → More → Export merchants**, hoặc action **Export merchants** trên bảng merchant gốc.
 2. Thêm bộ lọc, chọn **All conditions (AND)** hoặc **Any condition (OR)**. Có thể thêm nhiều điều kiện trên cùng một field; select và multi-select cho chọn nhiều giá trị. Không có điều kiện thì xuất toàn bộ prospects.
 3. Chọn các field cần xuất, dùng nút mũi tên để đổi thứ tự cột.
 4. Bấm **Export**, kiểm tra tổng số store và preview 10 dòng, rồi chọn **CSV** hoặc **Excel (.xlsx)** để tải file.
@@ -26,8 +48,8 @@ không tạo thêm bản ghi hay lưu file lên CRM.
 
 ## Danh sách partner
 
-Object `bdPartner`, tách khỏi `prospect` vì partner không có store hay plan. Mở **BD Prospects → Partner pipeline**;
-hai view còn lại là **Open partners by follow-up** và **All partners**.
+Object `bdPartner`, tách khỏi `prospect` vì partner không có store hay plan. Mở **BD Prospects → Partners**.
+Bảng gốc có ba view: **Partner pipeline**, **Open partners by follow-up** và **All partners**.
 
 - Email và website là duy nhất, CRM từ chối bản ghi trùng cả khi tạo tay. Website so theo domain, nên
   mỗi công ty chỉ có một bản ghi partner; contact thứ hai cùng công ty ghi vào notes.
@@ -44,7 +66,7 @@ hai view còn lại là **Open partners by follow-up** và **All partners**.
   không có trong danh sách partner hay prospect thì **không được ghi**.
 - Loại: First contact, Follow-up (kèm số lần), Reply, Our answer (mình trả lời sau khi họ đã reply), Inbound (họ
   viết trước), Bounced. Trả lời tự động bị bỏ qua. Mỗi email ghi một lần cho mỗi công ty.
-- LinkedIn không có nguồn tự động: BD tự thêm dòng với channel LinkedIn, chọn loại và ngày gửi.
+- LinkedIn không có nguồn tự động: BD ghi ở ô **LinkedIn** trên trang chi tiết partner hoặc merchant.
 
 BD chỉnh hộp thư trong **Settings > Accounts > Emails**, thiếu bước nào thì log sai theo:
 
@@ -71,13 +93,13 @@ nên mặc định 400 luôn bị từ chối.
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | Danh sách khách Advanced/Plus, lọc, sắp xếp, tìm kiếm        | View `High-Value Prospects` (filter plan sẵn)                                                            |
 | Lọc "đang dùng app X, chưa dùng app Y"                       | View `Upsell candidates to BLOY`                                                                         |
-| Trang chi tiết khách, ghi chú không ghi đè, lịch sử thay đổi | Record page riêng: ghi chú nằm ngay cạnh Fields (widget `BD notes`), thêm tab Notes/Tasks/Timeline/Files |
-| Pipeline deal                                                | View Kanban `Upsell pipeline`, kéo thả đổi giai đoạn                                                     |
+| Trang chi tiết khách, ghi chú không ghi đè, lịch sử thay đổi | Trang riêng của app: note, cuộc gọi, tin nhắn chung một dòng thời gian, thêm tab Files and history       |
+| Pipeline deal                                                | Trang `Pipeline`, kéo thả đổi giai đoạn; view Kanban `Upsell pipeline` vẫn còn                           |
 | Giai đoạn cấu hình được                                      | `stage` là SELECT, sửa option trong Settings, không cần deploy                                           |
 | Owner + audit đổi giai đoạn                                  | Field `owner` + timeline activity có sẵn                                                                 |
 | Đồng bộ plan hằng ngày                                       | Job `sync-prospects-from-merchants` (cron 03:00)                                                         |
 | Gợi ý đóng deal khi khách đã cài app đích                    | Job `suggest-close-deals` (trigger khi `appsUsed` đổi)                                                   |
-| Import CSV có preview và gộp theo domain                     | Trang `Import prospects` (front component)                                                               |
+| Import CSV có preview và gộp theo domain                     | Trang `Import merchants` (front component)                                                               |
 
 ## Cột stage: một cột cho mỗi app
 
