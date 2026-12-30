@@ -172,7 +172,7 @@ export type DigestMemberHours = { name: string | null; minutes: number };
 const formatEmptySlotLine = (slot: EmptySlotSummary): string =>
   `- ${formatDayLabel(slot.date)} ${slot.templateLabel}${slot.missingCount > 1 ? ` (thiếu ${slot.missingCount})` : ''}`;
 
-export const buildDeadlineDigest = ({
+export const buildRegistrationDigest = ({
   weekStart,
   emptySlots,
   membersUnderMinimum,
@@ -189,8 +189,8 @@ export const buildDeadlineDigest = ({
   );
 
   return {
-    kind: 'REGISTRATION_DEADLINE_DIGEST',
-    title: `Hết hạn đăng kí tuần ${formatWeekRange(weekStart)}`,
+    kind: 'REGISTRATION_DIGEST',
+    title: `Tổng kết đăng kí tuần ${formatWeekRange(weekStart)}`,
     body: [
       emptyCount === 0
         ? 'Không còn ca bắt buộc nào trống.'

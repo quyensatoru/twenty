@@ -461,9 +461,9 @@ describe('planTickActions: scheduled actions', () => {
     ).not.toContain('REMIND_REGISTRATION');
   });
 
-  it('sends the deadline digest for the coming week from Sunday 23:59, catching up until noon', () => {
+  it('sends the registration digest for the coming week from Sunday 23:59, catching up until noon', () => {
     const digest = {
-      type: 'DEADLINE_DIGEST',
+      type: 'REGISTRATION_DIGEST',
       dedupeKey: 'digest:2026-12-14',
       weekStart: '2026-12-14',
     };

@@ -14,7 +14,7 @@ import { type ShiftMemberRow } from '../../types/shift-member-row';
 import { type ShiftSettings } from '../../types/shift-settings';
 import { type ShiftWeekSubmissionRow } from '../../types/shift-week-submission-row';
 import {
-  buildDeadlineDigest,
+  buildRegistrationDigest,
   buildRegistrationReminder,
   buildShiftTickNotification,
   buildWeeklyReport,
@@ -455,9 +455,9 @@ const runShiftAction = async (
   return true;
 };
 
-const sendDeadlineDigest = async (
+const sendRegistrationDigest = async (
   context: TickContext,
-  action: Extract<ScheduledTickAction, { type: 'DEADLINE_DIGEST' }>,
+  action: Extract<ScheduledTickAction, { type: 'REGISTRATION_DIGEST' }>,
 ): Promise<void> => {
   const { client, now, settings, members } = context;
 
@@ -476,7 +476,7 @@ const sendDeadlineDigest = async (
     client,
     underMinimum.map(({ memberId }) => memberId),
   );
-  const text = buildDeadlineDigest({
+  const text = buildRegistrationDigest({
     weekStart: action.weekStart,
     emptySlots: listUpcomingEmptySlots({
       coverage: computeWeekCoverage({
@@ -553,8 +553,8 @@ const runScheduledAction = async (
         MEMBER: buildRegistrationReminder(action),
         MANAGERS: null,
       });
-    case 'DEADLINE_DIGEST':
-      return sendDeadlineDigest(context, action);
+    case 'REGISTRATION_DIGEST':
+      return sendRegistrationDigest(context, action);
     case 'WEEKLY_REPORT':
       return sendWeeklyReport(context, action);
     case 'GENERATE_WEEK': {

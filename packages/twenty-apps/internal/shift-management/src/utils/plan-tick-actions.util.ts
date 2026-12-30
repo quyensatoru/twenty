@@ -1,3 +1,4 @@
+import { REGISTRATION_DIGEST_TIME } from '../constants/registration-digest-time';
 import { TIMESHEET_CONFIRM_DEADLINE_DAY } from '../constants/timesheet-confirm-deadline-day';
 import { type ShiftMemberRow } from '../types/shift-member-row';
 import { type ShiftRow } from '../types/shift-row';
@@ -85,7 +86,7 @@ export type ScheduledTickAction =
       weekStart: string;
       memberId: string;
     }
-  | { type: 'DEADLINE_DIGEST'; dedupeKey: string; weekStart: string }
+  | { type: 'REGISTRATION_DIGEST'; dedupeKey: string; weekStart: string }
   | { type: 'WEEKLY_REPORT'; dedupeKey: string; weekStart: string }
   | { type: 'GENERATE_WEEK'; dedupeKey: string; weekStart: string }
   | { type: 'COMPUTE_MONTH'; dedupeKey: string; month: string };
@@ -112,7 +113,7 @@ const TICK_ACTION_PRIORITY: readonly TickAction['type'][] = [
   'REMIND_END',
   'REMIND_CHECK_OUT_AGAIN',
   'REMIND_REGISTRATION',
-  'DEADLINE_DIGEST',
+  'REGISTRATION_DIGEST',
   'WEEKLY_REPORT',
   'GENERATE_WEEK',
   'COMPUTE_MONTH',
@@ -162,7 +163,7 @@ const getNoticeGroups = (action: TickAction): NoticeGroup[] => {
       return managers(false);
     case 'REMIND_REGISTRATION':
       return member(action.memberId);
-    case 'DEADLINE_DIGEST':
+    case 'REGISTRATION_DIGEST':
       return managers(true);
     case 'MARK_ABSENT':
     case 'GENERATE_WEEK':
@@ -394,17 +395,17 @@ const planScheduledActions = ({
   }
 
   const digestCatchUp = DIGEST_CATCH_UP_HOURS * MILLISECONDS_PER_HOUR;
-  const deadline = findLatestWeeklyOccurrence({
+  const digest = findLatestWeeklyOccurrence({
     now,
     weekdayIndex: SUNDAY_INDEX,
-    time: settings.registrationDeadlineTime,
+    time: REGISTRATION_DIGEST_TIME,
   });
 
-  if (nowMilliseconds < deadline.at + digestCatchUp) {
-    const weekStart = addDaysToIsoDate(deadline.date, 1);
+  if (nowMilliseconds < digest.at + digestCatchUp) {
+    const weekStart = addDaysToIsoDate(digest.date, 1);
 
     actions.push({
-      type: 'DEADLINE_DIGEST',
+      type: 'REGISTRATION_DIGEST',
       dedupeKey: `digest:${weekStart}`,
       weekStart,
     });

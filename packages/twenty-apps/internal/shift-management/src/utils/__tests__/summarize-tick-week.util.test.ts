@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type CrispResponseWaitRow } from '../../types/crisp-response-wait-row';
 import { type RegistrationShiftRow } from '../../types/registration-shift-row';
-import { buildDeadlineDigest } from '../build-tick-notification.util';
+import { buildRegistrationDigest } from '../build-tick-notification.util';
 import { computeWeekCoverage } from '../compute-week-coverage.util';
 import {
   countSlowRepliesByMember,
@@ -154,10 +154,10 @@ describe('countSlowRepliesByMember', () => {
   });
 });
 
-describe('buildDeadlineDigest', () => {
+describe('buildRegistrationDigest', () => {
   it('lists the empty slots and the members under the minimum in Vietnamese', () => {
     expect(
-      buildDeadlineDigest({
+      buildRegistrationDigest({
         weekStart: '2026-12-14',
         emptySlots: [
           {
@@ -170,8 +170,8 @@ describe('buildDeadlineDigest', () => {
         minWeeklyHours: 29,
       }),
     ).toEqual({
-      kind: 'REGISTRATION_DEADLINE_DIGEST',
-      title: 'Hết hạn đăng kí tuần 14/12–20/12',
+      kind: 'REGISTRATION_DIGEST',
+      title: 'Tổng kết đăng kí tuần 14/12–20/12',
       body: [
         'Còn 2 chỗ ca bắt buộc trống:',
         '- T7 19/12 Sáng 08:00–12:00 (thiếu 2)',
