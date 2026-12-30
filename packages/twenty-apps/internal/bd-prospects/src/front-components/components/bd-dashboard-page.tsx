@@ -41,7 +41,7 @@ export const BdDashboardPage = () => {
 
   const now = new Date();
   const period = getBdPeriod(periodType, offset, now);
-  const targetMonth = getTargetMonth(period);
+  const targetMonth = getTargetMonth(period, now);
 
   useEffect(() => {
     let isStale = false;
@@ -62,7 +62,7 @@ export const BdDashboardPage = () => {
         const month =
           periodType === 'month'
             ? currentMetrics
-            : await fetchBdMetrics(client, getTargetMonth(current));
+            : await fetchBdMetrics(client, getTargetMonth(current, loadedAt));
 
         if (!isStale) {
           setResults({ current: currentMetrics, previous, month });

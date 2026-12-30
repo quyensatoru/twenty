@@ -48,6 +48,11 @@ export const getBdPeriod = (
   };
 };
 
-// The month a week is measured against is the one holding its last day.
-export const getTargetMonth = (period: BdPeriod): BdPeriod =>
-  getBdPeriod('month', 0, new Date(Date.parse(period.end) - 1));
+// A week across two months counts towards the one holding its last day, or
+// today while the week is still running.
+export const getTargetMonth = (period: BdPeriod, now: Date): BdPeriod =>
+  getBdPeriod(
+    'month',
+    0,
+    new Date(Math.min(Date.parse(period.end) - 1, now.getTime())),
+  );

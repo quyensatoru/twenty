@@ -25,9 +25,13 @@ describe('getBdPeriod', () => {
     expect(getBdPeriod('week', -1, now).end).toBe('2026-12-27T17:00:00.000Z');
   });
 
-  it('measures a week against the month of its last day', () => {
-    const week = getBdPeriod('week', 0, new Date('2026-12-30T03:00:00Z'));
+  it('measures a week against the month reached so far', () => {
+    const now = new Date('2026-12-30T03:00:00Z');
+    const week = getBdPeriod('week', 0, now);
 
-    expect(getTargetMonth(week).label).toBe('01/2027');
+    expect(getTargetMonth(week, now).label).toBe('12/2026');
+    expect(getTargetMonth(week, new Date('2027-01-20T03:00:00Z')).label).toBe(
+      '01/2027',
+    );
   });
 });
