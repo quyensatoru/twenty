@@ -5,17 +5,17 @@ import {
 
 import {
   BD_FOLDER_NAV_ITEM_UID,
-  DEALS_PIPELINE_NAV_ITEM_UID,
-  DEALS_PIPELINE_VIEW_UID,
+  PIPELINE_PAGE_LAYOUT_UID,
+  PIPELINE_PAGE_NAV_ITEM_UID,
 } from '../constants/universal-identifiers';
 
 export default defineNavigationMenuItem({
-  universalIdentifier: DEALS_PIPELINE_NAV_ITEM_UID,
-  name: 'Upsell pipeline',
+  universalIdentifier: PIPELINE_PAGE_NAV_ITEM_UID,
+  name: 'Pipeline',
   icon: 'IconLayoutKanban',
-  color: 'violet',
-  position: 2,
-  type: NavigationMenuItemType.VIEW,
-  viewUniversalIdentifier: DEALS_PIPELINE_VIEW_UID,
+  color: 'purple',
+  position: 3,
+  type: NavigationMenuItemType.PAGE_LAYOUT,
+  pageLayoutUniversalIdentifier: PIPELINE_PAGE_LAYOUT_UID,
   folderUniversalIdentifier: BD_FOLDER_NAV_ITEM_UID,
 });
