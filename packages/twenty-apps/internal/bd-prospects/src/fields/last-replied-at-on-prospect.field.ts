@@ -11,6 +11,6 @@ export default defineField({
   type: FieldType.DATE_TIME,
   name: 'lastRepliedAt',
   label: 'Last reply',
-  icon: 'IconMessageReply',
+  icon: 'IconMailOpened',
   isNullable: true,
 });

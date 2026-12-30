@@ -11,6 +11,6 @@ export default defineField({
   type: FieldType.BOOLEAN,
   name: 'hasReplied',
   label: 'Replied',
-  icon: 'IconMessageReply',
+  icon: 'IconMailOpened',
   defaultValue: false,
 });
