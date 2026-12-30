@@ -15,7 +15,7 @@ import {
 
 export default defineView({
   universalIdentifier: ALL_OUTREACHES_VIEW_UID,
-  name: 'All messages',
+  name: 'Outreach log',
   objectUniversalIdentifier: OUTREACH_OBJECT_UID,
   type: ViewType.TABLE,
   icon: 'IconMailForward',

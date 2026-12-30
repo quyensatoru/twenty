@@ -15,7 +15,7 @@ import {
 
 export default defineView({
   universalIdentifier: ALL_CALLS_VIEW_UID,
-  name: 'All calls',
+  name: 'Calls',
   objectUniversalIdentifier: CALL_OBJECT_UID,
   type: ViewType.TABLE,
   icon: 'IconPhone',
