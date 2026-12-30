@@ -5,17 +5,17 @@ import {
 
 import {
   BD_FOLDER_NAV_ITEM_UID,
-  PARTNER_PIPELINE_NAV_ITEM_UID,
-  PARTNER_PIPELINE_VIEW_UID,
+  PARTNERS_PAGE_LAYOUT_UID,
+  PARTNERS_PAGE_NAV_ITEM_UID,
 } from '../constants/universal-identifiers';
 
 export default defineNavigationMenuItem({
-  universalIdentifier: PARTNER_PIPELINE_NAV_ITEM_UID,
-  name: 'Partner pipeline',
+  universalIdentifier: PARTNERS_PAGE_NAV_ITEM_UID,
+  name: 'Partners',
   icon: 'IconHeartHandshake',
-  color: 'orange',
-  position: 3,
-  type: NavigationMenuItemType.VIEW,
-  viewUniversalIdentifier: PARTNER_PIPELINE_VIEW_UID,
+  color: 'blue',
+  position: 2,
+  type: NavigationMenuItemType.PAGE_LAYOUT,
+  pageLayoutUniversalIdentifier: PARTNERS_PAGE_LAYOUT_UID,
   folderUniversalIdentifier: BD_FOLDER_NAV_ITEM_UID,
 });
